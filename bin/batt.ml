@@ -19,6 +19,7 @@ let () =
          "--no-colors", Arg.Clear Terminal.enable_colors, " Disable colors";
          "--no-builtins", Arg.Clear Common.builtins, " Disable builtins";
          "--no-cache", Arg.Clear Common.cache, " Do not use nor write cached modules (.batto files)";
+         "--unsafe-eta", Arg.Set Common.unsafe_eta, " Also use the eta-rule for functions out of tensors, which is not in the paper";
          "--no-stats", Arg.Clear Common.stats, " Do not display statistics at the end";
        ]
     )

@@ -1,0 +1,17 @@
+-- With --unsafe-eta, functions out of a tensor are judgmentally equal to eliminators.
+
+eta ∷ {A B C ∷ U} → ((A ⨂ B) → C) → ((A ⨂ B) → C)
+eta f (a ⊗ b) = f (a ⊗ b)
+
+r ∷ {A B C ∷ U} (f : (A ⨂ B) → C) → f ≡ eta f
+r f = refl
+
+-- the lax and oplax versions: currying is judgmentally an isomorphism
+
+import Tensor
+
+uncurry-curry-left ∷ {A B C ∷ U} (f : A ⨂ B →ₗ C) → Tensor.uncurry-left (Tensor.curry-left f) ≡ f
+uncurry-curry-left f = refl
+
+uncurry-curry-right ∷ {A B C ∷ U} (f : A ⨂ B →ᵣ C) → Tensor.uncurry-right (Tensor.curry-right f) ≡ f
+uncurry-curry-right f = refl

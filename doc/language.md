@@ -26,6 +26,11 @@ The `-I` option adds a directory to the search path for `import`. A file is
 checked declaration by declaration, and the checker reports any metavariable
 that is still unsolved at the end.
 
+The `--unsafe-eta` option adds a definitional η-rule which is not in the paper:
+functions out of a tensor are equal to the eliminator `λ (a ⊗ b) . f (a ⊗ b)`
+(see [Tensor products](#tensor-products)). Modules cached with and without it
+are kept apart.
+
 ## Lexical conventions
 
 - Line comments start with `--`.
@@ -332,8 +337,9 @@ cong f {x} refl = refl
 ```
 
 Definitional equality includes β-rules and the η-rule for functions, so that
-for instance `f ≡ λ x . f x` holds by `refl` (there is no definitional η-rule
-for pairs).
+for instance `f ≡ λ x . f x` holds by `refl`, as well as the one for functions
+out of dependent sums, `f ≡ λ (x , y) . f (x , y)` (there is no definitional
+η-rule for pairs themselves, nor for functions out of tensors).
 
 ## Bunched structure
 
@@ -377,6 +383,14 @@ The tensor is associative and unital (with unit `⊤`) up to equivalence, but it
 is _not_ symmetric: `swap (x ⊗ y) = y ⊗ x` is rejected, the order of the bunch
 being recorded. Not every element of a tensor is a pure tensor either:
 `x ≡ Tensor.fst x ⊗ Tensor.snd x` cannot be proved.
+
+As in the paper, tensors have no definitional η-rule: a function
+`f : A ⨂ B → C` is not definitionally equal to `λ (a ⊗ b) . f (a ⊗ b)` (this
+would fail in the intended homotopical models). For cartesian functions, the
+equality holds pointwise, by matching on the argument. For lax and oplax
+functions, it cannot be proved, and it is postulated in the standard library
+(`Tensor.uncurry-curry-left` and `Tensor.uncurry-curry-right`, along with their
+computation on eliminators). The `--unsafe-eta` option makes it definitional.
 
 ### Lax function types
 

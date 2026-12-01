@@ -89,6 +89,14 @@ Square = record
   to-arrᵣ ∷ {A ∷ U} → squareᵣ A → arrᵣ (arrᵣ A)
   to-arrᵣ s i j = s (i ⊗ j)
 
+  -- to-arrᵣ ∘ of-arrᵣ is judgmentally the identity, but of-arrᵣ ∘ to-arrᵣ only propositionally,
+  -- with a path which is refl on the squares of-arrᵣ w: since tensors have no η-rule, those are
+  -- postulated, as instances of Tensor.uncurry-curry-right and Tensor.uncurry-curry-right-β (which
+  -- cannot be used here, since Tensor depends on this module)
+  postulate of-to-arrᵣ ∷ {A ∷ U} (s : squareᵣ A) → of-arrᵣ (to-arrᵣ s) ≡ s
+
+  postulate of-to-arrᵣ-β ∷ {A ∷ U} (w : arrᵣ (arrᵣ A)) → of-to-arrᵣ (of-arrᵣ w) ≡ refl
+
   -- sides of oplax squares, the horizontal direction being the first variable and the vertical
   -- one the second (going up)
   leftᵣ ∷ {A ∷ U} → squareᵣ A → arrᵣ A

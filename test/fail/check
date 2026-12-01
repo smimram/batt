@@ -1,7 +1,10 @@
 #!/bin/sh
+# The checker is $BATT when set (by the dune rule, so that the freshly built one is used), and
+# `dune exec batt --` otherwise.
+BATT=${BATT:-dune exec batt --}
 for f in *.batt; do
     echo -n "Testing $f... "
-    if dune exec batt -- -I .. $f > /dev/null 2>&1; then
+    if $BATT -I .. $f > /dev/null 2>&1; then
         echo "did not fail but was expected to!"
         exit 1
     else

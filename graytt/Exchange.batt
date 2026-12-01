@@ -38,9 +38,9 @@ open Square
 -- given by the first two edges share their sides judgmentally.
 --
 
--- the square of a primitive grid along a horizontal and a vertical edge of Δ²
-grid-sq ∷ {A ∷ U} (Θ : simplex 2 →ᵣ (simplex 2 →ᵣ A)) (e e' ∷ 𝕀 → simplex 2) → squareᵣ A
-grid-sq Θ e e' = of-arrᵣ (λ i . λ j . Θ (e i) (e' j))
+-- the (curried) square of a primitive grid along a horizontal and a vertical edge of Δ²
+grid-sq ∷ {A ∷ U} (Θ : simplex 2 →ᵣ (simplex 2 →ᵣ A)) (e e' ∷ 𝕀 → simplex 2) → arrᵣ (arrᵣ A)
+grid-sq Θ e e' = λ i . λ j . Θ (e i) (e' j)
 
 -- vertical composition commutes with transporting along the bottom and top sides
 comp-v-subst ∷ {A ∷ U} (sA : is-segalᵣ A) {a b c d c' d' : A} {f1 : hom a c} {f2 : hom b d} {f1' : hom c c'} {f2' : hom d d'}
@@ -122,7 +122,7 @@ exchange-grid {A} sA Θ =
   let e01 ∷ 𝕀 → simplex 2 = Simplex2.edge₀₁ in
   let e12 ∷ 𝕀 → simplex 2 = Simplex2.edge₁₂ in
   let e02 ∷ 𝕀 → simplex 2 = Simplex2.edge₀₂ in
-  let x : (e e' ∷ 𝕀 → simplex 2) → squareᵣ A = λ e e' . grid-sq Θ e e' in
+  let x : (e e' ∷ 𝕀 → simplex 2) → arrᵣ (arrᵣ A) = λ e e' . grid-sq Θ e e' in
   -- the rows and the columns of Θ
   let Ξ : (e ∷ 𝕀 → simplex 2) → simplex 2 →ᵣ arrᵣ A = λ e . λ s . λ j . Θ s (e j) in
   let Φ : (e ∷ 𝕀 → simplex 2) → 𝕀 →ᵣ (simplex 2 →ᵣ A) = λ e . λ i . Θ (e i) in
@@ -241,7 +241,7 @@ row-of {A} Ξ =
     simplex2-hom₀₁ (postᵣ {simplex 2} {arrᵣ A} {A} tgtᵣ Ξ) , simplex2-hom₁₂ (postᵣ {simplex 2} {arrᵣ A} {A} tgtᵣ Ξ)))
 
 row-sq ∷ {A ∷ U} (Ξ : simplex 2 →ᵣ arrᵣ A) → row-squares (row-of Ξ)
-row-sq {A} Ξ = ((of-arrᵣ (λ i . Ξ (Simplex2.edge₀₁ i)) , refl) , (of-arrᵣ (λ i . Ξ (Simplex2.edge₁₂ i)) , refl))
+row-sq {A} Ξ = (((λ i . Ξ (Simplex2.edge₀₁ i)) , refl) , ((λ i . Ξ (Simplex2.edge₁₂ i)) , refl))
 
 -- induction on the boundaries of rows: it is enough to consider the ones given by their components
 private

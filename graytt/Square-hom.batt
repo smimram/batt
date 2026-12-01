@@ -6,11 +6,12 @@
 --
 --   is-equiv-hom→square : hom l r ≃ Σ h . Σ g . square l r g h
 --
--- Proof: on total spaces over (l , r), both sides are oplax squares of A. Homs with free
--- endpoints are arrows of 𝕀 →ᵣ A, which are squares by currying. Squares with free sides are
+-- Proof: on total spaces over (l , r), both sides are curried oplax squares of A, i.e. arrows of
+-- arrows 𝕀 →ᵣ 𝕀 →ᵣ A. Homs with free endpoints are arrows of 𝕀 →ᵣ A. Squares with free sides are
 -- squares with a free boundary, since a boundary is determined by its left and right sides, seen
--- as arrows, and its bottom and top sides (bdry-lr); squares with a free boundary are the oplax
--- squares, the boundary being contractible.
+-- as arrows, and its bottom and top sides (bdry-lr); squares with a free boundary are the curried
+-- oplax squares, the boundary being contractible. (Working with curried squares avoids the
+-- η-rule of tensors, which only holds propositionally, see Tensor.uncurry-curry-right.)
 --
 -- No postulate.
 --
@@ -80,10 +81,6 @@ is-equiv-homs→arr {A} =
         h3 e in
     h1 z u in
   ((arr→homs , λ W . refl) , (arr→homs , retr))
-
-private
-is-equiv-of-arrᵣ ∷ {A ∷ U} → is-equiv (of-arrᵣ {A})
-is-equiv-of-arrᵣ {A} = ((to-arrᵣ , λ s . refl) , (to-arrᵣ , λ W . refl))
 
 --
 -- Squares with free sides are squares with a free boundary
@@ -192,50 +189,50 @@ is-equiv-tot-squares→bdry {A} =
       h1 y in
   ((bdry→tot-squares , sec) , (bdry→tot-squares , retr))
 
--- the oplax square underlying a square with free sides
+-- the (curried) oplax square underlying a square with free sides
 private
-tot-squares→square ∷ {A ∷ U} → (Σ (z : tot-base A) . tot-squares z) → squareᵣ A
-tot-squares→square {A} x = fst _ (snd _ (snd _ (snd _ x)))
+tot-squares→arr ∷ {A ∷ U} → (Σ (z : tot-base A) . tot-squares z) → arrᵣ (arrᵣ A)
+tot-squares→arr {A} x = fst _ (snd _ (snd _ (snd _ x)))
 
 private
-is-equiv-tot-squares→square ∷ {A ∷ U} → is-equiv (tot-squares→square {A})
-is-equiv-tot-squares→square {A} =
+is-equiv-tot-squares→arr ∷ {A ∷ U} → is-equiv (tot-squares→arr {A})
+is-equiv-tot-squares→arr {A} =
   let f1 : (Σ (z : tot-base A) . tot-squares z) → Σ (x : Σ (z : tot-base A) . tot-sides z) . squares (tot-bdry x) = tot-squares→bdry in
   let f2 : (Σ (x : Σ (z : tot-base A) . tot-sides z) . squares (tot-bdry x)) → Σ (β : boundary A) . squares β = Σ-base tot-bdry squares in
-  is-equiv-htpy {Σ (z : tot-base A) . tot-squares z} {squareᵣ A} {λ x . bdry-squares→square (f2 (f1 x))} {tot-squares→square {A}}
+  is-equiv-htpy {Σ (z : tot-base A) . tot-squares z} {arrᵣ (arrᵣ A)} {λ x . bdry-squares→arr (f2 (f1 x))} {tot-squares→arr {A}}
     (fun (z , y) →
-      let h1 : (y : tot-squares z) → bdry-squares→square (f2 (f1 (z , y))) ≡ tot-squares→square (z , y) = fun (h , y') →
+      let h1 : (y : tot-squares z) → bdry-squares→arr (f2 (f1 (z , y))) ≡ tot-squares→arr (z , y) = fun (h , y') →
         let h2 : (y' : Σ (g : hom (srcᵣ (Product.fst z)) (srcᵣ (Product.snd z))) . square (arr-hom (Product.fst z)) (arr-hom (Product.snd z)) g h) →
-            bdry-squares→square (f2 (f1 (z , (h , y')))) ≡ tot-squares→square (z , (h , y')) = fun (g , s) → refl in
+            bdry-squares→arr (f2 (f1 (z , (h , y')))) ≡ tot-squares→arr (z , (h , y')) = fun (g , s) → refl in
         h2 y' in
       h1 y)
-    (is-equiv-circ bdry-squares→square (λ x . f2 (f1 x)) (is-equiv-bdry-squares→square {A})
+    (is-equiv-circ bdry-squares→arr (λ x . f2 (f1 x)) (is-equiv-bdry-squares→arr {A})
       (is-equiv-circ f2 f1 (is-equiv-Σ-base tot-bdry (is-equiv-tot-bdry {A}) squares) (is-equiv-tot-squares→bdry {A})))
 
 --
 -- The equivalence
 --
 
--- the oplax square underlying the square of a hom is the hom itself
+-- the curried oplax square underlying the square of a hom is the hom itself
 private
 of-hom-cell-at ∷ {A ∷ U} (W : arrᵣ (arrᵣ A)) {l : arrᵣ A} (p : srcᵣ W ≡ l) {r : arrᵣ A} (q : tgtᵣ W ≡ r) →
-  fst _ (of-hom {A} {l} {r} (W , p , q)) ≡ of-arrᵣ W
+  fst _ (of-hom {A} {l} {r} (W , p , q)) ≡ W
 of-hom-cell-at W refl refl = refl
 
 private
 is-equiv-tot-hom→square ∷ {A ∷ U} → is-equiv (tot {tot-base A} {tot-homs} {tot-squares} tot-hom→square)
 is-equiv-tot-hom→square {A} =
   let F : (Σ (z : tot-base A) . tot-homs z) → Σ (z : tot-base A) . tot-squares z = tot {tot-base A} {tot-homs} {tot-squares} tot-hom→square in
-  let H : (x : Σ (z : tot-base A) . tot-homs z) → of-arrᵣ (homs→arr x) ≡ tot-squares→square (F x) = fun (z , u) →
-    let h1 : (z : tot-base A) (u : tot-homs z) → of-arrᵣ (homs→arr (z , u)) ≡ tot-squares→square (F (z , u)) = fun (l , r) →
+  let H : (x : Σ (z : tot-base A) . tot-homs z) → homs→arr x ≡ tot-squares→arr (F x) = fun (z , u) →
+    let h1 : (z : tot-base A) (u : tot-homs z) → homs→arr (z , u) ≡ tot-squares→arr (F (z , u)) = fun (l , r) →
       fun (W , e) →
-        let h3 : (e : (srcᵣ W ≡ l) × (tgtᵣ W ≡ r)) → of-arrᵣ W ≡ fst _ (of-hom {A} {l} {r} (W , e)) =
+        let h3 : (e : (srcᵣ W ≡ l) × (tgtᵣ W ≡ r)) → W ≡ fst _ (of-hom {A} {l} {r} (W , e)) =
           fun (p , q) → sym (of-hom-cell-at W p q) in
         h3 e in
     h1 z u in
-  is-equiv-cancel-l tot-squares→square F (is-equiv-tot-squares→square {A})
-    (is-equiv-htpy {Σ (z : tot-base A) . tot-homs z} {squareᵣ A} {λ x . of-arrᵣ (homs→arr x)} {λ x . tot-squares→square (F x)} H
-      (is-equiv-circ of-arrᵣ homs→arr (is-equiv-of-arrᵣ {A}) (is-equiv-homs→arr {A})))
+  is-equiv-cancel-l tot-squares→arr F (is-equiv-tot-squares→arr {A})
+    (is-equiv-htpy {Σ (z : tot-base A) . tot-homs z} {arrᵣ (arrᵣ A)} {λ x . homs→arr x} {λ x . tot-squares→arr (F x)} H
+      (is-equiv-homs→arr {A}))
 
 is-equiv-hom→square ∷ {A ∷ U} (l r : arrᵣ A) → is-equiv (hom→square l r)
 is-equiv-hom→square {A} l r =

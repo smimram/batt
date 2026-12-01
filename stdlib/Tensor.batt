@@ -106,14 +106,22 @@ uncurry-right {A} {B} {C} f (a ⊗ b) = f a b
 -- uncurry-curry-left ∷ {A B C ∷ U} (u : A ⨂ B) (f : A ⨂ B →ₗ C) → uncurry-left (curry-left f) u ≡ f u
 -- uncurry-curry-left f (a ⊗ b) = refl
 
-uncurry-curry-left ∷ {A B C ∷ U} (f : A ⨂ B →ₗ C) → uncurry-left (curry-left f) ≡ f
-uncurry-curry-left f = refl
+-- Functions out of a tensor have no judgmental η-rule (as in the paper: it would fail in the
+-- intended homotopical models), and the dependent elimination above is not available inside a lax
+-- or oplax function, so that the η-rule cannot be proved propositionally either: we postulate it,
+-- along with its computation on eliminators (which is well-typed since curry-left (uncurry-left g)
+-- is judgmentally g by the η-rule of lax functions). With --unsafe-eta, both are provable by refl.
+
+postulate uncurry-curry-left ∷ {A B C ∷ U} (f : A ⨂ B →ₗ C) → uncurry-left (curry-left f) ≡ f
+
+postulate uncurry-curry-left-β ∷ {A B C ∷ U} (g : B →ₗ A →ₗ C) → uncurry-curry-left (uncurry-left g) ≡ refl
 
 curry-uncurry-left ∷ {A B C ∷ U} (f : B →ₗ A →ₗ C) → curry-left (uncurry-left f) ≡ f
 curry-uncurry-left f = refl
 
-uncurry-curry-right ∷ {A B C ∷ U} (f : A ⨂ B →ᵣ C) → uncurry-right (curry-right f) ≡ f
-uncurry-curry-right f = refl
+postulate uncurry-curry-right ∷ {A B C ∷ U} (f : A ⨂ B →ᵣ C) → uncurry-right (curry-right f) ≡ f
+
+postulate uncurry-curry-right-β ∷ {A B C ∷ U} (g : A →ᵣ B →ᵣ C) → uncurry-curry-right (uncurry-right g) ≡ refl
 
 curry-uncurry-right ∷ {A B C ∷ U} (f : A →ᵣ B →ᵣ C) → curry-right (uncurry-right f) ≡ f
 curry-uncurry-right f = refl

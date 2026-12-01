@@ -40,7 +40,7 @@ open Square
 private
 vfold-Y ∷ {C ∷ U} (w : simplex 2 →ᵣ C) →
   square (simplex2-hom₀₂ w) (simplex2-hom₁₂ w) (simplex2-hom₀₁ w) (Hom.id (w (Simplex2.edge₁₂ 𝕀1)))
-vfold-Y w = (of-arrᵣ (λ i . λ j . w (fold-pt i j)) , refl)
+vfold-Y w = ((λ i . λ j . w (fold-pt i j)) , refl)
 
 --
 -- Identifications of composites of squares
