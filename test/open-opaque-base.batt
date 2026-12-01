@@ -1,0 +1,8 @@
+-- See open-opaque.batt.
+postulate p ∷ U
+
+abstract a ∷ U
+a = ⊤
+
+d ∷ U
+d = ⊤

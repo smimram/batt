@@ -12,9 +12,11 @@ open import Function
 open import Equality
 open import Contr
 open import Prop
-open import Trunc
+open import PropTrunc
+open import HProp
+open import Subtype
 open import Set
-open import Tensor
+import Tensor
 open import Flat
 open import Pullback
 open import Pushout
@@ -25,5 +27,6 @@ open import Interval
 open import Arrow
 open import Cube
 open import Path
-open import Union
+open import PathOver
+import Union
 open import List

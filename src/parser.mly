@@ -14,29 +14,30 @@ let binder_names ~pos t =
 let meta ~pos = mk ~pos @@ Meta (`Fresh (Some pos))
 %}
 
-%token COLON CCOLON EQ LPAR RPAR LRPAR LACC RACC LANGLE RANGLE COMMA LET IN POSTULATE ABSTRACT META HOLE N EOF
+%token COLON CCOLON EQ LPAR RPAR LRPAR LACC RACC LANGLE RANGLE DBAR BAR COMMA LET IN POSTULATE ABSTRACT PRIVATE LOCAL META HOLE N EOF
 %token TYPE LARGETYPE
 %token<int> INT
 %token EMPTY
 %token UNIT TT
-%token BOOL FALSE TRUE
-%token TO TOL TOR FUN DOT SIGMA TIMES TENS TENSP
+%token FALSE TRUE
+%token TO TOL TOR FUN DOT SIGMA TIMES PLUS TENS TENSP
 %token FLAT FLATTEN
 %token IDEQ REFL
 %token<string> INFIX0 INFIX1
 %token NAT ZERO SUCC
-%token LIST NIL CONS
+%token NIL CONS
 %token I I0 I1 Iv Iw
 %token<string> IDENT
-%token OPEN
+%token OPEN RECORD END
 %token<string> IMPORT
 
-%nonassoc below_DOT
-%nonassoc DOT
+%nonassoc DBAR BAR
+%nonassoc above_DBAR
 %nonassoc below_INT
 %nonassoc INT
 %nonassoc INFIX0
 %nonassoc IDEQ
+%right PLUS
 %right TIMES
 %right TENSP
 %right TENS
@@ -57,13 +58,13 @@ items:
   | item N items { $1::$3 }
 
 item:
-  | x=IDENT c=ccolon a=term { Sig ($loc, false, x, c, a) }
-  | ABSTRACT x=IDENT c=ccolon a=term { Sig ($loc, true, x, c, a) }
+  | x=IDENT c=ccolon a=term { Sig ($loc, qualifiers_of_crispness c, x, a) }
+  | q=nonempty_list(qualifier) x=IDENT c=ccolon a=term { Sig ($loc, qualifiers_of_crispness c @ q, x, a) }
   | y=IDENT args=list(pattern) EQ t=term { Clause ($loc, y, args, t) }
   | y=IDENT args=list(pattern) LRPAR { Clause ($loc, y, args, mk ~pos:$loc($3) (IndType_ind (`Empty, []))) }
-  | POSTULATE x=IDENT c=ccolon a=term { Decls [Def (x, c, false, Some a, mk ~pos:$loc @@ Opaque None)] }
-  | m=IMPORT { Decls [Def (m, Crisp, false, None, mk ~pos:$loc @@ Import m)] }
-  | OPEN m=IMPORT { Decls [Def (m, Crisp, false, None, mk ~pos:$loc(m) @@ Import m); Open (mk ~pos:$loc(m) @@ Var m)] }
+  | POSTULATE x=IDENT c=ccolon a=term { Decls [Def (x, qualifiers_of_crispness c, Some a, mk ~pos:$loc @@ Opaque None)] }
+  | m=IMPORT { Decls [Def (m, [Crisp], None, mk ~pos:$loc @@ Import m)] }
+  | OPEN m=IMPORT { Decls [Def (m, [Crisp], None, mk ~pos:$loc(m) @@ Import m); Open (mk ~pos:$loc(m) @@ Var m)] }
   | OPEN t=term { Decls [Open t] }
 
 atom:
@@ -73,14 +74,13 @@ atom:
   | EMPTY { mk ~pos:$loc @@ IndType (`Empty, []) }
   | UNIT { mk ~pos:$loc @@ IndType (`Unit, []) }
   | TT { mk ~pos:$loc @@ IndTerm (`Unit, []) }
-  | BOOL %prec below_DOT { mk ~pos:$loc @@ IndType (`Bool, []) }
   | FALSE { mk ~pos:$loc @@ IndTerm (`Bool false, []) }
   | TRUE { mk ~pos:$loc @@ IndTerm (`Bool true, []) }
   | IDENT { mk ~pos:$loc @@ Var $1 }
   | REFL { mk ~pos:$loc @@ Refl (meta ~pos:$loc) }
   | HOLE { mk ~pos:$loc @@ Hole $loc }
   | META { meta ~pos:$loc }
-  | NAT %prec below_DOT { mk ~pos:$loc @@ IndType (`Nat, []) }
+  | NAT { mk ~pos:$loc @@ IndType (`Nat, []) }
   | ZERO { mk ~pos:$loc @@ IndTerm (`Zero, []) }
   | n=INT { nat ~pos:$loc n }
   | SUCC { mk ~pos:$loc @@ Var "succ" }
@@ -90,10 +90,11 @@ atom:
   | I0 { mk ~pos:$loc @@ I0 }
   | I1 { mk ~pos:$loc @@ I1 }
   | LPAR t=term RPAR { t }
+  | RECORD l=items END { mk ~pos:$loc @@ RecordDecls (group_decls l) }
   | LANGLE t=term RANGLE { app ~pos:$loc (mk ~pos:$loc($1) @@ Var "type") t }
+  | DBAR t=term DBAR { app ~pos:$loc (mk ~pos:$loc($1) @@ Var "trunc") t }
+  | BAR t=term BAR { app ~pos:$loc (mk ~pos:$loc($1) @@ Var "unit") t }
   | t=atom DOT x=IDENT { mk ~pos:$loc @@ RecordField (t, x) }
-  | BOOL DOT x=IDENT { mk ~pos:$loc @@ RecordField (mk ~pos:$loc($1) @@ Var "Bool", x) }
-  | NAT DOT x=IDENT { mk ~pos:$loc @@ RecordField (mk ~pos:$loc($1) @@ Var "Nat", x) }
 
 prefix_term:
   | atom { $1 }
@@ -103,14 +104,15 @@ prefix_term:
 app_term:
   | prefix_term { $1 }
   | t=app_term u=prefix_term { app ~pos:$loc t u }
-  | LIST a=prefix_term { mk ~pos:$loc @@ IndType (`List, [a]) }
   | t=app_term LACC u=term RACC { app ~pos:$loc ~icit:Implicit t u }
 
 prod_term:
-  | app_term { $1 }
+  /* a DBAR (resp. BAR) after an application closes ‖ … ‖ (resp. | … |) instead of starting an argument, so ‖ … ‖ and | … | need parentheses as arguments */
+  | app_term %prec above_DBAR { $1 }
   | a=prod_term TENS b=prod_term { mk ~pos:$loc @@ Tens (a, b) }
   | a=prod_term TENSP b=prod_term { mk ~pos:$loc @@ TensPair (a, b) }
   | a=prod_term TIMES b=prod_term { mk ~pos:$loc @@ Sigma ("_", a, b) }
+  | a=prod_term PLUS b=prod_term { mk ~pos:$loc @@ apps (mk ~pos:$loc($2) @@ Var "add") [a; b] }
   | t=prod_term IDEQ u=prod_term { mk ~pos:$loc @@ Eq (meta ~pos:$loc, t, u) }
   | t=prod_term IDEQ LACC a=term RACC u=prod_term %prec IDEQ { mk ~pos:$loc @@ Eq (a, t, u) }
   | t=prod_term op=INFIX0 u=prod_term { mk ~pos:$loc @@ apps (mk ~pos:$loc(op) @@ Var op) [t; u] }
@@ -124,7 +126,7 @@ fun_term:
   | abs=nonempty_list(binder_group) TO b=fun_term { pis ~pos:$loc abs b }
   | SIGMA LPAR x=IDENT COLON a=term RPAR DOT b=fun_term { mk ~pos:$loc @@ Sigma (x, a, b) }
   | FUN x=nonempty_list(pattern) to_dot t=fun_term { abss_pattern ~pos:$loc x t }
-  | LET x=IDENT c=ccolon a=term EQ t=term IN u=fun_term { mk ~pos:$loc @@ Let (c, x, a, t, u) }
+  | LET x=IDENT c=ccolon a=term EQ t=term IN u=fun_term { mk ~pos:$loc @@ Let (qualifiers_of_crispness c, x, a, t, u) }
   /* | LET x=pattern EQ t=term IN u=term { app (abs_pattern x u) t } */
 
 term:
@@ -146,6 +148,13 @@ pattern:
   | LPAR SUCC x=identm RPAR { `Nat (Some x) }
   | NIL { `List None }
   | LPAR CONS x=identm l=identm RPAR { `List (Some (x, l)) }
+
+qualifier:
+  | q=qualifier_kw option(N) { q }
+qualifier_kw:
+  | ABSTRACT { Abstract }
+  | PRIVATE { Private }
+  | LOCAL { Local }
 
 identm:
   | IDENT { $1 }

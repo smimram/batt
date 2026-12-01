@@ -180,59 +180,136 @@ module Unification = struct
   (** Metavariables solved so far, most recent first (used to undo tentative unifications). *)
   let trail = ref ([] : V.meta list)
 
+  (** A unification problem. *)
+  type t = Pos.t option * int * value * value
+
+  module IntMap = Map.Make(Int)
+  module IntSet = Set.Make(Int)
+
+  (** The deferred problems. There are often thousands of those, which are stuck because of unsolved metavariables, and we look for a solvable one after each unification: in order to avoid checking all of them each time, we only check the candidates, which are the problems that were not found stuck yet or that were stuck because of a metavariable which has been solved since. *)
+  type state =
+    {
+      problems : t IntMap.t; (** deferred problems, indexed by their order of creation *)
+      candidates : IntSet.t; (** problems which might be solvable (other ones are stuck) *)
+      size : int; (** number of problems *)
+    }
+
+  let state = ref { problems = IntMap.empty; candidates = IntSet.empty; size = 0 }
+
+  (** Number of problems deferred so far, used to index them. *)
+  let count = ref 0
+
+  (** Problems stuck because of a metavariable, indexed by its identifier. This is only an over-approximation: the problems might have been solved since, or be stuck because of other metavariables. *)
+  let waiting : (int, IntSet.t) Hashtbl.t = Hashtbl.create 100
+
   let set (m:V.meta) t =
     if !Common.show_debug then debug "META  %s <- %s\n%!" (V.Meta.to_string m) (T.to_string t);
     assert (m.value = None);
     let t = V.eval [] t in
     m.value <- Some t;
-    trail := m :: !trail
+    trail := m :: !trail;
+    (* The problems stuck because of the metavariable might be solvable now. We keep them in [waiting] because the metavariable might be unsolved by [restore]. *)
+    match Hashtbl.find_opt waiting m.id with
+    | Some w -> state := { !state with candidates = IntSet.union w !state.candidates }
+    | None -> ()
 
-  (** A unification problem. *)
-  type t = Pos.t option * int * value * value
+  let is_empty () = IntMap.is_empty !state.problems
 
-  let deferred = ref ([] : t list)
-
-  let is_empty () = !deferred = []
+  (** Deferred problems, in order of creation. *)
+  let deferred () = List.map snd @@ IntMap.bindings !state.problems
 
   (** Defer a unification problem. *)
   let defer pos k t u =
-    (* TODO: better data structure *)
-    deferred := !deferred @ [pos,k,t,u]
+    let n = !count in
+    incr count;
+    state := { problems = IntMap.add n (pos,k,t,u) !state.problems; candidates = IntSet.add n !state.candidates; size = !state.size + 1 };
+    incr Stats.deferred;
+    Stats.max_deferred := max !Stats.max_deferred !state.size
 
-  let solvable ((_,_,t,u) : t) =
+  (** Unsolved metavariable heading a value in weak head normal form. *)
+  let head_meta : value -> V.meta option = function
+    | Meta (m, _) -> Some m
+    | _ -> None
+
+  (** Metavariable blocking an eliminator (e.g. [?A] in [fst (?A x)]), for a value in weak head normal form. *)
+  let blocking : value -> V.meta option = function
+    | Pair_ind (_, l) | Tens_ind (_, l) | Flat_ind (_, l) | IndType_ind (_, _, l) -> (match List.rev l with Meta (m, _) :: _ -> Some m | _ -> None)
+    | J (_, l) -> (match List.rev l with _ :: Meta (m, _) :: _ -> Some m | _ -> None)
+    | _ -> None
+
+  (** Whether a metavariable spine contains an unsolved metavariable, which prevents it from being a pattern for now. *)
+  let flex_spine s =
+    List.exists (fun t -> match V.force t with Meta _ -> true | _ -> false) s
+
+  (** Whether a value is an eliminator blocked by an unsolved metavariable (e.g. [fst (?A x)]). *)
+  let blocked t =
+    Option.is_some (blocking (V.force t))
+
+  (** Metavariables preventing a problem from being solved now, if any: the weak head normal forms, and thus the solvability, of the problem cannot change before one of those is solved. Those are the head metavariables and the ones in their spines, as well as the ones blocking eliminators. *)
+  let blockers ((_,_,t,u) : t) =
+    let elim v = Option.to_list (blocking v) in
     match V.force t, V.force u with
-    | Meta (m, _), Meta (m', _) -> m.id = m'.id
-    | _ -> true
+    | Meta (m, _), Meta (m', _) -> if m.id = m'.id then None else Some [m; m']
+    | Meta (m, s), v | v, Meta (m, s) -> if flex_spine s then Some (m :: List.filter_map (fun t -> head_meta (V.force t)) s @ elim v) else None
+    | t, u -> if blocking t = None && blocking u = None then None else Some (elim t @ elim u)
+
+  (** Find the first deferred problem which can be solved, if any. The candidates found to be stuck are not candidates anymore. *)
+  let find_solvable () =
+    let rec find candidates =
+      match IntSet.min_elt_opt candidates with
+      | None -> None
+      | Some n ->
+        let candidates = IntSet.remove n candidates in
+        let not_candidate () = state := { !state with candidates = IntSet.remove n !state.candidates } in
+        match IntMap.find_opt n !state.problems with
+        | None -> not_candidate (); find candidates
+        | Some pb ->
+          match blockers pb with
+          | None -> Some n
+          | Some l ->
+            List.iter (fun (m:V.meta) -> Hashtbl.replace waiting m.id (IntSet.add n (Option.value ~default:IntSet.empty (Hashtbl.find_opt waiting m.id)))) l;
+            not_candidate ();
+            find candidates
+    in
+    find !state.candidates
 
   let has_solvable () =
-    List.exists solvable !deferred
+    Option.is_some (find_solvable ())
 
   (** Find a unification problem to solve. *)
   let pop_opt () =
-    let rec find_and_remove_opt f = function
-      | x::l when f x -> Some x, l
-      | x::l ->
-        let y, l = find_and_remove_opt f l in
-        y, x::l
-      | [] -> None, []
-    in
-    let pb, rem = find_and_remove_opt solvable !deferred in
-    deferred := rem;
-    pb
+    Option.map
+      (fun n ->
+         let pb = IntMap.find n !state.problems in
+         state := { problems = IntMap.remove n !state.problems; candidates = IntSet.remove n !state.candidates; size = !state.size - 1 };
+         pb
+      ) (find_solvable ())
 
   let pop () =
     Option.get @@ pop_opt ()
 
   (** Save the state of unification. *)
-  let save () = !trail, !deferred
+  let save () = !trail, !state
 
   (** Restore a saved state of unification: metavariables solved since then are unsolved again. *)
-  let restore (tr, d) =
+  let restore (tr, s) =
+    incr Stats.backtracks;
     while !trail != tr do
       (List.hd !trail : V.meta).value <- None;
       trail := List.tl !trail
     done;
-    deferred := d
+    (* The problems which were stuck when saving are stuck again since the metavariables solved since then are not anymore. *)
+    state := s
+
+  (** Start again with no deferred problems: returns the current ones, which should be given back to [resume]. *)
+  let suspend () =
+    let s = !state in
+    state := { problems = IntMap.empty; candidates = IntSet.empty; size = 0 };
+    s
+
+  (** Add back the deferred problems returned by [suspend]. *)
+  let resume s =
+    state := { problems = IntMap.union (fun _ _ _ -> assert false) s.problems !state.problems; candidates = IntSet.union s.candidates !state.candidates; size = s.size + !state.size }
 end
 
 exception Unification
@@ -257,6 +334,7 @@ let error ?t fmt =
 
 (** Unify two values. *)
 let unify ~pos k (t:value) (u:value) =
+  incr Stats.unifications;
   if !Common.show_debug then debug "UNIFY %s WITH %s\n%!" (V.to_string k t) (V.to_string k u);
   (* Make sure that metavariable m applied to spine s equals t. *)
   let solve_meta k m s t =
@@ -400,11 +478,11 @@ let unify ~pos k (t:value) (u:value) =
               if !Common.show_debug then debug "UNFOLD %s\n" g.name;
               unify ~solve k (unfold t) (unfold u)
         )
+    (* Metavariables are solved with folded definitions. *)
+    | (Meta _ as t), u | t, (Meta _ as u) -> unify_whnf ~flex ~solve k t u
     | Def _, _ | _, Def _ when flex ->
       if !Common.show_debug then debug "FLEX %s VS %s\n" (V.to_string k t) (V.to_string k u);
       raise Unification
-    (* Metavariables are solved with folded definitions. *)
-    | (Meta _ as t), u | t, (Meta _ as u) -> unify_whnf ~flex ~solve k t u
     (* Unfold the most recent definition first, since it might unfold to the other one. *)
     | (Def (g, _, _) as t), (Def (g', _, _) as u) ->
       if g.id > g'.id then unify ~solve k (unfold t) u else unify ~solve k t (unfold u)
@@ -500,6 +578,8 @@ let unify ~pos k (t:value) (u:value) =
       unify k j j'
     | Meta _, _ | _, Meta _ when not solve -> raise Unification
     | Meta _, Meta _ -> Unification.defer pos k t u
+    (* The spine is not a pattern because of a metavariable, which might be solved later on (e.g. ?A ?x against A x, with ?A and ?x determined by the expected type): postpone. *)
+    | Meta (_, l), _ | _, Meta (_, l) when Unification.flex_spine l -> Unification.defer pos k t u
     | Meta (m, l), t -> solve_meta k m l t
     | t, Meta (m, l) -> solve_meta k m l t
     (* eta-expansion (needs to be after meta-variables, otherwise the spine might contain a pair and not be a pattern *)
@@ -518,30 +598,35 @@ let unify ~pos k (t:value) (u:value) =
       let y = V.var (k+1) in
       let p = V.TensPair (x,y) in
       unify (k+2) (V.app t p) (V.app u p)
+    (* The eliminator might compute once the metavariable is solved: postpone. *)
+    | t, u when solve && not flex && (Unification.blocked t || Unification.blocked u) -> Unification.defer pos k t u
     | t, u ->
       if !Common.show_debug then debug "CLASH %s VS %s \n%!" (V.to_string k t) (V.to_string k u);
       raise Unification
   in
-  Unification.defer pos k t u;
+  unify k t u;
   while Unification.has_solvable () do
     let _pos, k, t, u = Unification.pop () in
     unify k t u
   done
 
-(** Make sure that there are no unification problems left. *)
-let finalize_unify () =
-  (* Solve what can be. *)
+(** Solve the deferred unification problems which can be. *)
+let solve_deferred () =
   while Unification.has_solvable () do
     let pos, k, t, u = Unification.pop () in
     unify ~pos k t u
-  done;
+  done
+
+(** Make sure that there are no unification problems left. *)
+let finalize_unify () =
+  solve_deferred ();
   if not @@ Unification.is_empty () then
     let pb =
-      List.rev !Unification.deferred
+      List.rev (Unification.deferred ())
       |> List.map (fun (pos,k,t,u) -> Printf.sprintf "- %s: %s vs %s" (Pos.opt_to_string pos) (V.to_string k t) (V.to_string k u))
       |> String.concat "\n"
     in
-    warning "\n%d unsolved unification problems:\n%s\n" (List.length !Unification.deferred) pb
+    failwith @@ Printf.sprintf "%d unsolved unification problems:\n%s" (List.length (Unification.deferred ())) pb
 
 let unify_base = unify
 
@@ -566,8 +651,70 @@ let fresh_meta ?pos env =
   let vars = aux [] 0 env in
   T.apps (T.Meta (`Generated m.id)) vars
 
+(** Toplevel environment and context, which contain the builtins. *)
+let toplevel =
+  let toplevel = lazy (
+    let env = ref ([] : V.environment) in
+    let ctx = ref Context.empty in
+    let add ?(crispness=T.Crisp) x a t =
+      (* Builtins are inlined global definitions, so that they can be referred to directly (and not by looking them up in the environment). *)
+      let g = V.Global.fresh ~inline:true x (Lazy.from_val t) in
+      env := (x, V.Def (g, [], g.value)) :: !env;
+      ctx := Context.ext ~crispness !ctx x a
+    in
+    let current = !V.Origin.current in
+    V.Origin.current := "";
+    if !Common.builtins then
+      (
+        let type0 = V.Type 0 in
+        (* add "Type" type1 type0; *)
+        (* add "U" type1 type0; *)
+        add "TYPE" (V.Type 2) (V.Type 1);
+        let empty = V.IndType (`Empty, []) in
+        add "empty" type0 empty;
+        let unit = V.IndType (`Unit, []) in
+        add "unit" type0 unit;
+        let bool = V.IndType (`Bool, []) in
+        add "bool" type0 bool;
+        let nat = V.IndType (`Nat, []) in
+        add "nat" type0 nat;
+        (* The successor function (constructors are always fully applied, so we eta-expand). *)
+        add "succ" (V.Pi (Explicit, Normal, IndType (`Nat, []), ("_", IndType (`Nat, []), []))) (V.eval [] @@ Abs (Explicit, "n", IndTerm (`Succ, [Var "n"])));
+        (* Lists. *)
+        let list a = T.IndType (`List, [a]) in
+        add "list" (V.eval [] @@ Pi (Explicit, Normal, "_", Type 0, Type 0)) (V.eval [] @@ Abs (Explicit, "A", list (Var "A")));
+        add "cons"
+          (V.eval [] @@ Pi (Implicit, Normal, "A", Type 0, Pi (Explicit, Normal, "_", Var "A", Pi (Explicit, Normal, "_", list (Var "A"), list (Var "A")))))
+          (V.eval [] @@ Abs (Implicit, "A", T.abss ["x"; "l"] (IndTerm (`Cons, [Var "x"; Var "l"]))));
+      );
+    V.Origin.current := current;
+    !env, !ctx
+  )
+  in
+  fun () -> Lazy.force toplevel
+
+(** A module loaded in the current session. *)
+type modul =
+  {
+    global : V.global; (** the global definition of the module *)
+    ty : value; (** its type *)
+    digest : string; (** digest of its source *)
+    dependencies : string list; (** modules it depends on (transitively, in loading order) *)
+  }
+
+(** Modules loaded in the current session. *)
+let modules : (string, modul) Hashtbl.t = Hashtbl.create 100
+
 (** Modules currently being imported, most recent first (used to detect cyclic imports). *)
 let importing = ref ([] : string list)
+
+(** Dependencies of the module being imported, most recent first. *)
+let dependencies = ref ([] : string list)
+
+(** Crispness of a let with given qualifiers (other qualifiers only make sense for declarations). *)
+let let_crispness ~t q =
+  if List.exists (fun q -> q <> (T.Crisp : T.qualifier)) q then error ~t "qualifier not supported in let";
+  T.crispness_of_qualifiers q
 
 (** Check that term has given type and elaborate it. Here, [k] is the current level (the number of bound variables, which is the length of [env] minus the number of definitions), values use de Bruijn levels and the elaborated terms use de Bruijn indices in [env]. *)
 let rec check k env ctx (t:term) (a:value) : term =
@@ -576,6 +723,8 @@ let rec check k env ctx (t:term) (a:value) : term =
   (* Printf.printf "      %s\n%!" (Context.to_string k ctx); *)
   let t0 = t in
   let pos = T.Position.find_opt t in
+  (* The elaborated term inherits the position of the original one. *)
+  T.Position.transfer t0 @@
   match t, V.force a with
   | Abs (i, x, t), Pi (i', c, a, b) when i = i' ->
     let xv = V.var k in
@@ -592,14 +741,15 @@ let rec check k env ctx (t:term) (a:value) : term =
     let ctx = Context.ext_tens ctx s x a in
     let t = check k env ctx t b in
     Abs (i, x, t)
-  | Let (c, x, a, t, u), b ->
+  | Let (q, x, a, t, u), b ->
+    let c = let_crispness ~t:t0 q in
     let a, _level = check_type k env (Context.crisp ~crispness:c ctx) a in
     let av = V.eval env a in
     let t = check k env (Context.crisp ~crispness:c ctx) t av in
     let env = (x, V.eval env t)::env in
     let ctx = Context.ext ~crispness:c ctx x av in
     let u = check k env ctx u b in
-    Let (c, x, a, t, u)
+    Let (q, x, a, t, u)
   | Pair (t, u), Sigma (a, b) ->
     let t = check k env ctx t a in
     let u =
@@ -763,11 +913,14 @@ let rec check k env ctx (t:term) (a:value) : term =
     J r
   | Opaque o, a ->
     (* This is before implicit abstraction insertion so that the postulate gets its full type. *)
-    let o = match o with Some o -> o | None -> incr V.abstract; `Postulate !V.abstract in
+    let o = match o with Some o -> o | None -> `Postulate (V.Opaque.fresh ()) in
     important "\nPOSTULATE %s %s\n%!" (T.string_of_opaque o) (string_of_value k env a);
     Opaque (Some o)
   | _, Pi (Implicit, _, _, (x, _, _)) ->
-    (* Insert implicit abstraction. *)
+    (* Insert implicit abstraction. Its variable is in scope in t (so that implicit binders of the
+       signature can be used in the definition), unless it would shadow a variable used in t. *)
+    let fv = try T.FV.term t with _ -> T.FV.of_list (List.map fst env) in
+    let x = T.fresh_name (fun y -> List.mem_assoc y env && T.FV.mem y fv) x in
     check k env ctx (Abs (Implicit, x, t)) a
   | Pi _, Type m
   | Sigma _, Type m
@@ -780,7 +933,8 @@ let rec check k env ctx (t:term) (a:value) : term =
   | Hole pos, a ->
     important "\nHOLE %s : %s IN\n%s\n%!" (Pos.to_string pos) (string_of_value k env a) (Context.to_string ~multiline:true ~crisp:false ~vars:(names k env) k ctx);
     Hole pos
-  | t, a ->
+  | t, _ ->
+    (* The expected type [a] is not forced, so that definitions are unfolded only when needed by unification. *)
     let t0 = t in
     let t, a' = infer k env ctx t in
     (
@@ -817,6 +971,7 @@ and infer k env ctx (t:term) : term * value =
   (* Printf.printf "ctx: %s\n%!" (Context.to_string k ctx); *)
   let t0 = t in
   (* let cenv, benv = ctx in *)
+  let (t : term), (a : value) =
   match t with
   | Type n -> Type n, Type (n + 1)
   | IndType (`List, [a]) ->
@@ -896,11 +1051,11 @@ and infer k env ctx (t:term) : term * value =
     Eq (a, t, u), Type l
   | App (t, icit, u) ->
     (
-      let pos = T.Position.find_opt t in
       let rec insert_implicits t a =
         match V.force a with
         | Pi (Implicit, c, a, b) ->
-          let m = check k env (Context.crisp ~crispness:c ctx) (T.mk ?pos (Meta (`Fresh None))) a in
+          (* The metavariable is not given a position: those would all be registered under the same key (see [T.Position]), making lookups linear. *)
+          let m = check k env (Context.crisp ~crispness:c ctx) (Meta (`Fresh None)) a in
           let mv = V.eval env m in
           insert_implicits (T.App (t, Implicit, m)) (V.capp b mv)
         | _ -> t, a
@@ -934,11 +1089,12 @@ and infer k env ctx (t:term) : term * value =
     in
     (* The de Bruijn index of x in env (not a level!). *)
     let k = aux 0 env in
-    let a = match Context.assoc_opt x ctx with Some a -> a | None -> error ~t "variable %s is in the context but not in the typing environment (crispness issue?)" x in
+    let a = match Context.assoc_opt x ctx with Some a -> a | None -> error ~t "variable %s is not crisp and cannot be used here (e.g. in a crisp definition, such as one without a type)" x in
     (
-      (* Global definitions are referred to directly, which avoids looking them up in the environment during evaluation. *)
+      (* Global definitions and opaque constants are referred to directly, which avoids looking them up in the environment during evaluation (and makes toplevel definitions closed terms). *)
       match snd (List.nth env k) with
       | Def (g, [], _) -> Global (g.name, g.id)
+      | Opaque (o, []) -> Opaque (Some o)
       | _ -> Var' k
     ), a
   | Meta (`Fresh pos) ->
@@ -946,28 +1102,21 @@ and infer k env ctx (t:term) : term * value =
     let t = fresh_meta ?pos env in
     t, a
   | Import m ->
-    let module_type m =
-      match Context.assoc_opt m ctx with
-      | None -> None
-      | Some a ->
-        match V.force a with
-        | RecordType _ -> Some a
-        | _ -> None
-    in
-    (
-      match module_type m with
-      | Some a ->
-        warning "\nmodule %s apparently already imported, ignoring\n" m;
-        Var m, a
-      | None ->
-        if List.mem m !importing then error ~t "cyclic import of module %s (%s)" m (String.concat " -> " (List.rev (m :: !importing)));
-        let pos = T.Position.find_opt t in
-        let decls = Module.parse ?pos m in
-        importing := m :: !importing;
-        let _,tm,ty = Fun.protect ~finally:(fun () -> importing := List.tl !importing) (fun () -> check_decls k env ctx decls) in
-        if List.mem_assoc m tm then error ~t "module %s contains a field %s, this is expected to cause problems" m m;
-        T.Record (`Recursive, tm), V.RecordType ty
-    )
+    if List.mem m !importing then error ~t "cyclic import of module %s (%s)" m (String.concat " -> " (List.rev (m :: !importing)));
+    let md = import_module ?pos:(T.Position.find_opt t) m in
+    T.Global (m, md.global.id), md.ty
+  | RecordDecls decls ->
+    let _,tm,ty = check_decls k env ctx decls in
+    T.Record (`Recursive, tm), V.RecordType ty
+  | Let (q, x, a, t, u) ->
+    let c = let_crispness ~t:t0 q in
+    let a, _level = check_type k env (Context.crisp ~crispness:c ctx) a in
+    let av = V.eval env a in
+    let t = check k env (Context.crisp ~crispness:c ctx) t av in
+    let env = (x, V.eval env t)::env in
+    let ctx = Context.ext ~crispness:c ctx x av in
+    let u, b = infer k env ctx u in
+    Let (q, x, a, t, u), b
   | RecordField (t, x) ->
     let t0 = t in
     let t, a = infer k env ctx t in
@@ -995,19 +1144,31 @@ and infer k env ctx (t:term) : term * value =
     let j = check k env ctx j I in
     Iw (i, j), I
   | _ -> error ~t "cannot infer type"
+  in
+  (* The elaborated term inherits the position of the original one. *)
+  T.Position.transfer t0 t, a
 
 and check_decls k env ctx (decls:T.decls) =
   let tm = ref [] in
   let ty = ref [] in
   let env = ref env in
   let ctx = ref ctx in
+  (* The declarations added by [open] below are not counted. *)
+  Stats.declarations := !Stats.declarations + List.length (List.filter (function T.Def _ -> true | _ -> false) decls);
   let decls = ref decls in
   while !decls <> [] do
     let decl = List.hd !decls in
     decls := List.tl !decls;
     match decl with
-    | T.Def (x,c,abstract,a,t) ->
-      Common.print "\n%sDECL  %s = %s%s\n%!" (if abstract then "ABSTRACT " else "") x (T.to_string t) (match a with Some a -> " " ^ T.crispy_colon c ^ " " ^ T.to_string a | None -> "");
+    | T.Def (x,q,a,t) ->
+      let c = T.crispness_of_qualifiers q in
+      let qs =
+        q
+        |> List.filter (fun (q : T.qualifier) -> q <> T.Crisp)
+        |> List.map T.string_of_qualifier
+        |> String.concat " "
+      in
+      Common.print "\nDECL %s %s = %s%s\n%!" qs x (T.to_string t) (match a with Some a -> " " ^ T.crispy_colon c ^ " " ^ T.to_string a | None -> "");
       let t, a =
         match a with
         | Some a ->
@@ -1019,11 +1180,10 @@ and check_decls k env ctx (decls:T.decls) =
           infer k !env (Context.crisp ~crispness:c !ctx) t
       in
       let t =
-        if abstract then
+        if List.mem T.Abstract q then
           (
             (* The definition is elaborated to a fresh opaque constant so that it does not reduce, including when imported from another module. *)
-            incr V.abstract;
-            T.Opaque (Some (`Abstract (x, !V.abstract)))
+            T.Opaque (Some (`Abstract (x, V.Opaque.fresh ())))
           )
         else
           match t with
@@ -1033,12 +1193,15 @@ and check_decls k env ctx (decls:T.decls) =
             (* Toplevel definitions are elaborated to global definitions, which are only unfolded when needed. *)
             let env = !env in
             let g = V.Global.fresh x (lazy (V.eval env t)) in
+            Cache.register g t;
             T.Global (x, g.id)
       in
       tm := (x,t) :: !tm;
       env := (x, V.eval !env t) :: !env;
       ctx := Context.ext ~crispness:c !ctx x a;
-      ty := (x,c,a) :: !ty
+      (* Private declarations are kept in the record (later fields might refer to them) but not in its type, so that they cannot be accessed. *)
+      (* Shadowed fields are removed from the type: they cannot be accessed anyway, and otherwise modules re-exporting opened modules accumulate them (and [open] declares each of them again). *)
+      if not (List.mem T.Private q) then ty := (x,q,a) :: List.filter (fun (y,_,_) -> y <> x) !ty
     | Open t ->
       let t0 = t in
       let t, a = infer k !env !ctx t in
@@ -1059,42 +1222,101 @@ and check_decls k env ctx (decls:T.decls) =
             )
         | _ -> fun _ -> false
       in
-      let l = List.filter (fun (x,_,_) -> not (already_bound x)) l in
+      (* Local fields are not brought in scope. *)
+      let l = List.filter (fun (x,q,_) -> not (List.mem T.Local q) && not (already_bound x)) l in
       let pos = T.Position.find_opt t0 in
-      List.iter (fun (x,c,_) -> decls := (Def (x,c,false,None,T.mk ?pos @@ RecordField(t0, x)) :: !decls)) (List.rev l)
+      (* The opened fields are aliases for the fields of the record: they only inherit their crispness (in particular, an abstract field must not produce a fresh opaque constant). *)
+      List.iter (fun (x,q,_) -> decls := (Def (x,List.filter (( = ) (T.Crisp : T.qualifier)) q,None,T.mk ?pos @@ RecordField(t0, x)) :: !decls)) (List.rev l)
   done;
   let tm = List.rev !tm in
   let ty = List.rev !ty in
   (!env,!ctx),tm,ty
 
-let check_decls_toplevel decls =
-  let env = ref ([] : V.environment) in
-  let ctx = ref Context.empty in
-  let add ?(crispness=T.Crisp) x a t =
-    (* Builtins are inlined global definitions, so that they can be referred to directly (and not by looking them up in the environment). *)
-    let g = V.Global.fresh ~inline:true x (Lazy.from_val t) in
-    env := (x, V.Def (g, [], g.value)) :: !env;
-    ctx := Context.ext ~crispness !ctx x a
+(** Type of a module loaded in the current session. *)
+and module_type m = (Hashtbl.find modules m).ty
+
+(** Import a module: it is loaded from the cache when possible, and checked (in the toplevel environment) otherwise. *)
+and import_module ?pos m =
+  let md =
+    match Hashtbl.find_opt modules m with
+    | Some md -> md
+    | None ->
+      if List.mem m !importing then failwith @@ Printf.sprintf "%s: cyclic import of module %s (%s)" (Pos.opt_to_string pos) m (String.concat " -> " (List.rev (m :: !importing)));
+      (* Cached modules may refer to builtins. *)
+      ignore (toplevel ());
+      let fname = Module.find ?pos m in
+      let digest = Cache.digest fname in
+      let cache = Cache.filename fname in
+      let parent_dependencies = !dependencies in
+      importing := m :: !importing;
+      dependencies := [];
+      let md =
+        Fun.protect ~finally:(fun () -> importing := List.tl !importing; dependencies := parent_dependencies)
+          (fun () ->
+             let cached =
+               if not !Common.cache then None else
+                 match Cache.read cache with
+                 | Some (h, payload) when h.digest = digest ->
+                   (* The modules we depend on are imported (and thus validated) first. *)
+                   if List.for_all (fun (m', d) -> (import_module m').digest = d) h.dependencies then
+                     try
+                       let global, ty = Cache.load ~module_type m (Lazy.force payload) in
+                       Common.print "Load %s\n%!" cache;
+                       incr Stats.modules_loaded;
+                       Some { global; ty; digest; dependencies = List.map fst h.dependencies }
+                     with e -> debug "Could not load %s: %s\n" cache (Printexc.to_string e); None
+                   else None
+                 | _ -> None
+             in
+             match cached with
+             | Some md -> md
+             | None ->
+               Common.print "Include %s...\n%!" fname;
+               incr Stats.modules_checked;
+               let decls = Module.parse_file fname in
+               let env, ctx = toplevel () in
+               let current = !V.Origin.current in
+               let deferred = Unification.suspend () in
+               V.Origin.current := m;
+               Fun.protect ~finally:(fun () -> V.Origin.current := current; Unification.resume deferred)
+                 (fun () ->
+                    let _,tm,ty = check_decls 0 env ctx decls in
+                    if List.mem_assoc m tm then failwith @@ Printf.sprintf "%s: module %s contains a field %s, this is expected to cause problems" (Pos.opt_to_string pos) m m;
+                    solve_deferred ();
+                    let record = T.Record (`Recursive, tm) in
+                    let global = V.Global.fresh m (lazy (V.eval env record)) in
+                    let ty = V.RecordType ty in
+                    let dependencies = List.rev !dependencies in
+                    if !Common.cache then
+                      (
+                        if not (Unification.is_empty ()) then warning "\nNot caching module %s: unsolved unification problems\n" m
+                        else
+                          let h : Cache.header = { source = fname; digest; dependencies = List.map (fun m -> m, (Hashtbl.find modules m).digest) dependencies } in
+                          try Cache.save ~module_type cache h m global ty with
+                          | Cache.Not_cacheable s -> warning "\nNot caching module %s: %s\n" m s
+                          | Sys_error s -> debug "Could not write %s: %s\n" cache s
+                          | e -> warning "\nNot caching module %s: %s\n" m (Printexc.to_string e)
+                      );
+                    Cache.forget m;
+                    { global; ty; digest; dependencies }
+                 )
+          )
+      in
+      Hashtbl.add modules m md;
+      md
   in
-  if !Common.builtins then
-    (
-      let type0 = V.Type 0 in
-      (* add "Type" type1 type0; *)
-      (* add "U" type1 type0; *)
-      add "TYPE" (V.Type 2) (V.Type 1);
-      let empty = V.IndType (`Empty, []) in
-      add "empty" type0 empty;
-      let unit = V.IndType (`Unit, []) in
-      add "unit" type0 unit;
-      (* The successor function (constructors are always fully applied, so we eta-expand). *)
-      add "succ" (V.Pi (Explicit, Normal, IndType (`Nat, []), ("_", IndType (`Nat, []), []))) (V.eval [] @@ Abs (Explicit, "n", IndTerm (`Succ, [Var "n"])));
-      (* Lists. *)
-      let list a = T.IndType (`List, [a]) in
-      add "cons"
-        (V.eval [] @@ Pi (Implicit, Normal, "A", Type 0, Pi (Explicit, Normal, "_", Var "A", Pi (Explicit, Normal, "_", list (Var "A"), list (Var "A")))))
-        (V.eval [] @@ Abs (Implicit, "A", T.abss ["x"; "l"] (IndTerm (`Cons, [Var "x"; Var "l"]))));
-    );
-  ignore @@ check_decls 0 !env !ctx decls
+  (* Record the dependencies of the module being imported. *)
+  List.iter (fun m -> if not (List.mem m !dependencies) then dependencies := m :: !dependencies) (md.dependencies @ [m]);
+  md
+
+let check_decls_toplevel decls =
+  let env, ctx = toplevel () in
+  ignore @@ check_decls 0 env ctx decls
+
+(** Display statistics about the run. *)
+let print_stats () =
+  let metas = V.Meta.Dynarray.to_list V.Meta.variables in
+  Stats.print ~metas:(List.length metas) ~solved:(List.length (List.filter (fun (m:V.meta) -> m.value <> None) metas)) ~globals:(V.Meta.Dynarray.length V.Global.definitions)
 
 let check_meta () =
   let m =
