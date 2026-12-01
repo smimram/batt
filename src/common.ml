@@ -15,7 +15,7 @@ let stats = ref true
 (** Cache checked modules (see [Cache]). *)
 let cache = ref true
 
-(** Also use the η-rules which are not in the paper (and are unsound in the intended homotopical models): the one for functions out of a tensor, i.e. [f ≡ λ(x ⊗ y).f (x ⊗ y)]. *)
+(** Also use the η-rules which are potentially unsound such as the one for functions out of a tensor [f ≡ λ(x ⊗ y).f (x ⊗ y)]. *)
 let unsafe_eta = ref false
 
 (** Use de Bruijn indices for variables. *)
