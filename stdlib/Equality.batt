@@ -193,10 +193,10 @@ happlyᵣ-const ∷ {A B ∷ U} (x ∷ A) {y y' : B} (p : y ≡ y') →
 happlyᵣ-const {A} {B} x {y} refl = refl
 
 -- a crisp path of maps f ≡ g gives a path between the precompositions of an oplax (lax) map
-preᵣ-path ∷ (A ∷ U) {B C ∷ U} {f g ∷ A → B} (p ∷ f ≡ g) (h : B →ᵣ C) → preᵣ {A} {B} {C} h f ≡ preᵣ {A} {B} {C} h g
+preᵣ-path ∷ (A ∷ U) {B ∷ U} {C : U} {f g ∷ A → B} (p ∷ f ≡ g) (h : B →ᵣ C) → preᵣ {A} {B} {C} h f ≡ preᵣ {A} {B} {C} h g
 preᵣ-path A {B} {C} {f} refl h = refl
 
-preₗ-path ∷ (A ∷ U) {B C ∷ U} {f g ∷ A → B} (p ∷ f ≡ g) (h : B →ₗ C) → preₗ {A} {B} {C} h f ≡ preₗ {A} {B} {C} h g
+preₗ-path ∷ (A ∷ U) {B ∷ U} {C : U} {f g ∷ A → B} (p ∷ f ≡ g) (h : B →ₗ C) → preₗ {A} {B} {C} h f ≡ preₗ {A} {B} {C} h g
 preₗ-path A {B} {C} {f} refl h = refl
 
 -- evaluated at a crisp point, it is the image of the pointwise path

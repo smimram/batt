@@ -83,16 +83,16 @@ assoc-equiv {A} {B} {C} =
 map ∷ {A B C D ∷ U} (f ∷ A → B) (g ∷ C → D) → A ⨂ C → B ⨂ D
 map f g (a ⊗ c) = (f(a) ⊗ g(c))
 
-curry-left ∷ {A B C ∷ U} → (A ⨂ B →ₗ C) → (B →ₗ A →ₗ C)
+curry-left ∷ {A B ∷ U} {C : U} → (A ⨂ B →ₗ C) → (B →ₗ A →ₗ C)
 curry-left f b a = f (a ⊗ b)
 
-uncurry-left ∷ {A B C ∷ U} → (B →ₗ A →ₗ C) → (A ⨂ B →ₗ C)
+uncurry-left ∷ {A B ∷ U} {C : U} → (B →ₗ A →ₗ C) → (A ⨂ B →ₗ C)
 uncurry-left {A} {B} {C} f (a ⊗ b) = f b a
 
-curry-right ∷ {A B C ∷ U} → (A ⨂ B →ᵣ C) → (A →ᵣ B →ᵣ C)
+curry-right ∷ {A B ∷ U} {C : U} → (A ⨂ B →ᵣ C) → (A →ᵣ B →ᵣ C)
 curry-right f a b = f (a ⊗ b)
 
-uncurry-right ∷ {A B C ∷ U} → (A →ᵣ B →ᵣ C) → (A ⨂ B →ᵣ C)
+uncurry-right ∷ {A B ∷ U} {C : U} → (A →ᵣ B →ᵣ C) → (A ⨂ B →ᵣ C)
 uncurry-right {A} {B} {C} f (a ⊗ b) = f a b
 
 -- -- version of assoc using curry-l/r
@@ -106,25 +106,25 @@ uncurry-right {A} {B} {C} f (a ⊗ b) = f a b
 -- uncurry-curry-left ∷ {A B C ∷ U} (u : A ⨂ B) (f : A ⨂ B →ₗ C) → uncurry-left (curry-left f) u ≡ f u
 -- uncurry-curry-left f (a ⊗ b) = refl
 
-uncurry-curry-left ∷ {A B C ∷ U} (f : A ⨂ B →ₗ C) → uncurry-left (curry-left f) ≡ f
+uncurry-curry-left ∷ {A B ∷ U} {C : U} (f : A ⨂ B →ₗ C) → uncurry-left (curry-left f) ≡ f
 uncurry-curry-left f = refl
 
-curry-uncurry-left ∷ {A B C ∷ U} (f : B →ₗ A →ₗ C) → curry-left (uncurry-left f) ≡ f
+curry-uncurry-left ∷ {A B ∷ U} {C : U} (f : B →ₗ A →ₗ C) → curry-left (uncurry-left f) ≡ f
 curry-uncurry-left f = refl
 
-uncurry-curry-right ∷ {A B C ∷ U} (f : A ⨂ B →ᵣ C) → uncurry-right (curry-right f) ≡ f
+uncurry-curry-right ∷ {A B ∷ U} {C : U} (f : A ⨂ B →ᵣ C) → uncurry-right (curry-right f) ≡ f
 uncurry-curry-right f = refl
 
-curry-uncurry-right ∷ {A B C ∷ U} (f : A →ᵣ B →ᵣ C) → curry-right (uncurry-right f) ≡ f
+curry-uncurry-right ∷ {A B ∷ U} {C : U} (f : A →ᵣ B →ᵣ C) → curry-right (uncurry-right f) ≡ f
 curry-uncurry-right f = refl
 
-curry-equiv-left ∷ {A B C ∷ U}  → (A ⨂ B →ₗ C) ≃ (B →ₗ A →ₗ C)
+curry-equiv-left ∷ {A B ∷ U} {C : U}  → (A ⨂ B →ₗ C) ≃ (B →ₗ A →ₗ C)
 curry-equiv-left =
   (curry-left ,
    (uncurry-left , curry-uncurry-left) ,
    (uncurry-left , uncurry-curry-left))
 
-curry-equiv-right ∷ {A B C ∷ U}  → (A ⨂ B →ᵣ C) ≃ (A →ᵣ B →ᵣ C)
+curry-equiv-right ∷ {A B ∷ U} {C : U}  → (A ⨂ B →ᵣ C) ≃ (A →ᵣ B →ᵣ C)
 curry-equiv-right =
   (curry-right ,
    (uncurry-right , curry-uncurry-right) ,
@@ -132,13 +132,13 @@ curry-equiv-right =
 
 -- Alternative versions (without ₗ/ᵣ also exist but do not have an inverse)
 
-curry-left' ∷ {A B C ∷ U} → (A ⨂ B → C) → (B → A →ₗ C)
+curry-left' ∷ {A B ∷ U} {C : U} → (A ⨂ B → C) → (B → A →ₗ C)
 curry-left' f b a = f (a ⊗ b)
 
 -- uncurry-left ∷ {A B C ∷ U} → (B → A →ₗ C) → (A ⨂ B → C)
 -- uncurry-left f (a ⊗ b) = f b a
 
-curry-right' ∷ {A B C ∷ U} → (A ⨂ B → C) → (A → B →ᵣ C)
+curry-right' ∷ {A B ∷ U} {C : U} → (A ⨂ B → C) → (A → B →ᵣ C)
 curry-right' f a b = f (a ⊗ b)
 
 -- uncurry-right ∷ {A B C ∷ U} → (A → B →ᵣ C) → (A ⨂ B → C)
