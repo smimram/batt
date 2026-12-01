@@ -1,0 +1,4 @@
+-- In a lax function out of Σ, the pair is on the left of the context
+-- ((x : A, y : B) ⊗ Γ), so that an oplax k from Γ cannot be applied to x.
+fst ∷ (A ∷ U) (C ∷ U) → (k : A →ᵣ C) → (A × A) →ₗ C
+fst A C k (x , y) = k x
