@@ -1,0 +1,8 @@
+-- Same as crisp-shadow.batt, under ♭: the local g is a natural number, which is flattened as a
+-- boolean (e.g. unflattening f 3 gives a "boolean" which is not equal to true).
+
+g ∷ bool
+g = true
+
+f ∷ (g : ℕ) → ♭ bool
+f g = 𝄫g

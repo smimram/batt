@@ -1,0 +1,9 @@
+-- A non-crisp variable shadows a crisp one with the same name (here, a global definition) even
+-- where it is not available, e.g. in the type of a crisp binder: there, g must not be resolved
+-- with the type of the global g (while the term refers to the local g).
+
+g ∷ bool
+g = true
+
+f ∷ (g : ℕ) (p ∷ g ≡ g) → ℕ
+f g p = g

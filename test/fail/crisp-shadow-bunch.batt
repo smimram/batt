@@ -1,0 +1,5 @@
+-- A crisp variable shadows a non-crisp one with the same name declared before it: here x is the
+-- natural number, not the boolean.
+
+f ∷ (x : bool) (x ∷ ℕ) → bool
+f x x = x
