@@ -1,4 +1,0 @@
-test ∷ {A B ∷ U} → A ⨂ B → A ⨂ B
-test {A} {B} x =
-  let f : A ⨂ B → A ⨂ B = fun (a ⊗ b) → x in
-  f x
