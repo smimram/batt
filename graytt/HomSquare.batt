@@ -9,7 +9,7 @@
 --
 -- i.e. the fiber of the boundary map of squares, which are curried (with the horizontal variable
 -- outside): since tensors have no η-rule, an oplax square x : squareᵣ A is only propositionally
--- equal to of-arrᵣ (to-arrᵣ x) (of-to-arrᵣ), whereas every arrow of arrows w is judgmentally
+-- equal to of-arrᵣ (to-arrᵣ x) (Tensor.uncurry-curry-right), whereas every arrow of arrows w is judgmentally
 -- to-arrᵣ (of-arrᵣ w), so that induction on curried squares computes. The square (w , refl) has
 -- boundary bdry (of-arrᵣ w) judgmentally, so that statements about squares with a free boundary
 -- reduce to those squares by path induction (square-ind, hom-square-ind, vsquare-ind).
@@ -1155,9 +1155,10 @@ is-equiv-bdry-squares→arr {A} =
     h y in
   ((inv , λ s . refl) , (inv , retr))
 
--- uncurrying is an equivalence (using the postulated η-rule of-to-arrᵣ)
+-- uncurrying is an equivalence (using the propositional η-rule of tensors, which follows from
+-- function extensionality)
 is-equiv-of-arrᵣ ∷ {A ∷ U} → is-equiv (of-arrᵣ {A})
-is-equiv-of-arrᵣ {A} = ((to-arrᵣ , of-to-arrᵣ) , (to-arrᵣ , λ W . refl))
+is-equiv-of-arrᵣ {A} = ((to-arrᵣ , Tensor.uncurry-curry-right {𝕀} {𝕀} {A}) , (to-arrᵣ , λ W . refl))
 
 -- squares with a free boundary are oplax squares
 bdry-squares→square ∷ {A ∷ U} → (Σ (β : boundary A) . squares β) → squareᵣ A

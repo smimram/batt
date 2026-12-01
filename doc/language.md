@@ -388,7 +388,10 @@ As in the paper, tensors have no definitional η-rule: a function
 `f : A ⨂ B → C` is not definitionally equal to `λ (a ⊗ b) . f (a ⊗ b)` (this
 would fail in the intended homotopical models). For cartesian functions, the
 equality holds pointwise, by matching on the argument. For lax and oplax
-functions, it cannot be proved, and it is postulated in the standard library
+functions, the pointwise equality cannot be stated as a dependent lax function,
+but it can be stated over the tensor of the point and the function, where it is
+proved by matching. Function extensionality (`Funext.funextₗ` and
+`Funext.funextᵣ`, which follow from univalence) then turns it into a path
 (`Tensor.uncurry-curry-left` and `Tensor.uncurry-curry-right`, along with their
 computation on eliminators). The `--unsafe-eta` option makes it definitional.
 
