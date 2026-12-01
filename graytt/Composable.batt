@@ -8,17 +8,17 @@ open import Spine-up
 open import Composition
 open import Coslice
 
-pair-from ∷ (X ∷ U) → X → U
+pair-from ∷ (X : U) → X → U
 pair-from X y = Σ (z : X) . Σ (t : X) . hom y z × hom z t
 
-pairs ∷ (X ∷ U) → U
+pairs ∷ (X : U) → U
 pairs X = Σ (y : X) . pair-from X y
 
-triples ∷ (X ∷ U) → U
+triples ∷ (X : U) → U
 triples X = Σ (x : X) . Σ (y : X) . hom x y × pair-from X y
 
 -- a family over composable pairs, given by a statement S about (v , w)
-pair-family ∷ (X ∷ U) (S : (y z t : X) → hom y z → hom z t → U) → pairs X → U
+pair-family ∷ (X : U) (S : (y z t : X) → hom y z → hom z t → U) → pairs X → U
 pair-family X S (y , r) =
   let h : (z : X) (b : Σ (t : X) . hom y z × hom z t) → U = fun z (t , c) →
     let k : (c : hom y z × hom z t) → U = fun (v , w) → S y z t v w in
@@ -27,7 +27,7 @@ pair-family X S (y , r) =
   h (fst (λ z . Σ (t : X) . hom y z × hom z t) r) (snd (λ z . Σ (t : X) . hom y z × hom z t) r)
 
 -- a family over composable triples, given by a statement S about (u , v , w)
-tri-family ∷ (X ∷ U) (S : (x y z t : X) → hom x y → hom y z → hom z t → U) → triples X → U
+tri-family ∷ (X : U) (S : (x y z t : X) → hom x y → hom y z → hom z t → U) → triples X → U
 tri-family X S (x , r) =
   let h : (y : X) (b : hom x y × pair-from X y) → U = fun y (u , c) →
     let k : (z : X) (d : Σ (t : X) . hom y z × hom z t) → U = fun z (t , e) →
@@ -60,7 +60,7 @@ spine2-cocone→pair {X} c =
 
 -- reading a pair of homs off their cocone gives them back, with their boundary paths moved to
 -- the free endpoints
-pair-path-J ∷ {X ∷ U} (g h : 𝕀 →ᵣ X) {y : X} (e0 : g 𝕀0 ≡ y) {t : X} (e2 : h 𝕀1 ≡ t) {z : X} (e1' : h 𝕀0 ≡ z) (e1 : g 𝕀1 ≡ z) →
+pair-path-J ∷ {X : U} (g h : 𝕀 →ᵣ X) {y : X} (e0 : g 𝕀0 ≡ y) {t : X} (e2 : h 𝕀1 ≡ t) {z : X} (e1' : h 𝕀0 ≡ z) (e1 : g 𝕀1 ≡ z) →
   (g 𝕀0 , h 𝕀0 , h 𝕀1 , (g , refl , trans e1 (sym e1')) , (h , refl , refl)) ≡{pairs X}
     (y , z , t , (g , e0 , e1) , (h , e1' , e2))
 pair-path-J {X} g h {y} e0 {t} e2 {z} e1' e1 =
@@ -102,11 +102,11 @@ pair-section-path X {y} {z} {t} v w =
 --
 
 -- prepending a 1-cell to a composable pair
-cell-pair→triple ∷ {X ∷ U} (f : 𝕀 →ᵣ X) (r : pairs X) → f 𝕀1 ≡ fst (pair-from X) r → triples X
+cell-pair→triple ∷ {X : U} (f : 𝕀 →ᵣ X) (r : pairs X) → f 𝕀1 ≡ fst (pair-from X) r → triples X
 cell-pair→triple {X} f r q = (f 𝕀0 , fst (pair-from X) r , (f , refl , q) , snd (pair-from X) r)
 
 private
-cell-pair→triple-path ∷ {X ∷ U} (f : 𝕀 →ᵣ X) {r r' : pairs X} (P : r ≡ r') (q : f 𝕀1 ≡ fst (pair-from X) r) →
+cell-pair→triple-path ∷ {X : U} (f : 𝕀 →ᵣ X) {r r' : pairs X} (P : r ≡ r') (q : f 𝕀1 ≡ fst (pair-from X) r) →
   cell-pair→triple {X} f r q ≡ cell-pair→triple {X} f r' (trans q (cong (fst (pair-from X)) P))
 cell-pair→triple-path {X} f {r} {r'} P =
   J r (λ r' P . (q : f 𝕀1 ≡ fst (pair-from X) r) → cell-pair→triple {X} f r q ≡ cell-pair→triple {X} f r'
@@ -128,7 +128,7 @@ spine3-tail-glue ∷ 𝕀→spine3-tail-edge-1 𝕀1 ≡{spine3-tail} 𝕀→spi
 spine3-tail-glue = cong spine2→spine3-tail spine2-glue
 
 -- the pair of edges of an oplax map out of the copy of the 2-spine
-spine3-tail-pair ∷ {X ∷ U} → (spine3-tail →ᵣ X) → pairs X
+spine3-tail-pair ∷ {X : U} → (spine3-tail →ᵣ X) → pairs X
 spine3-tail-pair {X} g =
   (g spine3-tail-start , g (𝕀→spine3-tail-edge-2 𝕀0) , g (𝕀→spine3-tail-edge-2 𝕀1) ,
     ((λ t . g (𝕀→spine3-tail-edge-1 t)) , refl , congᵣ {spine3-tail} {X} g
@@ -176,7 +176,7 @@ trans-sym-cancel-r ∷ {A : U} {x y : A} (p : x ≡ y) {z : A} (q : z ≡ y) →
 trans-sym-cancel-r {A} {x} {y} p {z} q = trans (assoc p (sym q) q) (cong {y ≡ y} {x ≡ y} (λ r . trans p r) (trans-sym-l q))
 
 -- moving the source path of a hom to a free endpoint
-tri-src-J ∷ {X ∷ U} (f : 𝕀 →ᵣ X) {x : X} (e0 : f 𝕀0 ≡ x) {y : X} (e1 : f 𝕀1 ≡ y) (r : pair-from X y) →
+tri-src-J ∷ {X : U} (f : 𝕀 →ᵣ X) {x : X} (e0 : f 𝕀0 ≡ x) {y : X} (e1 : f 𝕀1 ≡ y) (r : pair-from X y) →
   (f 𝕀0 , y , (f , refl , e1) , r) ≡{triples X} (x , y , (f , e0 , e1) , r)
 tri-src-J {X} f {x} e0 {y} e1 r =
   J (f 𝕀0) (λ x e0 . (f 𝕀0 , y , (f , refl , e1) , r) ≡{triples X} (x , y , (f , e0 , e1) , r)) refl e0
@@ -201,12 +201,12 @@ tri-section-path X {x} {y} {z} {t} (f , e) v w =
   k e
 
 -- the middle object of a composable pair
-pair-mid ∷ {X ∷ U} → pairs X → X
+pair-mid ∷ {X : U} → pairs X → X
 pair-mid {X} (x , r) = fst (λ z . Σ (w : X) . hom {X} x z × hom {X} z w) r
 
 -- a composable pair whose first object is identified with a, as a pair out of a (the path is
 -- appended to the source path of the first hom)
-pair→pair-from ∷ {X ∷ U} (a : X) (P : pairs X) → fst (pair-from X) P ≡ a → pair-from X a
+pair→pair-from ∷ {X : U} (a : X) (P : pairs X) → fst (pair-from X) P ≡ a → pair-from X a
 pair→pair-from {X} a (x , r) =
   let k : (r : pair-from X x) → x ≡ a → pair-from X a = fun (y , r2) → λ p .
     let k2 : (r2 : Σ (z : X) . hom {X} x y × hom {X} y z) → pair-from X a = fun (z , uv) →
@@ -217,13 +217,13 @@ pair→pair-from {X} a (x , r) =
   k r
 
 -- transporting the path along a path of pairs
-pair→pair-from-subst ∷ {X ∷ U} (a : X) {P' P : pairs X} (E : P' ≡ P) (p : fst (pair-from X) P ≡ a) →
+pair→pair-from-subst ∷ {X : U} (a : X) {P' P : pairs X} (E : P' ≡ P) (p : fst (pair-from X) P ≡ a) →
   pair→pair-from {X} a P' (subst (λ Q . fst (pair-from X) Q ≡ a) (sym E) p) ≡ pair→pair-from {X} a P p
 pair→pair-from-subst {X} a {P'} refl p = refl
 
 -- a composable pair whose first and middle objects are identified with b and a, as a hom g : b → a
 -- and a 1-cell f from a (the paths are appended to the endpoint paths of g and to the source of f)
-pair→hom-coslice ∷ {X ∷ U} (a b : X) (P : pairs X) → fst (pair-from X) P ≡ b → pair-mid {X} P ≡ a → hom {X} b a × coslice a
+pair→hom-coslice ∷ {X : U} (a b : X) (P : pairs X) → fst (pair-from X) P ≡ b → pair-mid {X} P ≡ a → hom {X} b a × coslice a
 pair→hom-coslice a b (x , r) =
   let k : (r : pair-from X x) → x ≡ b → pair-mid {X} (x , r) ≡ a → hom {X} b a × coslice a = fun (y , r2) → λ γ₀ γ₁ .
     let k2 : (r2 : Σ (z : X) . hom {X} x y × hom {X} y z) → hom {X} b a × coslice a = fun (z , uv) →
@@ -235,7 +235,7 @@ pair→hom-coslice a b (x , r) =
   k r
 
 -- transporting the paths along a path of pairs
-pair→hom-coslice-subst ∷ {X ∷ U} (a b : X) {P' P : pairs X} (E : P' ≡ P) (γ₀ : fst (pair-from X) P ≡ b) (γ₁ : pair-mid {X} P ≡ a) →
+pair→hom-coslice-subst ∷ {X : U} (a b : X) {P' P : pairs X} (E : P' ≡ P) (γ₀ : fst (pair-from X) P ≡ b) (γ₁ : pair-mid {X} P ≡ a) →
   pair→hom-coslice a b P' (subst (λ Q . fst (pair-from X) Q ≡ b) (sym E) γ₀) (subst (λ Q . pair-mid {X} Q ≡ a) (sym E) γ₁)
     ≡ pair→hom-coslice a b P γ₀ γ₁
 pair→hom-coslice-subst {X} a b {P'} refl γ₀ γ₁ = refl

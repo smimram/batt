@@ -31,12 +31,12 @@ wedge-cocone-glue ∷ {A B : U} {a : A} {b : B} {Y : U} (d : wedge-cocone a b Y)
 wedge-cocone-glue {A} {B} {a} {b} {Y} (f , r) = snd {B → Y} (λ g . f a ≡ g b) r
 
 -- restriction of a map out of the wedge
-wedge→cocone ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (p ∷ inl a ≡ inr b) (X : U) →
+wedge→cocone ∷ {W A B : U} (inl : A → W) (inr : B → W) (a : A) (b : B) (p : inl a ≡ inr b) (X : U) →
   (W → X) → wedge-cocone a b X
 wedge→cocone {W} {A} {B} inl inr a b p X f = ((λ a . f (inl a)) , (λ b . f (inr b)) , cong f p)
 
 -- the cartesian universal property of a wedge
-wedge-cart-up ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b) → TYPE
+wedge-cart-up ∷ {W A B : U} (inl : A → W) (inr : B → W) (a : A) (b : B) (γ : inl a ≡ inr b) → TYPE
 wedge-cart-up {W} {A} {B} inl inr a b γ = (Y : U) → is-equiv (wedge→cocone inl inr a b γ Y)
 
 -- naturality of the restriction in the target
@@ -44,7 +44,7 @@ wedge-cocone-post ∷ {A B : U} {a : A} {b : B} {Y Z : U} (g : Y → Z) → wedg
 wedge-cocone-post {A} {B} {a} {b} {Y} {Z} g (f , r) =
   ((λ a . g (f a)) , (λ b' . g (fst {B → Y} (λ h . f a ≡ h b) r b')) , cong g (snd {B → Y} (λ h . f a ≡ h b) r))
 
-wedge→cocone-post ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b)
+wedge→cocone-post ∷ {W A B : U} (inl : A → W) (inr : B → W) (a : A) (b : B) (γ : inl a ≡ inr b)
   {Y Z : U} (g : Y → Z) (k : W → Y) →
   wedge→cocone inl inr a b γ Z (λ s . g (k s)) ≡ wedge-cocone-post {A} {B} {a} {b} {Y} {Z} g
     (wedge→cocone inl inr a b γ Y k)
@@ -142,8 +142,8 @@ wedge-univ-coconeᵣ {A} {B} a b X =
 
 -- the inverse: extend the universal cocone, then apply it to w
 private
-wedge-univ-extᵣ ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b)
-  (up ∷ wedge-cart-up inl inr a b γ) (X ∷ U) →
+wedge-univ-extᵣ ∷ {W : U} {A B ∷ U} (inl : A → W) (inr : B → W) (a ∷ A) (b ∷ B) (γ : inl a ≡ inr b)
+  (up : wedge-cart-up inl inr a b γ) (X ∷ U) →
   W → (wedge-coconeᵣ a b X →ₗ X)
 wedge-univ-extᵣ {W} {A} {B} inl inr a b γ up X =
   section-map (wedge→cocone inl inr a b γ (wedge-coconeᵣ a b X →ₗ X))
@@ -151,8 +151,8 @@ wedge-univ-extᵣ {W} {A} {B} inl inr a b γ up X =
     (wedge-univ-coconeᵣ a b X)
 
 private
-wedge-univ-ext-restrᵣ ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b)
-  (up ∷ wedge-cart-up inl inr a b γ) (X ∷ U) →
+wedge-univ-ext-restrᵣ ∷ {W : U} {A B ∷ U} (inl : A → W) (inr : B → W) (a ∷ A) (b ∷ B) (γ : inl a ≡ inr b)
+  (up : wedge-cart-up inl inr a b γ) (X ∷ U) →
   wedge→cocone inl inr a b γ (wedge-coconeᵣ a b X →ₗ X) (wedge-univ-extᵣ inl inr a b γ up X)
     ≡ wedge-univ-coconeᵣ a b X
 wedge-univ-ext-restrᵣ {W} {A} {B} inl inr a b γ up X =
@@ -192,7 +192,7 @@ wedge→coconeᵣ-eval {W} {A} {B} inl inr a b γ X e w =
 
 private
 wedge-cocone-evalᵣ-path ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (X ∷ U) {d d' ∷ wedge-cocone a b (wedge-coconeᵣ a b X →ₗ X)}
-  (p ∷ d ≡ d') (w : wedge-coconeᵣ a b X) → wedge-cocone-evalᵣ a b X d w ≡ wedge-cocone-evalᵣ a b X d' w
+  (p : d ≡ d') (w : wedge-coconeᵣ a b X) → wedge-cocone-evalᵣ a b X d w ≡ wedge-cocone-evalᵣ a b X d' w
 wedge-cocone-evalᵣ-path {A} {B} a b X {d} refl w = refl
 
 -- evaluating the universal cocone at w gives back w
@@ -294,7 +294,7 @@ wedge-univ-cocone-preᵣ {W} {A} {B} inl inr a b γ X =
 -- the two families on W →ᵣ X agree, by injectivity of the cartesian comparison map
 private
 wedge-univ-ext-evᵣ ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b)
-  (up ∷ wedge-cart-up inl inr a b γ) (X ∷ U) →
+  (up : wedge-cart-up inl inr a b γ) (X ∷ U) →
   (λ s . wedge-pre-restrᵣ inl inr a b γ X (wedge-univ-extᵣ inl inr a b γ up X s))
     ≡{W → ((W →ᵣ X) →ₗ X)} wedge-ev-familyᵣ X
 wedge-univ-ext-evᵣ {W} {A} {B} inl inr a b γ up X =
@@ -389,8 +389,8 @@ wedge-univ-coconeₗ {A} {B} a b X =
 
 -- the inverse: extend the universal cocone, then apply it to w
 private
-wedge-univ-extₗ ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b)
-  (up ∷ wedge-cart-up inl inr a b γ) (X ∷ U) →
+wedge-univ-extₗ ∷ {W : U} {A B ∷ U} (inl : A → W) (inr : B → W) (a ∷ A) (b ∷ B) (γ : inl a ≡ inr b)
+  (up : wedge-cart-up inl inr a b γ) (X ∷ U) →
   W → (wedge-coconeₗ a b X →ᵣ X)
 wedge-univ-extₗ {W} {A} {B} inl inr a b γ up X =
   section-map (wedge→cocone inl inr a b γ (wedge-coconeₗ a b X →ᵣ X))
@@ -398,8 +398,8 @@ wedge-univ-extₗ {W} {A} {B} inl inr a b γ up X =
     (wedge-univ-coconeₗ a b X)
 
 private
-wedge-univ-ext-restrₗ ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b)
-  (up ∷ wedge-cart-up inl inr a b γ) (X ∷ U) →
+wedge-univ-ext-restrₗ ∷ {W : U} {A B ∷ U} (inl : A → W) (inr : B → W) (a ∷ A) (b ∷ B) (γ : inl a ≡ inr b)
+  (up : wedge-cart-up inl inr a b γ) (X ∷ U) →
   wedge→cocone inl inr a b γ (wedge-coconeₗ a b X →ᵣ X) (wedge-univ-extₗ inl inr a b γ up X)
     ≡ wedge-univ-coconeₗ a b X
 wedge-univ-ext-restrₗ {W} {A} {B} inl inr a b γ up X =
@@ -439,7 +439,7 @@ wedge→coconeₗ-eval {W} {A} {B} inl inr a b γ X e w =
 
 private
 wedge-cocone-evalₗ-path ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (X ∷ U) {d d' ∷ wedge-cocone a b (wedge-coconeₗ a b X →ᵣ X)}
-  (p ∷ d ≡ d') (w : wedge-coconeₗ a b X) → wedge-cocone-evalₗ a b X d w ≡ wedge-cocone-evalₗ a b X d' w
+  (p : d ≡ d') (w : wedge-coconeₗ a b X) → wedge-cocone-evalₗ a b X d w ≡ wedge-cocone-evalₗ a b X d' w
 wedge-cocone-evalₗ-path {A} {B} a b X {d} refl w = refl
 
 -- evaluating the universal cocone at w gives back w
@@ -541,7 +541,7 @@ wedge-univ-cocone-preₗ {W} {A} {B} inl inr a b γ X =
 -- the two families on W →ₗ X agree, by injectivity of the cartesian comparison map
 private
 wedge-univ-ext-evₗ ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b)
-  (up ∷ wedge-cart-up inl inr a b γ) (X ∷ U) →
+  (up : wedge-cart-up inl inr a b γ) (X ∷ U) →
   (λ s . wedge-pre-restrₗ inl inr a b γ X (wedge-univ-extₗ inl inr a b γ up X s))
     ≡{W → ((W →ₗ X) →ᵣ X)} wedge-ev-familyₗ X
 wedge-univ-ext-evₗ {W} {A} {B} inl inr a b γ up X =

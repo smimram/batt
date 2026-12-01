@@ -37,7 +37,7 @@ open Square
 
 -- squares from t to y, and from the identity on t 0 to y, with given top side k
 private
-fold-dom ∷ {C ∷ U} (t y : arrᵣ C) → hom (tgtᵣ t) (tgtᵣ y) → U
+fold-dom ∷ {C : U} (t y : arrᵣ C) → hom (tgtᵣ t) (tgtᵣ y) → U
 fold-dom {C} t y k = Σ (g : hom (srcᵣ t) (srcᵣ y)) . square (cell-hom t) (arr-hom y) g k
 
 private
@@ -51,7 +51,7 @@ fold-tot {C} sC t y = tot {hom (tgtᵣ t) (tgtᵣ y)} {fold-dom t y} {fold-cod s
 
 -- the square of Γ_t is the connection square on t
 private
-fold-conn-square ∷ {C ∷ U} (t : arrᵣ C) → of-hom {C} {λ j . srcᵣ t} {t} (conn-hom {C} t) ≡ connection-tr (cell-hom t)
+fold-conn-square ∷ {C : U} (t : arrᵣ C) → of-hom {C} {λ j . srcᵣ t} {t} (conn-hom {C} t) ≡ connection-tr (cell-hom t)
 fold-conn-square t = refl
 
 -- the target of the gap map of Γ_t at y, as squares from the identity on t 0 to y
@@ -65,7 +65,7 @@ fold-pb→squares sC t y x =
 
 -- contracting the top side
 private
-fold-contract-top ∷ {C ∷ U} {a b c d : C} {l : hom a b} {r : hom c d} {g : hom a c} {h : hom b d}
+fold-contract-top ∷ {C : U} {a b c d : C} {l : hom a b} {r : hom c d} {g : hom a c} {h : hom b d}
   (σ : square l r g h) {m : hom b d} (e : h ≡ m) →
   ((h , (g , σ)) , e) ≡{Σ (x : Σ (h' : hom b d) . Σ (g' : hom a c) . square l r g' h') . fst _ x ≡ m} ((m , (g , sq-move refl refl refl e σ)) , refl)
 fold-contract-top σ refl = refl

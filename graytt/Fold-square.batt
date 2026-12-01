@@ -45,7 +45,7 @@ open Square
 fold-pt ∷ 𝕀 → 𝕀 → simplex 2
 fold-pt u v = ((u 𝕀∨ v , v , tt) , (refl , tt))
 
-fold-nrm ∷ {C ∷ U} (w : simplex 2 →ᵣ C) → simplex 2 →ᵣ C
+fold-nrm ∷ {C : U} (w : simplex 2 →ᵣ C) → simplex 2 →ᵣ C
 fold-nrm w = λ y . w (fold-pt (Simplex2.fst y) (Simplex2.snd y))
 
 -- the composite of the first two edges is the long edge, read off the restriction
@@ -61,7 +61,7 @@ fold-lunit sC w = comp-simplex2 sC (λ y . w (Simplex2.edge₀₁ (Simplex2.fst 
 -- the square Y (i , j) = w (i ∨ j , i): left side t, right side the identity, bottom side the
 -- long edge, top side k
 private
-fold-Y ∷ {C ∷ U} (w : simplex 2 →ᵣ C) →
+fold-Y ∷ {C : U} (w : simplex 2 →ᵣ C) →
   square (simplex2-hom₀₁ w) (Hom.id (w (Simplex2.edge₁₂ 𝕀1))) (simplex2-hom₀₂ w) (simplex2-hom₁₂ w)
 fold-Y w = (of-arrᵣ (λ i . λ j . w (fold-pt (i 𝕀∨ j) i)) , refl)
 

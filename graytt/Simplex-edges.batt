@@ -153,35 +153,35 @@ is-equiv-spine2→spine3-tail = ((spine3-tail→spine2 , spine2→spine3-tail-se
 -- hence restricting an oplax map on a piece to its parametrization is an equivalence
 
 private
-restrict-spine2-edge-1 ∷ {X ∷ U} → (spine2-edge-1 →ᵣ X) → (𝕀 →ᵣ X)
+restrict-spine2-edge-1 ∷ {X : U} → (spine2-edge-1 →ᵣ X) → (𝕀 →ᵣ X)
 restrict-spine2-edge-1 {X} F = preᵣ {𝕀} {spine2-edge-1} {X} F 𝕀→spine2-edge-1
 
 private
-restrict-spine2-edge-2 ∷ {X ∷ U} → (spine2-edge-2 →ᵣ X) → (𝕀 →ᵣ X)
+restrict-spine2-edge-2 ∷ {X : U} → (spine2-edge-2 →ᵣ X) → (𝕀 →ᵣ X)
 restrict-spine2-edge-2 {X} G = preᵣ {𝕀} {spine2-edge-2} {X} G 𝕀→spine2-edge-2
 
 private
-restrict-spine3-edge-1 ∷ {X ∷ U} → (spine3-edge-1 →ᵣ X) → (𝕀 →ᵣ X)
+restrict-spine3-edge-1 ∷ {X : U} → (spine3-edge-1 →ᵣ X) → (𝕀 →ᵣ X)
 restrict-spine3-edge-1 {X} F = preᵣ {𝕀} {spine3-edge-1} {X} F 𝕀→spine3-edge-1
 
 private
-restrict-spine3-tail ∷ {X ∷ U} → (spine3-tail →ᵣ X) → (spine 2 →ᵣ X)
+restrict-spine3-tail ∷ {X : U} → (spine3-tail →ᵣ X) → (spine 2 →ᵣ X)
 restrict-spine3-tail {X} G = preᵣ {spine 2} {spine3-tail} {X} G spine2→spine3-tail
 
 private
-is-equiv-restrict-spine2-edge-1 ∷ (X ∷ U) → is-equiv (restrict-spine2-edge-1 {X})
+is-equiv-restrict-spine2-edge-1 ∷ (X : U) → is-equiv (restrict-spine2-edge-1 {X})
 is-equiv-restrict-spine2-edge-1 X = preᵣ-equiv 𝕀 spine2-edge-1 𝕀→spine2-edge-1 is-equiv-𝕀→spine2-edge-1 X
 
 private
-is-equiv-restrict-spine2-edge-2 ∷ (X ∷ U) → is-equiv (restrict-spine2-edge-2 {X})
+is-equiv-restrict-spine2-edge-2 ∷ (X : U) → is-equiv (restrict-spine2-edge-2 {X})
 is-equiv-restrict-spine2-edge-2 X = preᵣ-equiv 𝕀 spine2-edge-2 𝕀→spine2-edge-2 is-equiv-𝕀→spine2-edge-2 X
 
 private
-is-equiv-restrict-spine3-edge-1 ∷ (X ∷ U) → is-equiv (restrict-spine3-edge-1 {X})
+is-equiv-restrict-spine3-edge-1 ∷ (X : U) → is-equiv (restrict-spine3-edge-1 {X})
 is-equiv-restrict-spine3-edge-1 X = preᵣ-equiv 𝕀 spine3-edge-1 𝕀→spine3-edge-1 is-equiv-𝕀→spine3-edge-1 X
 
 private
-is-equiv-restrict-spine3-tail ∷ (X ∷ U) → is-equiv (restrict-spine3-tail {X})
+is-equiv-restrict-spine3-tail ∷ (X : U) → is-equiv (restrict-spine3-tail {X})
 is-equiv-restrict-spine3-tail X = preᵣ-equiv (spine 2) spine3-tail spine2→spine3-tail is-equiv-spine2→spine3-tail X
 
 --
@@ -193,18 +193,18 @@ is-equiv-restrict-spine3-tail X = preᵣ-equiv (spine 2) spine3-tail spine2→sp
 --
 
 -- two 1-cells glued at a vertex
-cell-pairs ∷ (X ∷ U) → U
+cell-pairs ∷ (X : U) → U
 cell-pairs X = Σ (f : 𝕀 →ᵣ X) . Σ (g : 𝕀 →ᵣ X) . f 𝕀1 ≡ g 𝕀0
 
 -- the corresponding pair of homs, with the glue as target path of the first one
-cells→pair ∷ {X ∷ U} → cell-pairs X → pairs X
+cells→pair ∷ {X : U} → cell-pairs X → pairs X
 cells→pair {X} (f , r) =
   let h : (r : Σ (g : 𝕀 →ᵣ X) . f 𝕀1 ≡ g 𝕀0) → pairs X = fun (g , q) →
     (f 𝕀0 , g 𝕀0 , g 𝕀1 , (f , refl , q) , (g , refl , refl)) in
   h r
 
 -- forgetting the endpoints of a pair of homs
-pair→cells ∷ {X ∷ U} → pairs X → cell-pairs X
+pair→cells ∷ {X : U} → pairs X → cell-pairs X
 pair→cells {X} (y , a) =
   let h : (z : X) (b : Σ (t : X) . hom y z × hom z t) → cell-pairs X = fun z (t , c) →
     let k : (c : hom y z × hom z t) → cell-pairs X = fun (u , v) →
@@ -214,7 +214,7 @@ pair→cells {X} (y , a) =
 
 -- the endpoints are contracted by path induction (pair-path-J)
 private
-cells→pair-sec ∷ {X ∷ U} (r : pairs X) → cells→pair {X} (pair→cells {X} r) ≡ r
+cells→pair-sec ∷ {X : U} (r : pairs X) → cells→pair {X} (pair→cells {X} r) ≡ r
 cells→pair-sec {X} (y , a) =
   let h : (z : X) (b : Σ (t : X) . hom y z × hom z t) → cells→pair {X} (pair→cells {X} (y , z , b)) ≡
     (y , z , b) = fun z (t , c) →
@@ -230,24 +230,24 @@ cells→pair-sec {X} (y , a) =
   h0 a
 
 private
-cells→pair-retr ∷ {X ∷ U} (c : cell-pairs X) → pair→cells {X} (cells→pair {X} c) ≡ c
+cells→pair-retr ∷ {X : U} (c : cell-pairs X) → pair→cells {X} (cells→pair {X} c) ≡ c
 cells→pair-retr {X} (f , r) =
   let h : (r : Σ (g : 𝕀 →ᵣ X) . f 𝕀1 ≡ g 𝕀0) → pair→cells {X} (cells→pair {X} (f , r)) ≡ (f , r) = fun (g , q) → refl in
   h r
 
-is-equiv-cells→pair ∷ {X ∷ U} → is-equiv (cells→pair {X})
+is-equiv-cells→pair ∷ {X : U} → is-equiv (cells→pair {X})
 is-equiv-cells→pair {X} = ((pair→cells {X} , cells→pair-sec {X}) , (pair→cells {X} , cells→pair-retr {X}))
 
 -- a 1-cell followed by a composable pair
-cell-triples ∷ (X ∷ U) → U
+cell-triples ∷ (X : U) → U
 cell-triples X = Σ (f : 𝕀 →ᵣ X) . Σ (r : pairs X) . f 𝕀1 ≡ fst (pair-from X) r
 
 -- the corresponding triple of homs (only the source of the first hom needs to be contracted)
-cells→triple ∷ {X ∷ U} → cell-triples X → triples X
+cells→triple ∷ {X : U} → cell-triples X → triples X
 cells→triple {X} (f , a) = cell-pair→triple {X} f (fst (λ r . f 𝕀1 ≡ fst (pair-from X) r) a)
   (snd (λ r . f 𝕀1 ≡ fst (pair-from X) r) a)
 
-triple→cells ∷ {X ∷ U} → triples X → cell-triples X
+triple→cells ∷ {X : U} → triples X → cell-triples X
 triple→cells {X} (x , a) =
   let h : (y : X) (b : hom x y × pair-from X y) → cell-triples X = fun y (u , r) →
     (hom-cell {X} {x} {y} u , (y , r) , hom-tgt {X} {x} {y} u) in
@@ -255,7 +255,7 @@ triple→cells {X} (x , a) =
 
 -- the source is contracted by path induction (tri-src-J)
 private
-cells→triple-sec ∷ {X ∷ U} (τ : triples X) → cells→triple {X} (triple→cells {X} τ) ≡ τ
+cells→triple-sec ∷ {X : U} (τ : triples X) → cells→triple {X} (triple→cells {X} τ) ≡ τ
 cells→triple-sec {X} (x , a) =
   let h : (y : X) (b : hom x y × pair-from X y) → cells→triple {X} (triple→cells {X} (x , y , b)) ≡
     (x , y , b) = fun y (u , r) →
@@ -271,7 +271,7 @@ cells→triple-sec {X} (x , a) =
   h0 a
 
 private
-cells→triple-retr ∷ {X ∷ U} (c : cell-triples X) → triple→cells {X} (cells→triple {X} c) ≡ c
+cells→triple-retr ∷ {X : U} (c : cell-triples X) → triple→cells {X} (cells→triple {X} c) ≡ c
 cells→triple-retr {X} (f , a) =
   let h : (a : Σ (r : pairs X) . f 𝕀1 ≡ fst (pair-from X) r) → triple→cells {X} (cells→triple {X} (f , a)) ≡ (f , a) =
     fun (r , q) →
@@ -280,7 +280,7 @@ cells→triple-retr {X} (f , a) =
       k r q in
   h a
 
-is-equiv-cells→triple ∷ {X ∷ U} → is-equiv (cells→triple {X})
+is-equiv-cells→triple ∷ {X : U} → is-equiv (cells→triple {X})
 is-equiv-cells→triple {X} = ((triple→cells {X} , cells→triple-sec {X}) , (triple→cells {X} , cells→triple-retr {X}))
 
 --
@@ -394,14 +394,14 @@ is-equiv-spine3-cocone→triple {X} =
 --
 
 -- the pair of edges of a 2-simplex
-edges-2 ∷ {X ∷ U} (Ψ : simplex 2 →ᵣ X) → pairs X
+edges-2 ∷ {X : U} (Ψ : simplex 2 →ᵣ X) → pairs X
 edges-2 {X} Ψ =
   (Ψ (Simplex2.edge₀₁ 𝕀0) , Ψ (Simplex2.edge₁₂ 𝕀0) , Ψ (Simplex2.edge₁₂ 𝕀1) , simplex2-hom₀₁ {X} Ψ , simplex2-hom₁₂ {X} Ψ)
 
 -- the pair given by two crisp paths in Δ² and a path between the images of their endpoints
 -- (the analogue of tri-shape, Associativity.batt)
 private
-pair-shape ∷ {X ∷ U} (Ψ : simplex 2 →ᵣ X) (path-u path-v ∷ 𝕀 → simplex 2) → Ψ (path-u 𝕀1) ≡ Ψ (path-v 𝕀0) → pairs X
+pair-shape ∷ {X : U} (Ψ : simplex 2 →ᵣ X) (path-u path-v ∷ 𝕀 → simplex 2) → Ψ (path-u 𝕀1) ≡ Ψ (path-v 𝕀0) → pairs X
 pair-shape {X} Ψ path-u path-v α =
   (Ψ (path-u 𝕀0) , Ψ (path-v 𝕀0) , Ψ (path-v 𝕀1) , (preᵣ {𝕀} {simplex 2} {X} Ψ path-u , refl , α) ,
       (preᵣ {𝕀} {simplex 2} {X} Ψ path-v , refl , refl))
@@ -409,8 +409,8 @@ pair-shape {X} Ψ path-u path-v α =
 -- homotopic shape data give the same pair: by crisp path induction, then the glues are images of
 -- crisp paths in the set Δ²
 private
-pair-shape-path ∷ {X ∷ U} (Ψ : simplex 2 →ᵣ X) (path-u ∷ 𝕀 → simplex 2) {path-u' ∷ 𝕀 → simplex 2} (htpy-u ∷ path-u ≡ path-u')
-  (path-v ∷ 𝕀 → simplex 2) {path-v' ∷ 𝕀 → simplex 2} (htpy-v ∷ path-v ≡ path-v')
+pair-shape-path ∷ {X : U} (Ψ : simplex 2 →ᵣ X) (path-u ∷ 𝕀 → simplex 2) {path-u' ∷ 𝕀 → simplex 2} (htpy-u : path-u ≡ path-u')
+  (path-v ∷ 𝕀 → simplex 2) {path-v' ∷ 𝕀 → simplex 2} (htpy-v : path-v ≡ path-v')
     (glue-uv ∷ path-u 𝕀1 ≡ path-v 𝕀0) (glue-uv' ∷ path-u' 𝕀1 ≡ path-v' 𝕀0) →
   pair-shape {X} Ψ path-u path-v (congᵣ {simplex 2} {X} Ψ glue-uv) ≡ pair-shape {X} Ψ path-u' path-v'
     (congᵣ {simplex 2} {X} Ψ glue-uv')

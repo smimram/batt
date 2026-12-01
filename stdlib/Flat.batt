@@ -94,7 +94,7 @@ flat-encode {A} u v p = subst (flat-code u) p (flat-refl u)
 private
 flat-decode ∷ {A ∷ U} (u v : ♭A) → flat-code u v → u ≡ v
 flat-decode {A} = fun 𝄫x → fun 𝄫y → fun 𝄫p →
-  let h : (y ∷ A) (p ∷ x ≡ y) → 𝄫x ≡ 𝄫y = fun refl → refl in
+  let h : (y ∷ A) (p : x ≡ y) → 𝄫x ≡ 𝄫y = fun refl → refl in
   h y p
 
 private
@@ -128,9 +128,9 @@ flat-id' {A} {u} {v} =
   h u v
 
 -- Corollary 6.3
-flat-≡ ∷ {A ∷ U} {u v ∷ A} (p ∷ u ≡ v) → 𝄫u ≡ 𝄫v
+flat-≡ ∷ {A ∷ U} {u v ∷ A} (p : u ≡ v) → 𝄫u ≡ 𝄫v
 flat-≡ {A} {u} {v} p =
-  let f : (v ∷ A) (p ∷ u ≡ v) → 𝄫u ≡ 𝄫v = fun refl → refl in
+  let f : (v ∷ A) (p : u ≡ v) → 𝄫u ≡ 𝄫v = fun refl → refl in
   f v p
 
 -- Lemma 6.8
@@ -222,7 +222,7 @@ flat-flatten-target 𝄫f = 𝄫(λ𝄫b.𝄫(f(𝄫b)))
 is-discrete ∷ (A ∷ U) → Type
 is-discrete A = is-equiv {♭ A} {A} unflatten
 
-unflatten-postcomp ∷ {A B ∷ Type} → (B → ♭A) → (B → A)
+unflatten-postcomp ∷ {A ∷ Type} {B : Type} → (B → ♭A) → (B → A)
 unflatten-postcomp f = unflatten ∘ f
 
 -- Corollary 6.15
@@ -426,7 +426,7 @@ flat-pi≃arrₗ {A} {B} =
 ---
 
 -- a function defined on crisp arguments only sends crisp paths to paths
-crisp-cong ∷ {X Y ∷ U} (Φ ∷ (x ∷ X) → Y) {x y ∷ X} (p ∷ x ≡ y) → Φ x ≡ Φ y
+crisp-cong ∷ {X ∷ U} {Y : U} (Φ : (x ∷ X) → Y) {x y ∷ X} (p : x ≡ y) → Φ x ≡ Φ y
 crisp-cong {X} {Y} Φ {x} refl = refl
 
 -- oplax crisp currying: a crisp T → (K →ᵣ W) is a cartesian map T ⨂ K → W (only for a crisp F: F is used across ⊗)
@@ -477,7 +477,7 @@ is-equiv-flat-sigma-unsplit {A} {B} =
 
 -- ♭ of a map of Σ-types is an equivalence when ♭ of the base map and ♭ of the fibre maps (at crisp
 -- points) are
-flat-Σ-map ∷ {X Y ∷ U} {P ∷ X → U} {Q ∷ Y → U} (F ∷ X → Y) (m ∷ (x : X) → P x → Q (F x)) →
+flat-Σ-map ∷ {X Y : U} {P : X → U} {Q : Y → U} (F : X → Y) (m : (x : X) → P x → Q (F x)) →
   (Σ (x : X) . P x) → Σ (y : Y) . Q y
 flat-Σ-map {X} {Y} {P} {Q} F m (x , p) = (F x , m x p)
 

@@ -91,7 +91,7 @@ is-prop-is-cocartesian {X} {A} sX sA p {x} {y} f =
 --
 
 -- a 1-cell, as a hom between its endpoints
-cell-hom ∷ {X ∷ U} (f : 𝕀 →ᵣ X) → hom (f 𝕀0) (f 𝕀1)
+cell-hom ∷ {X : U} (f : 𝕀 →ᵣ X) → hom (f 𝕀0) (f 𝕀1)
 cell-hom {X} f = (f , refl , refl)
 
 -- being cocartesian, for the homs of 1-cells, is invariant under paths of 1-cells
@@ -447,23 +447,23 @@ is-cocartesian-circ {X} {Y} {A} sX sY sA ι q {u} {v} γ cι cq s =
 -- (is-cocartesian-fibration-equiv).
 --
 
--- the action on homs of a crisp equivalence is an equivalence
-hom-map-dec ∷ {S X ∷ U} (e ∷ S → X) {x y : S} → hom x y → hom (e x) (e y)
+-- the action on homs of an equivalence is an equivalence
+hom-map-dec ∷ {S X : U} (e : S → X) {x y : S} → hom x y → hom (e x) (e y)
 hom-map-dec {S} {X} e {x} {y} =
   λ u . Σ-base {𝕀 →ᵣ S} {𝕀 →ᵣ X} (postᵣ {𝕀} {S} {X} e) (λ c' . (c' 𝕀0 ≡ e x) × (c' 𝕀1 ≡ e y))
     (tot {𝕀 →ᵣ S} {λ c . (c 𝕀0 ≡ x) × (c 𝕀1 ≡ y)} {λ c . (e (c 𝕀0) ≡ e x) × (e (c 𝕀1) ≡ e y)}
       (λ c . prod-map (cong e {c 𝕀0} {x}) (cong e {c 𝕀1} {y})) u)
 
 private
-hom-map-dec-eq-aux ∷ {S X ∷ U} (e ∷ S → X) {x y : S} (c : 𝕀 →ᵣ S) (p : (c 𝕀0 ≡ x) × (c 𝕀1 ≡ y)) →
+hom-map-dec-eq-aux ∷ {S X : U} (e : S → X) {x y : S} (c : 𝕀 →ᵣ S) (p : (c 𝕀0 ≡ x) × (c 𝕀1 ≡ y)) →
   hom-map-dec {S} {X} e {x} {y} (c , p) ≡ hom-map {S} {X} e {x} {y} (c , p)
 hom-map-dec-eq-aux {S} {X} e {x} {y} c (p0 , p1) = refl
 
 private
-hom-map-dec-eq ∷ {S X ∷ U} (e ∷ S → X) {x y : S} (u : hom x y) → hom-map-dec {S} {X} e {x} {y} u ≡ hom-map {S} {X} e {x} {y} u
+hom-map-dec-eq ∷ {S X : U} (e : S → X) {x y : S} (u : hom x y) → hom-map-dec {S} {X} e {x} {y} u ≡ hom-map {S} {X} e {x} {y} u
 hom-map-dec-eq {S} {X} e {x} {y} (c , p) = hom-map-dec-eq-aux {S} {X} e {x} {y} c p
 
-is-equiv-hom-map ∷ {S X ∷ U} (e ∷ S → X) (ee ∷ is-equiv e) {x y : S} → is-equiv (hom-map {S} {X} e {x} {y})
+is-equiv-hom-map ∷ {S X : U} (e : S → X) (ee : is-equiv e) {x y : S} → is-equiv (hom-map {S} {X} e {x} {y})
 is-equiv-hom-map {S} {X} e ee {x} {y} =
   is-equiv-htpy {hom x y} {hom (e x) (e y)} {hom-map-dec {S} {X} e {x} {y}} {hom-map {S} {X} e {x} {y}} (hom-map-dec-eq {S} {X} e {x} {y})
     (is-equiv-circ (Σ-base {𝕀 →ᵣ S} {𝕀 →ᵣ X} (postᵣ {𝕀} {S} {X} e) (λ c' . (c' 𝕀0 ≡ e x) × (c' 𝕀1 ≡ e y)))
@@ -476,7 +476,7 @@ is-equiv-hom-map {S} {X} e ee {x} {y} =
 
 -- the gap maps of γ (for pX ∘ e) and of its image e γ (for pX) are conjugate, at every target in S
 private
-cocart-gap-equiv-square ∷ {S X A ∷ U} (sS : is-segalᵣ S) (sX : is-segalᵣ X) (sA : is-segalᵣ A) (e ∷ S → X) (ee ∷ is-equiv e) (pX ∷ X → A)
+cocart-gap-equiv-square ∷ {S X A ∷ U} (sS : is-segalᵣ S) (sX : is-segalᵣ X) (sA : is-segalᵣ A) (e ∷ S → X) (ee : is-equiv e) (pX ∷ X → A)
   {u v : S} (γ : hom u v) (s' : S) →
   Σ (transfer : cocart-pb {S} {A} sA (λ w . pX (e w)) {u} {v} γ s' → cocart-pb {X} {A} sA pX {e u} {e v} (hom-map {S} {X} e {u} {v} γ) (e s')) .
     is-equiv transfer ×
@@ -527,7 +527,7 @@ cocart-gap-equiv-square {S} {X} {A} sS sX sA e ee pX {u} {v} γ s' =
   (transfer , e-transfer , gap-agree)
 
 -- cocartesian arrows are preserved by crisp equivalences over the base
-is-cocartesian-equiv ∷ {S X A ∷ U} (sS : is-segalᵣ S) (sX : is-segalᵣ X) (sA : is-segalᵣ A) (e ∷ S → X) (ee ∷ is-equiv e) (pX ∷ X → A)
+is-cocartesian-equiv ∷ {S X A ∷ U} (sS : is-segalᵣ S) (sX : is-segalᵣ X) (sA : is-segalᵣ A) (e ∷ S → X) (ee : is-equiv e) (pX ∷ X → A)
   {u v : S} (γ : hom u v) →
   is-cocartesian {S} {A} sS sA (λ w . pX (e w)) {u} {v} γ → is-cocartesian {X} {A} sX sA pX {e u} {e v} (hom-map {S} {X} e {u} {v} γ)
 is-cocartesian-equiv {S} {X} {A} sS sX sA e ee pX {u} {v} γ c-pe t =
@@ -550,7 +550,7 @@ is-cocartesian-equiv {S} {X} {A} sS sX sA e ee pX {u} {v} γ c-pe t =
   subst (λ y . is-equiv (cocart-gap {X} {A} sX sA pX {e u} {e v} γX y)) (snd _ σ t) (at (section-map e σ t))
 
 -- and reflected by them
-is-cocartesian-equiv-inv ∷ {S X A ∷ U} (sS : is-segalᵣ S) (sX : is-segalᵣ X) (sA : is-segalᵣ A) (e ∷ S → X) (ee ∷ is-equiv e) (pX ∷ X → A)
+is-cocartesian-equiv-inv ∷ {S X A ∷ U} (sS : is-segalᵣ S) (sX : is-segalᵣ X) (sA : is-segalᵣ A) (e ∷ S → X) (ee : is-equiv e) (pX ∷ X → A)
   {u v : S} (γ : hom u v) →
   is-cocartesian {X} {A} sX sA pX {e u} {e v} (hom-map {S} {X} e {u} {v} γ) → is-cocartesian {S} {A} sS sA (λ w . pX (e w)) {u} {v} γ
 is-cocartesian-equiv-inv {S} {X} {A} sS sX sA e ee pX {u} {v} γ cX s' =
@@ -570,7 +570,7 @@ is-cocartesian-equiv-inv {S} {X} {A} sS sX sA e ee pX {u} {v} γ cX s' =
   k (cocart-gap-equiv-square {S} {X} {A} sS sX sA e ee pX {u} {v} γ s')
 
 -- cocartesian 1-cells for pX ∘ e and for pX correspond, along e
-cocart-cell-equiv ∷ {S X A ∷ U} (sS : is-segalᵣ S) (sX : is-segalᵣ X) (sA : is-segalᵣ A) (e ∷ S → X) (ee ∷ is-equiv e) (pX ∷ X → A) →
+cocart-cell-equiv ∷ {S X A ∷ U} (sS : is-segalᵣ S) (sX : is-segalᵣ X) (sA : is-segalᵣ A) (e ∷ S → X) (ee : is-equiv e) (pX ∷ X → A) →
   cocart-cell {S} {A} sS sA (λ w . pX (e w)) → cocart-cell {X} {A} sX sA pX
 cocart-cell-equiv {S} {X} {A} sS sX sA e ee pX w =
   Σ-base {arrᵣ S} {arrᵣ X} (postᵣ {𝕀} {S} {X} e) (λ f' . is-cocartesian {X} {A} sX sA pX {srcᵣ f'} {tgtᵣ f'} (cell-hom {X} f'))
@@ -578,7 +578,7 @@ cocart-cell-equiv {S} {X} {A} sS sX sA e ee pX w =
          {λ f . is-cocartesian {X} {A} sX sA pX {e (srcᵣ f)} {e (tgtᵣ f)} (cell-hom {X} (postᵣ {𝕀} {S} {X} e f))}
       (λ f . is-cocartesian-equiv {S} {X} {A} sS sX sA e ee pX {srcᵣ f} {tgtᵣ f} (cell-hom {S} f)) w)
 
-is-equiv-cocart-cell-equiv ∷ {S X A ∷ U} (sS : is-segalᵣ S) (sX : is-segalᵣ X) (sA : is-segalᵣ A) (e ∷ S → X) (ee ∷ is-equiv e) (pX ∷ X → A) →
+is-equiv-cocart-cell-equiv ∷ {S X A ∷ U} (sS : is-segalᵣ S) (sX : is-segalᵣ X) (sA : is-segalᵣ A) (e ∷ S → X) (ee : is-equiv e) (pX ∷ X → A) →
   is-equiv (cocart-cell-equiv {S} {X} {A} sS sX sA e ee pX)
 is-equiv-cocart-cell-equiv {S} {X} {A} sS sX sA e ee pX =
   let C : arrᵣ X → U = λ f' . is-cocartesian {X} {A} sX sA pX {srcᵣ f'} {tgtᵣ f'} (cell-hom {X} f') in
@@ -595,14 +595,14 @@ is-equiv-cocart-cell-equiv {S} {X} {A} sS sX sA e ee pX =
         (is-cocartesian-equiv-inv {S} {X} {A} sS sX sA e ee pX {srcᵣ f} {tgtᵣ f} (cell-hom {S} f))))
 
 -- the lifting maps commute with these equivalences
-cocart-cell-lift-equiv ∷ {S X A ∷ U} (sS : is-segalᵣ S) (sX : is-segalᵣ X) (sA : is-segalᵣ A) (e ∷ S → X) (ee ∷ is-equiv e) (pX ∷ X → A)
+cocart-cell-lift-equiv ∷ {S X A ∷ U} (sS : is-segalᵣ S) (sX : is-segalᵣ X) (sA : is-segalᵣ A) (e ∷ S → X) (ee : is-equiv e) (pX ∷ X → A)
   (w : cocart-cell {S} {A} sS sA (λ s . pX (e s))) →
   cocart-cell-lift {X} {A} sX sA pX (cocart-cell-equiv {S} {X} {A} sS sX sA e ee pX w)
     ≡ Σ-base {S} {X} e (λ x . Σ (u : arrᵣ A) . pX x ≡ srcᵣ u) (cocart-cell-lift {S} {A} sS sA (λ s . pX (e s)) w)
 cocart-cell-lift-equiv {S} {X} {A} sS sX sA e ee pX (f , c) = refl
 
 -- cocartesian fibrations are invariant under crisp equivalences over the base
-is-cocartesian-fibration-equiv ∷ {S X A ∷ U} (sS : is-segalᵣ S) (sX : is-segalᵣ X) (sA : is-segalᵣ A) (e ∷ S → X) (ee ∷ is-equiv e) (pX ∷ X → A) →
+is-cocartesian-fibration-equiv ∷ {S X A ∷ U} (sS : is-segalᵣ S) (sX : is-segalᵣ X) (sA : is-segalᵣ A) (e ∷ S → X) (ee : is-equiv e) (pX ∷ X → A) →
   is-cocartesian-fibration {S} {A} sS sA (λ s . pX (e s)) → is-cocartesian-fibration {X} {A} sX sA pX
 is-cocartesian-fibration-equiv {S} {X} {A} sS sX sA e ee pX cS =
   is-equiv-conj (cocart-cell-lift {S} {A} sS sA (λ s . pX (e s))) (cocart-cell-lift {X} {A} sX sA pX)

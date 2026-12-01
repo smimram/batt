@@ -39,7 +39,7 @@ open import Square-hom
 --
 
 -- the squares with vertical sides l and r, the horizontal sides being free
-Sq ∷ {A ∷ U} {a b c d : A} (l : hom a c) (r : hom b d) → U
+Sq ∷ {A : U} {a b c d : A} (l : hom a c) (r : hom b d) → U
 Sq {A} {a} {b} {c} {d} l r = Σ (k : hom a b × hom c d) . squares-lr l r k
 
 -- their horizontal composition and identities
@@ -49,7 +49,7 @@ sq-comp {A} sA {a} {b} {e} {c} {d} {f} {l} {m} {r} x y =
   ((comp-homᵣ sA (Product.fst (fst _ x)) (Product.fst (fst _ y)) , comp-homᵣ sA (Product.snd (fst _ x)) (Product.snd (fst _ y))) ,
    comp-h sA (snd _ x) (snd _ y))
 
-sq-id ∷ {A ∷ U} {a c : A} (l : hom a c) → Sq l l
+sq-id ∷ {A : U} {a c : A} (l : hom a c) → Sq l l
 sq-id {A} {a} {c} l = ((Hom.id a , Hom.id c) , id-h l)
 
 -- associativity and unit laws, on total spaces
@@ -98,7 +98,7 @@ sq-runit {A} sA {a} {b} {c} {d} {l} {r} x =
 
 -- moving the sides of a square is an equivalence
 private
-is-equiv-sq-move ∷ {A ∷ U} {a b c d : A} {l l' : hom a c} (pl : l ≡ l') {r r' : hom b d} (pr : r ≡ r')
+is-equiv-sq-move ∷ {A : U} {a b c d : A} {l l' : hom a c} (pl : l ≡ l') {r r' : hom b d} (pr : r ≡ r')
   {g g' : hom a b} (pg : g ≡ g') {h h' : hom c d} (ph : h ≡ h') → is-equiv (sq-move pl pr pg ph)
 is-equiv-sq-move {A} {a} {b} {c} {d} {l} refl {r} refl {g} refl {h} refl = is-equiv-id (square l r g h)
 
@@ -405,11 +405,11 @@ cod-path {X} sX {x} {d} r {y} L u v e =
 --
 
 -- a hom between arrows, as a square
-hom→Sq ∷ {X ∷ U} {l r : arrᵣ X} → hom l r → Sq (arr-hom l) (arr-hom r)
+hom→Sq ∷ {X : U} {l r : arrᵣ X} → hom l r → Sq (arr-hom l) (arr-hom r)
 hom→Sq {X} {l} {r} u = ((hom-map srcᵣ u , hom-map tgtᵣ u) , of-hom u)
 
 private
-is-equiv-hom→Sq ∷ {X ∷ U} (l r : arrᵣ X) → is-equiv (hom→Sq {X} {l} {r})
+is-equiv-hom→Sq ∷ {X : U} (l r : arrᵣ X) → is-equiv (hom→Sq {X} {l} {r})
 is-equiv-hom→Sq {X} l r =
   let S1 : U = Σ (h : hom (tgtᵣ l) (tgtᵣ r)) . Σ (g : hom (srcᵣ l) (srcᵣ r)) . square (arr-hom l) (arr-hom r) g h in
   let S2 : U = Sq (arr-hom l) (arr-hom r) in
@@ -428,7 +428,7 @@ is-equiv-hom→Sq {X} l r =
 
 -- transporting over the horizontal sides is transporting over the boundary
 private
-subst-lr-bdry ∷ {X ∷ U} (l r : arrᵣ X) {g g' : hom (srcᵣ l) (srcᵣ r)} (β : g ≡ g') {h h' : hom (tgtᵣ l) (tgtᵣ r)} (τ : h ≡ h')
+subst-lr-bdry ∷ {X : U} (l r : arrᵣ X) {g g' : hom (srcᵣ l) (srcᵣ r)} (β : g ≡ g') {h h' : hom (tgtᵣ l) (tgtᵣ r)} (τ : h ≡ h')
   (σ : square (arr-hom l) (arr-hom r) g h) →
   subst (squares-lr (arr-hom l) (arr-hom r)) (cong2 pair β τ) σ ≡ subst squares (cong2 (bdry-lr l r) β τ) σ
 subst-lr-bdry {X} l r {g} refl {h} refl σ = refl
@@ -453,7 +453,7 @@ hom→Sq-comp {X} sX {l} {m} {r} u v =
       (cong2 pair β τ) (subst-lr-bdry l r β τ (of-hom c)) in
   trans P1 (sym P2)
 
-hom→Sq-id ∷ {X ∷ U} (l : arrᵣ X) → sq-id (arr-hom l) ≡ hom→Sq (Hom.id l)
+hom→Sq-id ∷ {X : U} (l : arrᵣ X) → sq-id (arr-hom l) ≡ hom→Sq (Hom.id l)
 hom→Sq-id {X} l = refl
 
 --
@@ -543,6 +543,6 @@ key-identity-gen ∷ {X ∷ U} (rX : is-rezkᵣ X) (x : X) {lL : Homs.total X} (
 key-identity-gen {X} rX x refl EG R T Θ col = key-identity-bot rX x EG R T Θ col
 
 -- an arrow with a path from a constant arrow is an identity up to a path, in the homs out of its source
-const-arr-path ∷ {X ∷ U} (z : X) {φ : arrᵣ X} (Q : (λ i . z) ≡{arrᵣ X} φ) →
+const-arr-path ∷ {X : U} (z : X) {φ : arrᵣ X} (Q : (λ i . z) ≡{arrᵣ X} φ) →
   (srcᵣ φ , Hom.id (srcᵣ φ)) ≡{Σ (y : X) . hom (srcᵣ φ) y} (tgtᵣ φ , arr-hom φ)
 const-arr-path {X} z refl = refl

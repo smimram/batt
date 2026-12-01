@@ -29,12 +29,12 @@ open import Cocart-column
 open import Column-yoneda
 
 -- the family of their cocartesian lifts
-lift-fam ∷ {A ∷ U} (F ∷ A → U) (sA ∷ is-segalᵣ A) (sF ∷ is-segalᵣ (Σ (x : A) . F x)) (c : is-covariant {A} F sA sF)
+lift-fam ∷ {A ∷ U} (F ∷ A → U) (sA : is-segalᵣ A) (sF : is-segalᵣ (Σ (x : A) . F x)) (c : is-covariant {A} F sA sF)
   {a : A} (u : F a) (f : arrᵣ A) (p : srcᵣ f ≡ a) → 𝕀 →ᵣ cocart-cell {Σ (x : A) . F x} {A} sF sA (fst F)
 lift-fam {A} F sA sF c {a} u f p = λ i . cocart-lift {A} F sA sF c {a} {f i} (conn f i , p , refl) u
 
 -- the pushforwards along the initial segments
-push-fam ∷ {A ∷ U} (F ∷ A → U) (sA ∷ is-segalᵣ A) (sF ∷ is-segalᵣ (Σ (x : A) . F x)) (c : is-covariant {A} F sA sF)
+push-fam ∷ {A ∷ U} (F ∷ A → U) (sA : is-segalᵣ A) (sF : is-segalᵣ (Σ (x : A) . F x)) (c : is-covariant {A} F sA sF)
   {a : A} (u : F a) (f : arrᵣ A) (p : srcᵣ f ≡ a) → 𝕀 →ᵣ Σ (x : A) . F x
 push-fam {A} F sA sF c {a} u f p = λ i . (f i , push {A} F sA sF c {a} {f i} (conn f i , p , refl) u)
 
@@ -55,7 +55,7 @@ ccl-htpy {X} {A} sX sA p (f , cf) = refl
 
 -- the lifts lie over the data
 private
-lift-fam-data ∷ {A ∷ U} (F ∷ A → U) (sA ∷ is-segalᵣ A) (sF ∷ is-segalᵣ (Σ (x : A) . F x)) (c : is-covariant {A} F sA sF)
+lift-fam-data ∷ {A ∷ U} (F ∷ A → U) (sA : is-segalᵣ A) (sF : is-segalᵣ (Σ (x : A) . F x)) (c : is-covariant {A} F sA sF)
   {a : A} (u : F a) (f : arrᵣ A) (p : srcᵣ f ≡ a) →
   postᵣ (ccl sF sA (fst F)) (lift-fam F sA sF c u f p)
   ≡ (λ i . cocart-lift-data {A} F {a} {f i} (conn f i , p , refl) u)
@@ -72,21 +72,21 @@ lift-fam-data {A} F sA sF c {a} u f p =
 
 -- the source family is constant
 private
-pb-pt ∷ {X A ∷ U} (p ∷ X → A) → pullback {X} {arrᵣ A} {A} p (λ g . srcᵣ g) → X
+pb-pt ∷ {X A : U} (p : X → A) → pullback {X} {arrᵣ A} {A} p (λ g . srcᵣ g) → X
 pb-pt {X} {A} p w = fst _ w
 
 private
-pb-arr ∷ {X A ∷ U} (p ∷ X → A) → pullback {X} {arrᵣ A} {A} p (λ g . srcᵣ g) → arrᵣ A
+pb-arr ∷ {X A : U} (p : X → A) → pullback {X} {arrᵣ A} {A} p (λ g . srcᵣ g) → arrᵣ A
 pb-arr {X} {A} p w = fst _ (snd _ w)
 
 -- the first lift is the identity, by uniqueness of lifts
 private
-const-src-path ∷ {A ∷ U} {w z : A} (q : w ≡ z) →
+const-src-path ∷ {A : U} {w z : A} (q : w ≡ z) →
   ((λ _ . z) , refl) ≡{Σ (g : arrᵣ A) . z ≡ srcᵣ g} ((λ _ . w) , sym q)
 const-src-path {A} {w} refl = refl
 
 private
-lift-fam-0 ∷ {A ∷ U} (F ∷ A → U) (sA ∷ is-segalᵣ A) (sF ∷ is-segalᵣ (Σ (x : A) . F x)) (c : is-covariant {A} F sA sF)
+lift-fam-0 ∷ {A ∷ U} (F ∷ A → U) (sA : is-segalᵣ A) (sF : is-segalᵣ (Σ (x : A) . F x)) (c : is-covariant {A} F sA sF)
   {a : A} (u : F a) (f : arrᵣ A) (p : srcᵣ f ≡ a) →
   fst _ (lift-fam F sA sF c u f p 𝕀0) ≡{arrᵣ (Σ (x : A) . F x)} (λ _ . (a , u))
 lift-fam-0 {A} F sA sF c {a} u f p =

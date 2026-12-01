@@ -15,7 +15,7 @@ is-covariant ∷ {A ∷ U} (F ∷ A → U) (sA : is-segalᵣ A) (sF : is-segal�
 is-covariant {A} F sA sF = is-cocartesian-fibration {Σ (x : A) . F x} {A} sF sA (fst F)
 
 -- the source of the lift and the arrow to lift, as an element of the pullback
-cocart-lift-data ∷ {A ∷ U} (F ∷ A → U) {a x : A} (f : hom a x) (u : F a) →
+cocart-lift-data ∷ {A : U} (F : A → U) {a x : A} (f : hom a x) (u : F a) →
   pullback {Σ (x : A) . F x} {arrᵣ A} {A} (fst F) (λ g . srcᵣ g)
 cocart-lift-data {A} F {a} {x} f u = ((a , u) , hom-cell {A} {a} {x} f , sym (hom-src {A} {a} {x} f))
 

@@ -360,20 +360,20 @@ is-equiv-pullback→cone {Z} {A} {B} {C} g h =
 ---
 
 -- the data of an oplax cone with vertex K: two oplax maps and an oplax homotopy
-pullback-coneᵣ-data ∷ (K A B C ∷ U) → U
+pullback-coneᵣ-data ∷ (K ∷ U) (A B C : U) → U
 pullback-coneᵣ-data K A B C = (K →ᵣ A) × (K →ᵣ B) × (K →ᵣ path C)
 
 -- the endpoints of the homotopy are the images of the two maps
-pullback-coneᵣ-paths ∷ (K ∷ U) {A B C ∷ U} (g ∷ A → C) (h ∷ B → C) → pullback-coneᵣ-data K A B C → U
+pullback-coneᵣ-paths ∷ (K ∷ U) {A B C : U} (g : A → C) (h : B → C) → pullback-coneᵣ-data K A B C → U
 pullback-coneᵣ-paths K {A} {B} {C} g h x =
   (postᵣ {K} {path C} {C} (path-src {C}) (Product.snd (Product.snd x)) ≡ postᵣ {K} {A} {C} g (Product.fst x)) ×
   (postᵣ {K} {path C} {C} (path-tgt {C}) (Product.snd (Product.snd x)) ≡ postᵣ {K} {B} {C} h (Product.fst (Product.snd x)))
 
-pullback-coneᵣ ∷ (K ∷ U) {A B C ∷ U} (g ∷ A → C) (h ∷ B → C) → U
+pullback-coneᵣ ∷ (K ∷ U) {A B C : U} (g : A → C) (h : B → C) → U
 pullback-coneᵣ K {A} {B} {C} g h = Σ (x : pullback-coneᵣ-data K A B C) . pullback-coneᵣ-paths K {A} {B} {C} g h x
 
 -- an oplax map into the pullback gives an oplax cone (with refl endpoint paths)
-pullback→coneᵣ ∷ (K ∷ U) {A B C ∷ U} (g ∷ A → C) (h ∷ B → C) → (K →ᵣ pullback {A} {B} {C} g h) → pullback-coneᵣ K {A} {B} {C} g h
+pullback→coneᵣ ∷ (K ∷ U) {A B C : U} (g : A → C) (h : B → C) → (K →ᵣ pullback {A} {B} {C} g h) → pullback-coneᵣ K {A} {B} {C} g h
 pullback→coneᵣ K {A} {B} {C} g h φ =
   (((λ k . fst (λ a . Σ (b : B) . g a ≡ h b) (φ k)) ,
    (λ k . fst (λ b . g (fst (λ a . Σ (b' : B) . g a ≡ h b') (φ k)) ≡ h b) (snd (λ a . Σ (b : B) . g a ≡ h b) (φ k))) ,
@@ -383,17 +383,17 @@ pullback→coneᵣ K {A} {B} {C} g h φ =
   refl , refl)
 
 -- components of an oplax cone
-pullback-coneᵣ-fst ∷ (K ∷ U) {A B C ∷ U} (g ∷ A → C) (h ∷ B → C) → pullback-coneᵣ K {A} {B} {C} g h → K →ᵣ A
+pullback-coneᵣ-fst ∷ (K ∷ U) {A B C : U} (g : A → C) (h : B → C) → pullback-coneᵣ K {A} {B} {C} g h → K →ᵣ A
 pullback-coneᵣ-fst K {A} {B} {C} g h w = Product.fst (fst (pullback-coneᵣ-paths K {A} {B} {C} g h) w)
 
-pullback-coneᵣ-snd ∷ (K ∷ U) {A B C ∷ U} (g ∷ A → C) (h ∷ B → C) → pullback-coneᵣ K {A} {B} {C} g h → K →ᵣ B
+pullback-coneᵣ-snd ∷ (K ∷ U) {A B C : U} (g : A → C) (h : B → C) → pullback-coneᵣ K {A} {B} {C} g h → K →ᵣ B
 pullback-coneᵣ-snd K {A} {B} {C} g h w = Product.fst (Product.snd (fst (pullback-coneᵣ-paths K {A} {B} {C} g h) w))
 
-pullback-coneᵣ-htpy ∷ (K ∷ U) {A B C ∷ U} (g ∷ A → C) (h ∷ B → C) → pullback-coneᵣ K {A} {B} {C} g h → K →ᵣ path C
+pullback-coneᵣ-htpy ∷ (K ∷ U) {A B C : U} (g : A → C) (h : B → C) → pullback-coneᵣ K {A} {B} {C} g h → K →ᵣ path C
 pullback-coneᵣ-htpy K {A} {B} {C} g h w = Product.snd (Product.snd (fst (pullback-coneᵣ-paths K {A} {B} {C} g h) w))
 
 -- η for oplax cones
-pullback-coneᵣ-eta ∷ (K ∷ U) {A B C ∷ U} (g ∷ A → C) (h ∷ B → C) (w : pullback-coneᵣ K {A} {B} {C} g h) →
+pullback-coneᵣ-eta ∷ (K ∷ U) {A B C : U} (g : A → C) (h : B → C) (w : pullback-coneᵣ K {A} {B} {C} g h) →
   ((pullback-coneᵣ-fst K {A} {B} {C} g h w , pullback-coneᵣ-snd K {A} {B} {C} g h w , pullback-coneᵣ-htpy K {A} {B} {C} g h w) ,
    Product.fst (snd (pullback-coneᵣ-paths K {A} {B} {C} g h) w) , Product.snd (snd (pullback-coneᵣ-paths K {A} {B} {C} g h) w))
     ≡{pullback-coneᵣ K {A} {B} {C} g h} w
@@ -409,20 +409,20 @@ pullback-coneᵣ-eta K {A} {B} {C} g h (x , ps) =
   k1 x ps
 
 -- the data of a lax cone with vertex K: two lax maps and a lax homotopy
-pullback-coneₗ-data ∷ (K A B C ∷ U) → U
+pullback-coneₗ-data ∷ (K ∷ U) (A B C : U) → U
 pullback-coneₗ-data K A B C = (K →ₗ A) × (K →ₗ B) × (K →ₗ path C)
 
 -- the endpoints of the homotopy are the images of the two maps
-pullback-coneₗ-paths ∷ (K ∷ U) {A B C ∷ U} (g ∷ A → C) (h ∷ B → C) → pullback-coneₗ-data K A B C → U
+pullback-coneₗ-paths ∷ (K ∷ U) {A B C : U} (g : A → C) (h : B → C) → pullback-coneₗ-data K A B C → U
 pullback-coneₗ-paths K {A} {B} {C} g h x =
   (postₗ {K} {path C} {C} (path-src {C}) (Product.snd (Product.snd x)) ≡ postₗ {K} {A} {C} g (Product.fst x)) ×
   (postₗ {K} {path C} {C} (path-tgt {C}) (Product.snd (Product.snd x)) ≡ postₗ {K} {B} {C} h (Product.fst (Product.snd x)))
 
-pullback-coneₗ ∷ (K ∷ U) {A B C ∷ U} (g ∷ A → C) (h ∷ B → C) → U
+pullback-coneₗ ∷ (K ∷ U) {A B C : U} (g : A → C) (h : B → C) → U
 pullback-coneₗ K {A} {B} {C} g h = Σ (x : pullback-coneₗ-data K A B C) . pullback-coneₗ-paths K {A} {B} {C} g h x
 
 -- a lax map into the pullback gives a lax cone (with refl endpoint paths)
-pullback→coneₗ ∷ (K ∷ U) {A B C ∷ U} (g ∷ A → C) (h ∷ B → C) → (K →ₗ pullback {A} {B} {C} g h) → pullback-coneₗ K {A} {B} {C} g h
+pullback→coneₗ ∷ (K ∷ U) {A B C : U} (g : A → C) (h : B → C) → (K →ₗ pullback {A} {B} {C} g h) → pullback-coneₗ K {A} {B} {C} g h
 pullback→coneₗ K {A} {B} {C} g h φ =
   (((λ k . fst (λ a . Σ (b : B) . g a ≡ h b) (φ k)) ,
    (λ k . fst (λ b . g (fst (λ a . Σ (b' : B) . g a ≡ h b') (φ k)) ≡ h b) (snd (λ a . Σ (b : B) . g a ≡ h b) (φ k))) ,
@@ -432,17 +432,17 @@ pullback→coneₗ K {A} {B} {C} g h φ =
   refl , refl)
 
 -- components of a lax cone
-pullback-coneₗ-fst ∷ (K ∷ U) {A B C ∷ U} (g ∷ A → C) (h ∷ B → C) → pullback-coneₗ K {A} {B} {C} g h → K →ₗ A
+pullback-coneₗ-fst ∷ (K ∷ U) {A B C : U} (g : A → C) (h : B → C) → pullback-coneₗ K {A} {B} {C} g h → K →ₗ A
 pullback-coneₗ-fst K {A} {B} {C} g h w = Product.fst (fst (pullback-coneₗ-paths K {A} {B} {C} g h) w)
 
-pullback-coneₗ-snd ∷ (K ∷ U) {A B C ∷ U} (g ∷ A → C) (h ∷ B → C) → pullback-coneₗ K {A} {B} {C} g h → K →ₗ B
+pullback-coneₗ-snd ∷ (K ∷ U) {A B C : U} (g : A → C) (h : B → C) → pullback-coneₗ K {A} {B} {C} g h → K →ₗ B
 pullback-coneₗ-snd K {A} {B} {C} g h w = Product.fst (Product.snd (fst (pullback-coneₗ-paths K {A} {B} {C} g h) w))
 
-pullback-coneₗ-htpy ∷ (K ∷ U) {A B C ∷ U} (g ∷ A → C) (h ∷ B → C) → pullback-coneₗ K {A} {B} {C} g h → K →ₗ path C
+pullback-coneₗ-htpy ∷ (K ∷ U) {A B C : U} (g : A → C) (h : B → C) → pullback-coneₗ K {A} {B} {C} g h → K →ₗ path C
 pullback-coneₗ-htpy K {A} {B} {C} g h w = Product.snd (Product.snd (fst (pullback-coneₗ-paths K {A} {B} {C} g h) w))
 
 -- η for lax cones
-pullback-coneₗ-eta ∷ (K ∷ U) {A B C ∷ U} (g ∷ A → C) (h ∷ B → C) (w : pullback-coneₗ K {A} {B} {C} g h) →
+pullback-coneₗ-eta ∷ (K ∷ U) {A B C : U} (g : A → C) (h : B → C) (w : pullback-coneₗ K {A} {B} {C} g h) →
   ((pullback-coneₗ-fst K {A} {B} {C} g h w , pullback-coneₗ-snd K {A} {B} {C} g h w , pullback-coneₗ-htpy K {A} {B} {C} g h w) ,
    Product.fst (snd (pullback-coneₗ-paths K {A} {B} {C} g h) w) , Product.snd (snd (pullback-coneₗ-paths K {A} {B} {C} g h) w))
     ≡{pullback-coneₗ K {A} {B} {C} g h} w

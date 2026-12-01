@@ -28,14 +28,14 @@ is-localᵣ {S} {T} ι X = is-equiv (restrᵣ {S} {T} ι X)
 -- Crisp equivalences and the terminal type
 --
 
--- restriction commutes with postcomposition: the domain of a crisp equivalence into a local type is local
-is-localᵣ-equiv-dom ∷ {S T ∷ U} (ι ∷ S → T) {X Y ∷ U} (e ∷ X → Y) (ee ∷ is-equiv e) → is-localᵣ {S} {T} ι Y → is-localᵣ {S} {T} ι X
+-- restriction commutes with postcomposition: the domain of an equivalence into a local type is local
+is-localᵣ-equiv-dom ∷ {S T ∷ U} (ι ∷ S → T) {X Y ∷ U} (e : X → Y) (ee : is-equiv e) → is-localᵣ {S} {T} ι Y → is-localᵣ {S} {T} ι X
 is-localᵣ-equiv-dom {S} {T} ι {X} {Y} e ee l =
   is-equiv-conj' (restrᵣ {S} {T} ι X) (restrᵣ {S} {T} ι Y) (postᵣ {T} {X} {Y} e) (postᵣ {S} {X} {Y} e) (λ g . refl)
     (postᵣ-equiv T {X} {Y} e ee) (postᵣ-equiv S {X} {Y} e ee) l
 
--- and the codomain of a crisp equivalence out of a local type is local
-is-localᵣ-equiv-cod ∷ {S T ∷ U} (ι ∷ S → T) {X Y ∷ U} (e ∷ X → Y) (ee ∷ is-equiv e) → is-localᵣ {S} {T} ι X → is-localᵣ {S} {T} ι Y
+-- and the codomain of an equivalence out of a local type is local
+is-localᵣ-equiv-cod ∷ {S T ∷ U} (ι ∷ S → T) {X Y ∷ U} (e : X → Y) (ee : is-equiv e) → is-localᵣ {S} {T} ι X → is-localᵣ {S} {T} ι Y
 is-localᵣ-equiv-cod {S} {T} ι {X} {Y} e ee l =
   is-equiv-conj (restrᵣ {S} {T} ι X) (restrᵣ {S} {T} ι Y) (postᵣ {T} {X} {Y} e) (postᵣ {S} {X} {Y} e) (λ g . refl)
     (postᵣ-equiv T {X} {Y} e ee) (postᵣ-equiv S {X} {Y} e ee) l
@@ -86,14 +86,14 @@ is-equiv-pullback-coneᵣ-data-restr {S} {T} ι {A} {B} {C} lA lB lC =
 
 -- restriction of the endpoint paths of an oplax cone: the action of the restriction into C on paths
 private
-pullback-coneᵣ-paths-restr ∷ {S T ∷ U} (ι ∷ S → T) {A B C ∷ U} (g ∷ A → C) (h ∷ B → C) (x : pullback-coneᵣ-data T A B C) →
+pullback-coneᵣ-paths-restr ∷ {S T ∷ U} (ι ∷ S → T) {A B C ∷ U} (g : A → C) (h : B → C) (x : pullback-coneᵣ-data T A B C) →
   pullback-coneᵣ-paths T {A} {B} {C} g h x → pullback-coneᵣ-paths S {A} {B} {C} g h (pullback-coneᵣ-data-restr {S} {T} ι A B C x)
 pullback-coneᵣ-paths-restr {S} {T} ι {A} {B} {C} g h x =
   prod-map (cong (restrᵣ {S} {T} ι C) {postᵣ {T} {path C} {C} (path-src {C}) (Product.snd (Product.snd x))} {postᵣ {T} {A} {C} g (Product.fst x)})
     (cong (restrᵣ {S} {T} ι C) {postᵣ {T} {path C} {C} (path-tgt {C}) (Product.snd (Product.snd x))} {postᵣ {T} {B} {C} h (Product.fst (Product.snd x))})
 
 private
-is-equiv-pullback-coneᵣ-paths-restr ∷ {S T ∷ U} (ι ∷ S → T) {A B C ∷ U} (g ∷ A → C) (h ∷ B → C) →
+is-equiv-pullback-coneᵣ-paths-restr ∷ {S T ∷ U} (ι ∷ S → T) {A B C ∷ U} (g : A → C) (h : B → C) →
   is-localᵣ {S} {T} ι C → (x : pullback-coneᵣ-data T A B C) → is-equiv (pullback-coneᵣ-paths-restr {S} {T} ι {A} {B} {C} g h x)
 is-equiv-pullback-coneᵣ-paths-restr {S} {T} ι {A} {B} {C} g h lC x =
   is-equiv-prod-map
@@ -104,7 +104,7 @@ is-equiv-pullback-coneᵣ-paths-restr {S} {T} ι {A} {B} {C} g h lC x =
 
 -- restriction of oplax cones
 private
-pullback-coneᵣ-restr ∷ {S T ∷ U} (ι ∷ S → T) {A B C ∷ U} (g ∷ A → C) (h ∷ B → C) →
+pullback-coneᵣ-restr ∷ {S T ∷ U} (ι ∷ S → T) {A B C ∷ U} (g : A → C) (h : B → C) →
   pullback-coneᵣ T {A} {B} {C} g h → pullback-coneᵣ S {A} {B} {C} g h
 pullback-coneᵣ-restr {S} {T} ι {A} {B} {C} g h w =
   Σ-base (pullback-coneᵣ-data-restr {S} {T} ι A B C) (pullback-coneᵣ-paths S {A} {B} {C} g h)
@@ -113,7 +113,7 @@ pullback-coneᵣ-restr {S} {T} ι {A} {B} {C} g h w =
       (pullback-coneᵣ-paths-restr {S} {T} ι {A} {B} {C} g h) w)
 
 private
-is-equiv-pullback-coneᵣ-restr ∷ {S T ∷ U} (ι ∷ S → T) {A B C ∷ U} (g ∷ A → C) (h ∷ B → C) →
+is-equiv-pullback-coneᵣ-restr ∷ {S T ∷ U} (ι ∷ S → T) {A B C ∷ U} (g : A → C) (h : B → C) →
   is-localᵣ {S} {T} ι A → is-localᵣ {S} {T} ι B → is-localᵣ {S} {T} ι C → is-equiv (pullback-coneᵣ-restr {S} {T} ι {A} {B} {C} g h)
 is-equiv-pullback-coneᵣ-restr {S} {T} ι {A} {B} {C} g h lA lB lC =
   is-equiv-circ
@@ -148,11 +148,11 @@ is-localᵣ-pullback {S} {T} ι {A} {B} {C} g h lA lB lC =
 -- Segal types
 --
 
-is-segalᵣ-equiv ∷ {S X ∷ U} (e ∷ S → X) (ee ∷ is-equiv e) → is-segalᵣ X → is-segalᵣ S
+is-segalᵣ-equiv ∷ {S X ∷ U} (e : S → X) (ee : is-equiv e) → is-segalᵣ X → is-segalᵣ S
 is-segalᵣ-equiv {S} {X} e ee sX a n b =
   is-localᵣ-equiv-dom {thick-spine a n b} {thick-simplex a n b} (thick-incl a n b) {S} {X} e ee (sX a n b)
 
-is-segalᵣ-equiv-cod ∷ {X Y ∷ U} (e ∷ X → Y) (ee ∷ is-equiv e) → is-segalᵣ X → is-segalᵣ Y
+is-segalᵣ-equiv-cod ∷ {X Y ∷ U} (e : X → Y) (ee : is-equiv e) → is-segalᵣ X → is-segalᵣ Y
 is-segalᵣ-equiv-cod {X} {Y} e ee sX a n b =
   is-localᵣ-equiv-cod {thick-spine a n b} {thick-simplex a n b} (thick-incl a n b) {X} {Y} e ee (sX a n b)
 
@@ -168,11 +168,11 @@ is-segalᵣ-pullback {A} {B} {C} g h sA sB sC a n b =
 -- Complete types
 --
 
-is-completeᵣ-equiv ∷ {S X ∷ U} (e ∷ S → X) (ee ∷ is-equiv e) → is-completeᵣ X → is-completeᵣ S
+is-completeᵣ-equiv ∷ {S X ∷ U} (e : S → X) (ee : is-equiv e) → is-completeᵣ X → is-completeᵣ S
 is-completeᵣ-equiv {S} {X} e ee cX a b =
   is-localᵣ-equiv-dom {thick-free-equiv a b} {grid a ⨂ grid b} (thick-τ a b) {S} {X} e ee (cX a b)
 
-is-completeᵣ-equiv-cod ∷ {X Y ∷ U} (e ∷ X → Y) (ee ∷ is-equiv e) → is-completeᵣ X → is-completeᵣ Y
+is-completeᵣ-equiv-cod ∷ {X Y ∷ U} (e : X → Y) (ee : is-equiv e) → is-completeᵣ X → is-completeᵣ Y
 is-completeᵣ-equiv-cod {X} {Y} e ee cX a b =
   is-localᵣ-equiv-cod {thick-free-equiv a b} {grid a ⨂ grid b} (thick-τ a b) {X} {Y} e ee (cX a b)
 

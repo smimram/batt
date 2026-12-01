@@ -44,7 +44,7 @@ cofold-pt ∷ 𝕀 → 𝕀 → simplex 2
 cofold-pt u v = ((u , u 𝕀∧ v , tt) , (refl , tt))
 
 private
-cofold-nrm ∷ {C ∷ U} (w : simplex 2 →ᵣ C) → simplex 2 →ᵣ C
+cofold-nrm ∷ {C : U} (w : simplex 2 →ᵣ C) → simplex 2 →ᵣ C
 cofold-nrm w = λ y . w (cofold-pt (Simplex2.fst y) (Simplex2.snd y))
 
 -- the composite of the first two edges is the long edge, read off the restriction
@@ -62,7 +62,7 @@ cofold-runit sC w = comp-simplex2 sC (λ y . w (Simplex2.edge₁₂ (Simplex2.fs
 -- the square Z (i , j) = w (i , i ∧ j): left side the identity, right side t, bottom side k,
 -- top side the long edge
 private
-cofold-Z ∷ {C ∷ U} (w : simplex 2 →ᵣ C) →
+cofold-Z ∷ {C : U} (w : simplex 2 →ᵣ C) →
   square (Hom.id (w (Simplex2.edge₀₁ 𝕀0))) (simplex2-hom₁₂ w) (simplex2-hom₀₁ w) (simplex2-hom₀₂ w)
 cofold-Z w = (of-arrᵣ (λ i . λ j . w (cofold-pt i j)) , refl)
 

@@ -97,19 +97,19 @@ trans-sym-r {A} {x} refl = refl
 ---
 
 -- A lax map sends a crisp path between crisp points to a path (crisp path induction)
-congₗ ∷ {A B ∷ U} (f : A →ₗ B) {x y ∷ A} (p ∷ x ≡ y) → f x ≡ f y
+congₗ ∷ {A ∷ U} {B : U} (f : A →ₗ B) {x y ∷ A} (p ∷ x ≡ y) → f x ≡ f y
 congₗ f {x} refl = refl
 
 -- An oplax map sends a crisp path between crisp points to a path (crisp path induction)
-congᵣ ∷ {A B ∷ U} (f : A →ᵣ B) {x y ∷ A} (p ∷ x ≡ y) → f x ≡ f y
+congᵣ ∷ {A ∷ U} {B : U} (f : A →ᵣ B) {x y ∷ A} (p ∷ x ≡ y) → f x ≡ f y
 congᵣ f {x} refl = refl
 
 -- Evaluation of a path between lax maps at a crisp point
-happlyₗ ∷ {A B ∷ U} {f g : A →ₗ B} (p : f ≡ g) (x ∷ A) → f x ≡ g x
+happlyₗ ∷ {A ∷ U} {B : U} {f g : A →ₗ B} (p : f ≡ g) (x ∷ A) → f x ≡ g x
 happlyₗ {A} {B} p x = cong {A →ₗ B} (λ f . f x) p
 
 -- Evaluation of a path between oplax maps at a crisp point
-happlyᵣ ∷ {A B ∷ U} {f g : A →ᵣ B} (p : f ≡ g) (x ∷ A) → f x ≡ g x
+happlyᵣ ∷ {A ∷ U} {B : U} {f g : A →ᵣ B} (p : f ≡ g) (x ∷ A) → f x ≡ g x
 happlyᵣ {A} {B} p x = cong {A →ᵣ B} {B} (λ f . f x) p
 
 ---
@@ -175,10 +175,10 @@ familyᵣ-path ∷ {A B C ∷ U} {f g ∷ A → (B →ₗ C)} (p ∷ f ≡ g) (x
 familyᵣ-path {A} {B} {C} {f} refl x = refl
 
 -- the cartesian map "evaluate at x" and its action on crisp paths
-evᵣ-path ∷ {A B ∷ U} {x y ∷ A} (p ∷ x ≡ y) → (λ f . f x) ≡{(A →ᵣ B) → B} (λ f . f y)
+evᵣ-path ∷ {A ∷ U} {B : U} {x y ∷ A} (p ∷ x ≡ y) → (λ f . f x) ≡{(A →ᵣ B) → B} (λ f . f y)
 evᵣ-path {A} {B} {x} refl = refl
 
-happly-evᵣ-path ∷ {A B ∷ U} {x y ∷ A} (p ∷ x ≡ y) →
+happly-evᵣ-path ∷ {A ∷ U} {B : U} {x y ∷ A} (p ∷ x ≡ y) →
   happly {A →ᵣ B} {λ _ . B} {λ f . f x} {λ f . f y} (evᵣ-path {A} {B} p) ≡ (λ f . congᵣ {A} {B} f {x} {y} p)
 happly-evᵣ-path {A} {B} {x} refl = refl
 
@@ -188,7 +188,7 @@ cong-evᵣ-path ∷ {A B ∷ U} {x y ∷ A} (p ∷ x ≡ y) →
 cong-evᵣ-path {A} {B} {x} refl = refl
 
 -- evaluating the path between two constant oplax maps induced by a path of values
-happlyᵣ-const ∷ {A B ∷ U} (x ∷ A) {y y' : B} (p : y ≡ y') →
+happlyᵣ-const ∷ {A ∷ U} {B : U} (x ∷ A) {y y' : B} (p : y ≡ y') →
   happlyᵣ {A} {B} {λ _ . y} {λ _ . y'} (cong {B} {A →ᵣ B} (λ b . λ _ . b) p) x ≡ p
 happlyᵣ-const {A} {B} x {y} refl = refl
 
@@ -200,22 +200,22 @@ preₗ-path ∷ (A ∷ U) {B ∷ U} {C : U} {f g ∷ A → B} (p ∷ f ≡ g) (h
 preₗ-path A {B} {C} {f} refl h = refl
 
 -- evaluated at a crisp point, it is the image of the pointwise path
-happlyᵣ-preᵣ-path ∷ (A ∷ U) {B C ∷ U} {f g ∷ A → B} (p ∷ f ≡ g) (x ∷ A) (h : B →ᵣ C) →
+happlyᵣ-preᵣ-path ∷ (A ∷ U) {B ∷ U} {C : U} {f g ∷ A → B} (p ∷ f ≡ g) (x ∷ A) (h : B →ᵣ C) →
   happlyᵣ {A} {C} {preᵣ {A} {B} {C} h f} {preᵣ {A} {B} {C} h g} (preᵣ-path A {B} {C} {f} {g} p h) x
     ≡ congᵣ {B} {C} h {f x} {g x} (happly {A} {λ _ . B} {f} {g} p x)
 happlyᵣ-preᵣ-path A {B} {C} {f} refl x h = refl
 
--- congᵣ only depends on its crisp path up to a crisp path
-congᵣ-path ∷ {A B ∷ U} {x y ∷ A} {p q ∷ x ≡ y} (r ∷ p ≡ q) (f : A →ᵣ B) → congᵣ {A} {B} f {x} {y} p ≡ congᵣ {A} {B} f {x} {y} q
+-- congᵣ only depends on its crisp path up to a path
+congᵣ-path ∷ {A ∷ U} {B : U} {x y ∷ A} {p q ∷ x ≡ y} (r : p ≡ q) (f : A →ᵣ B) → congᵣ {A} {B} f {x} {y} p ≡ congᵣ {A} {B} f {x} {y} q
 congᵣ-path {A} {B} {x} {y} {p} refl f = refl
 
 -- congᵣ of a concatenation of crisp paths
-congᵣ-trans ∷ {A B ∷ U} {x y ∷ A} (p ∷ x ≡ y) {z ∷ A} (q ∷ y ≡ z) (f : A →ᵣ B) →
+congᵣ-trans ∷ {A ∷ U} {B : U} {x y ∷ A} (p ∷ x ≡ y) {z ∷ A} (q ∷ y ≡ z) (f : A →ᵣ B) →
   congᵣ {A} {B} f {x} {z} (trans p q) ≡ trans (congᵣ {A} {B} f {x} {y} p) (congᵣ {A} {B} f {y} {z} q)
 congᵣ-trans {A} {B} {x} {y} p refl f = refl
 
 -- congᵣ of a precomposition is congᵣ of the image path
-congᵣ-preᵣ ∷ (A ∷ U) {B C ∷ U} {x y ∷ A} (p ∷ x ≡ y) (f ∷ A → B) (h : B →ᵣ C) →
+congᵣ-preᵣ ∷ (A ∷ U) {B ∷ U} {C : U} {x y ∷ A} (p ∷ x ≡ y) (f ∷ A → B) (h : B →ᵣ C) →
   congᵣ {A} {C} (preᵣ {A} {B} {C} h f) {x} {y} p ≡ congᵣ {B} {C} h {f x} {f y} (cong f p)
 congᵣ-preᵣ A {B} {C} {x} refl f h = refl
 
@@ -227,10 +227,10 @@ congₗ-family {A} {B} {C} {x} refl f z = refl
 familyₗ-path ∷ {A B C ∷ U} {f g ∷ A → (B →ᵣ C)} (p ∷ f ≡ g) (x : B) → (λ a . f a x) ≡{A →ₗ C} (λ a . g a x)
 familyₗ-path {A} {B} {C} {f} refl x = refl
 
-evₗ-path ∷ {A B ∷ U} {x y ∷ A} (p ∷ x ≡ y) → (λ f . f x) ≡{(A →ₗ B) → B} (λ f . f y)
+evₗ-path ∷ {A ∷ U} {B : U} {x y ∷ A} (p ∷ x ≡ y) → (λ f . f x) ≡{(A →ₗ B) → B} (λ f . f y)
 evₗ-path {A} {B} {x} refl = refl
 
-happly-evₗ-path ∷ {A B ∷ U} {x y ∷ A} (p ∷ x ≡ y) →
+happly-evₗ-path ∷ {A ∷ U} {B : U} {x y ∷ A} (p ∷ x ≡ y) →
   happly {A →ₗ B} {λ _ . B} {λ f . f x} {λ f . f y} (evₗ-path {A} {B} p) ≡ (λ f . congₗ {A} {B} f {x} {y} p)
 happly-evₗ-path {A} {B} {x} refl = refl
 
