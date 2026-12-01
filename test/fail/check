@@ -1,7 +1,9 @@
 #!/bin/sh
+# usage: check [batt executable] (by default, the one built by dune)
+BATT="${1:-dune exec batt --}"
 for f in *.batt; do
     echo -n "Testing $f... "
-    if dune exec batt -- -I .. $f > /dev/null 2>&1; then
+    if $BATT -- -I .. $f > /dev/null 2>&1; then
         echo "did not fail but was expected to!"
         exit 1
     else
