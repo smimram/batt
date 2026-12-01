@@ -12,17 +12,33 @@ susphom-unit ∷ (X ∷ U) → X → hom' (susp' X)
 susphom-unit X = merid' {X}
 
 -- counit
+
+private
+susphom-counit-leg-cyl ∷ (X' ∷ U⁎⁎) → hom' X' ⨂ 𝕀 → ⟨ X' ⟩
+susphom-counit-leg-cyl X' = λ (f' ⊗ s) . oplax-oplax⁎⁎ {𝕀⁎⁎} f' s
+
+private
+susphom-counit-leg-bool ∷ (X' ∷ U⁎⁎) → bool → ⟨ X' ⟩
+susphom-counit-leg-bool X' = Bool.rec (left X') (right X')
+
+-- TODO: the proof below (kept in a comment) generalized over b with a cartesian binder of the same
+-- name (in the motive of Bool.ind), which is not well-formed since it is not separated from f' by
+-- a tensor in f' ⊗ b. It was only accepted because of a shadowing bug in the checker (see PR #46).
+-- It could be proved with dependent lax arrows with non-crisp codomains, or with an in-place
+-- elimination of booleans.
+postulate susphom-counit-ho-legs ∷ (X' ∷ U⁎⁎) (u : hom' X' ⨂ bool) → susphom-counit-leg-cyl X' (cylbnd-inclusion (hom' X') u) ≡ susphom-counit-leg-bool X' (Tensor.snd u)
+-- susphom-counit-ho-legs X' (f' ⊗ b) =
+--   Bool.ind (λb. susphom-counit-leg-cyl X' (cylbnd-inclusion (hom' X') (f' ⊗ b)) ≡ susphom-counit-leg-bool X' (Tensor.snd (f' ⊗ b)))
+--     (oplax⁎⁎-left {𝕀⁎⁎} f') (oplax⁎⁎-right {𝕀⁎⁎} f') b
+
 susphom-counit ∷ (X' ∷ U⁎⁎) → map⁎⁎ (susp' (hom' X')) X'
 susphom-counit X' =
   let X ∷ U = ⟨ X' ⟩ in
   let x0 ∷ X = left X' in
   let x1 ∷ X = right X' in
-  let leg-cyl ∷ hom' X' ⨂ 𝕀 → X = λ (f' ⊗ s) . oplax-oplax⁎⁎ {𝕀⁎⁎} f' s in
-  let leg-bool ∷ bool → X = Bool.rec x0 x1 in
-  let ho-legs ∷ (u : hom' X' ⨂ bool) → leg-cyl (cylbnd-inclusion (hom' X') u) ≡ leg-bool (Tensor.snd u) =
-    λ (f' ⊗ b) . Bool.ind (λb. leg-cyl (cylbnd-inclusion (hom' X') (f' ⊗ b)) ≡ leg-bool (Tensor.snd (f' ⊗ b)))
-      (oplax⁎⁎-left {𝕀⁎⁎} f') (oplax⁎⁎-right {𝕀⁎⁎} f') b
-  in
+  let leg-cyl ∷ hom' X' ⨂ 𝕀 → X = susphom-counit-leg-cyl X' in
+  let leg-bool ∷ bool → X = susphom-counit-leg-bool X' in
+  let ho-legs ∷ (u : hom' X' ⨂ bool) → leg-cyl (cylbnd-inclusion (hom' X') u) ≡ leg-bool (Tensor.snd u) = susphom-counit-ho-legs X' in
   let counit-map : susp (hom' X') → X = pushout-univ (cylbnd-inclusion (hom' X')) Tensor.snd X leg-cyl leg-bool ho-legs in
   let counit-lcoh : counit-map (left-susp (hom' X')) ≡ x0 =
     pushout-univr (cylbnd-inclusion (hom' X')) Tensor.snd X leg-cyl leg-bool ho-legs false

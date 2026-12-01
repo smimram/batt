@@ -24,11 +24,17 @@ counit-left a = (tt ⊗ a)
 unit-counit-left ∷ {A ∷ U} (a : A) → unit-left (counit-left a) ≡ a
 unit-counit-left a = refl
 
-counit-unit-left ∷ {A ∷ U} (x : ⊤ ⨂ A) → counit-left (unit-left x) ≡ x
-counit-unit-left (t ⊗ a) =
-  -- let tt = t in refl
-  let f : (t : ⊤) → counit-left (unit-left (t ⊗ a)) ≡ (t ⊗ a) = λ tt → refl in
-  f t
+-- TODO: the proofs of the postulates below (kept in comments) generalized over a component of a
+-- tensor with a cartesian binder of the same name (e.g. (t : ⊤) → … (t ⊗ a) after matching t ⊗ a),
+-- which is not well-formed since the binder is not separated from the other component by a tensor.
+-- They were only accepted because of a shadowing bug in the checker (see PR #46). They could be
+-- proved with dependent lax arrows with non-crisp codomains, or with an in-place elimination of
+-- tensors.
+
+postulate counit-unit-left ∷ {A ∷ U} (x : ⊤ ⨂ A) → counit-left (unit-left x) ≡ x
+-- counit-unit-left (t ⊗ a) =
+--   let f : (t : ⊤) → counit-left (unit-left (t ⊗ a)) ≡ (t ⊗ a) = λ tt → refl in
+--   f t
 
 unit-left-equiv ∷ {A ∷ U} → ⊤ ⨂ A ≃ A
 unit-left-equiv =
@@ -45,10 +51,11 @@ counit-right a = a ⊗ tt
 unit-counit-right ∷ {A ∷ U} (a : A) → unit-right (counit-right a) ≡ a
 unit-counit-right a = refl
 
-counit-unit-right ∷ {A ∷ U} (x : A ⨂ ⊤) → counit-right (unit-right x) ≡ x
-counit-unit-right (a ⊗ t) =
-  let f : (t : ⊤) → counit-right (unit-right (a ⊗ t)) ≡ (a ⊗ t) = λ tt → refl in
-  f t
+-- TODO: see counit-unit-left.
+postulate counit-unit-right ∷ {A ∷ U} (x : A ⨂ ⊤) → counit-right (unit-right x) ≡ x
+-- counit-unit-right (a ⊗ t) =
+--   let f : (t : ⊤) → counit-right (unit-right (a ⊗ t)) ≡ (a ⊗ t) = λ tt → refl in
+--   f t
 
 unit-right-equiv ∷ {A ∷ U} → A ⨂ ⊤ ≃ A
 unit-right-equiv =
@@ -66,18 +73,24 @@ coassoc {A} {B} {C} (a ⊗ bc) =
   let f ∷ B ⨂ C → A →ₗ (A ⨂ B) ⨂ C = fun (b ⊗ c) a → (a ⊗ b) ⊗ c in
   f bc a
 
+-- TODO: see counit-unit-left.
+postulate assoc-coassoc ∷ {A B C ∷ U} (y : A ⨂ (B ⨂ C)) → assoc (coassoc y) ≡ y
+-- assoc-coassoc (a ⊗ w) =
+--   let h : (w : B ⨂ C) → assoc (coassoc (a ⊗ w)) ≡ (a ⊗ w) = fun (b ⊗ c) → refl in
+--   h w
+
+-- TODO: see counit-unit-left.
+postulate coassoc-assoc ∷ {A B C ∷ U} (x : (A ⨂ B) ⨂ C) → coassoc (assoc x) ≡ x
+-- coassoc-assoc (u ⊗ c) =
+--   let h : (u : A ⨂ B) → coassoc (assoc (u ⊗ c)) ≡ (u ⊗ c) = fun (a ⊗ b) → refl in
+--   h u
+
 assoc-equiv ∷ {A B C ∷ U} → (A ⨂ B) ⨂ C ≃ A ⨂ (B ⨂ C)
 assoc-equiv {A} {B} {C} =
   let f ∷ (A ⨂ B) ⨂ C → A ⨂ (B ⨂ C) = assoc in
   let g ∷ A ⨂ (B ⨂ C) → (A ⨂ B) ⨂ C = coassoc in
-  let fg ∷ (y : A ⨂ (B ⨂ C)) → f (g y) ≡ y = fun (a ⊗ w) →
-    let h : (w : B ⨂ C) → f (g (a ⊗ w)) ≡ (a ⊗ w) = fun (b ⊗ c) → refl in
-    h w
-  in
-  let gf ∷ (x : (A ⨂ B) ⨂ C) → g (f x) ≡ x = fun (u ⊗ c) →
-    let h : (u : A ⨂ B) → g (f (u ⊗ c)) ≡ (u ⊗ c) = fun (a ⊗ b) → refl in
-    h u
-  in
+  let fg ∷ (y : A ⨂ (B ⨂ C)) → f (g y) ≡ y = assoc-coassoc in
+  let gf ∷ (x : (A ⨂ B) ⨂ C) → g (f x) ≡ x = coassoc-assoc in
   (f , (g , fg) , (g , gf))
 
 map ∷ {A B C D ∷ U} (f ∷ A → B) (g ∷ C → D) → A ⨂ C → B ⨂ D

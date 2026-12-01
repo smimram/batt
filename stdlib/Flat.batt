@@ -327,13 +327,13 @@ flat-prod-to-tens {A} {B} 𝄫ab =
 private
 flat-prod-to-tens-to-prod ∷ {A B ∷ U} (x : ♭(A × B)) → flat-tens-to-prod (flat-prod-to-tens x) ≡ x
 flat-prod-to-tens-to-prod {A} {B} 𝄫x =
-  let f : (x : A × B) → flat-tens-to-prod (flat-prod-to-tens 𝄫x) ≡ 𝄫x = fun (a , b) → refl in
+  let f : (x ∷ A × B) → flat-tens-to-prod (flat-prod-to-tens 𝄫x) ≡ 𝄫x = fun (a , b) → refl in
   f x
 
 private
 flat-tens-to-prod-to-tens ∷ {A B ∷ U} (x : ♭(A ⨂ B)) → flat-prod-to-tens (flat-tens-to-prod x) ≡ x
 flat-tens-to-prod-to-tens {A} {B} 𝄫x =
-  let f : (x : A ⨂ B) → flat-prod-to-tens (flat-tens-to-prod 𝄫x) ≡ 𝄫x = fun (a ⊗ b) → refl in
+  let f : (x ∷ A ⨂ B) → flat-prod-to-tens (flat-tens-to-prod 𝄫x) ≡ 𝄫x = fun (a ⊗ b) → refl in
   f x
 
 flat-tens≃prod ∷ {A B ∷ U} → ♭(A ⨂ B) ≃ ♭(A × B)
@@ -343,38 +343,52 @@ flat-tens≃prod {A} {B} =
     , (flat-prod-to-tens {A} {B} , flat-tens-to-prod-to-tens {A} {B}) ) )
 
 -- a crisp left factor makes the tensor cartesian
+
+flat-prod-to-tens-l ∷ {A B ∷ U} → ♭A × B → ♭A ⨂ B
+flat-prod-to-tens-l {A} {B} = fun (u , b) →
+  let h : (u : ♭A) → B → ♭A ⨂ B = fun 𝄫a → fun b → 𝄫a ⊗ b in
+  h u b
+
+-- TODO: the proof below (kept in a comment) generalized over u with a cartesian binder of the same
+-- name, which is not well-formed since it is not separated from b by a tensor in u ⊗ b. It was
+-- only accepted because of a shadowing bug in the checker (see PR #46). It could be proved with
+-- dependent lax arrows with non-crisp codomains, or with an in-place elimination of ♭.
+postulate flat-tens-to-prod-to-tens-l ∷ {A B ∷ U} (x : ♭A ⨂ B) → flat-prod-to-tens-l (Tensor.tens→prod x) ≡ x
+-- flat-tens-to-prod-to-tens-l (u ⊗ b) =
+--   let h : (u : ♭A) → flat-prod-to-tens-l (Tensor.tens→prod (u ⊗ b)) ≡ (u ⊗ b) = fun 𝄫a → refl in
+--   h u
+
 flat-tens-prod-l ∷ {A B ∷ U} → ♭A ⨂ B ≃ ♭A × B
 flat-tens-prod-l {A} {B} =
   let f ∷ ♭A ⨂ B → ♭A × B = Tensor.tens→prod in
-  let g ∷ ♭A × B → ♭A ⨂ B = fun (u , b) →
-    let h : (u : ♭A) → B → ♭A ⨂ B = fun 𝄫a → fun b → 𝄫a ⊗ b in
-    h u b
-  in
+  let g ∷ ♭A × B → ♭A ⨂ B = flat-prod-to-tens-l in
   let fg ∷ (y : ♭A × B) → f (g y) ≡ y = fun (u , b) →
     let h : (u : ♭A) → f (g (u , b)) ≡ (u , b) = fun 𝄫a → refl in
     h u
   in
-  let gf ∷ (x : ♭A ⨂ B) → g (f x) ≡ x = fun (u ⊗ b) →
-    let h : (u : ♭A) → g (f (u ⊗ b)) ≡ (u ⊗ b) = fun 𝄫a → refl in
-    h u
-  in
+  let gf ∷ (x : ♭A ⨂ B) → g (f x) ≡ x = flat-tens-to-prod-to-tens-l in
   (f , (g , fg) , (g , gf))
+
+flat-prod-to-tens-r ∷ {A B ∷ U} → A × ♭B → A ⨂ ♭B
+flat-prod-to-tens-r {A} {B} = fun (a , v) →
+  let h : (v : ♭B) → A → A ⨂ ♭B = fun 𝄫b → fun a → a ⊗ 𝄫b in
+  h v a
+
+-- TODO: see flat-tens-to-prod-to-tens-l.
+postulate flat-tens-to-prod-to-tens-r ∷ {A B ∷ U} (x : A ⨂ ♭B) → flat-prod-to-tens-r (Tensor.tens→prod x) ≡ x
+-- flat-tens-to-prod-to-tens-r (a ⊗ v) =
+--   let h : (v : ♭B) → flat-prod-to-tens-r (Tensor.tens→prod (a ⊗ v)) ≡ (a ⊗ v) = fun 𝄫b → refl in
+--   h v
 
 flat-tens-prod-r ∷ {A B ∷ U} → A ⨂ ♭B ≃ A × ♭B
 flat-tens-prod-r {A} {B} =
   let f ∷ A ⨂ ♭B → A × ♭B = Tensor.tens→prod in
-  let g ∷ A × ♭B → A ⨂ ♭B = fun (a , v) →
-    let h : (v : ♭B) → A → A ⨂ ♭B = fun 𝄫b → fun a → a ⊗ 𝄫b in
-    h v a
-  in
+  let g ∷ A × ♭B → A ⨂ ♭B = flat-prod-to-tens-r in
   let fg ∷ (y : A × ♭B) → f (g y) ≡ y = fun (a , v) →
     let h : (v : ♭B) → f (g (a , v)) ≡ (a , v) = fun 𝄫b → refl in
     h v
   in
-  let gf ∷ (x : A ⨂ ♭B) → g (f x) ≡ x = fun (a ⊗ v) →
-    let h : (v : ♭B) → g (f (a ⊗ v)) ≡ (a ⊗ v) = fun 𝄫b → refl in
-    h v
-  in
+  let gf ∷ (x : A ⨂ ♭B) → g (f x) ≡ x = flat-tens-to-prod-to-tens-r in
   (f , (g , fg) , (g , gf))
 
 ---

@@ -49,9 +49,13 @@ cyl→susp-rightcoh {X} x = pushout-eq (cylbnd-inclusion X) Tensor.snd (x ⊗ tr
 --
 
 -- auxiliary homotopy
-private
-ho-susp-to-I ∷ (X ∷ U) (u : X ⨂ bool) → Tensor.snd (cylbnd-inclusion X u) ≡ boundary-inclusion (Tensor.snd {X} {bool} u)
-ho-susp-to-I X (x ⊗ b) = Bool.ind (λb. Tensor.snd (cylbnd-inclusion X (x ⊗ b)) ≡ boundary-inclusion b) refl refl b
+-- TODO: the proof below (kept in a comment) generalized over b with a cartesian binder of the same
+-- name (in the motive of Bool.ind), which is not well-formed since it is not separated from x by a
+-- tensor in x ⊗ b. It was only accepted because of a shadowing bug in the checker (see PR #46). It
+-- could be proved with dependent lax arrows with non-crisp codomains, or with an in-place
+-- elimination of booleans. (It was private, which postulates do not support.)
+postulate ho-susp-to-I ∷ (X ∷ U) (u : X ⨂ bool) → Tensor.snd (cylbnd-inclusion X u) ≡ boundary-inclusion (Tensor.snd {X} {bool} u)
+-- ho-susp-to-I X (x ⊗ b) = Bool.ind (λb. Tensor.snd (cylbnd-inclusion X (x ⊗ b)) ≡ boundary-inclusion b) refl refl b
 
 -- the projection
 susp-to-I ∷ (X ∷ U) → susp X → 𝕀
