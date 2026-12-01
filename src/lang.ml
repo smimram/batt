@@ -591,7 +591,7 @@ let unify ~pos k (t:value) (u:value) =
       let y = V.var (k+1) in
       let p = V.Pair (x,y) in
       unify (k+2) (V.app t p) (V.app u p)
-    (* The η-rule for functions out of a tensor is not in the paper, where tensors have no η-rule (it fails in the intended homotopical models): it is only used with --unsafe-eta. *)
+    (* The η-rule for functions out of a tensor is not vanilla (it fails in the intended homotopical models). *)
     | (Tens_ind (_, []) as t), u
     | t, (Tens_ind (_, []) as u) when !Common.unsafe_eta ->
       if not_function t || not_function u then raise Unification;
