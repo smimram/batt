@@ -1,0 +1,7 @@
+-- a crisp variable shadows a non-crisp one with the same name declared before it
+
+f ∷ (x : ℕ) (x ∷ bool) → bool
+f y x = x
+
+g ∷ ℕ → bool
+g x = let x ∷ bool = true in x
