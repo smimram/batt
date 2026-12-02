@@ -1,0 +1,12 @@
+-- A variable bound by a lax arrow shadows a variable of the bunch with the same name, whatever
+-- the side of the arrow (see also test/fail/lax-shadow*.batt).
+
+f ∷ (x : bool) → (ℕ →ₗ ℕ)
+f x = fun x → x
+
+g ∷ (x : bool) → (ℕ ⨂ ℕ →ₗ ℕ)
+g x = fun (x ⊗ y) → x
+
+-- the right lax arrow already works
+h ∷ (x : bool) → (ℕ →ᵣ ℕ)
+h x = fun x → x
