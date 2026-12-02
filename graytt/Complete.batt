@@ -98,7 +98,7 @@ cur-const-equiv {Q} {S} {T} {T'} h eh e =
     (postᵣ-equiv Q {S →ᵣ T} {S →ᵣ T'} (postᵣ {S} {T} {T'} h) (postᵣ-equiv S {T} {T'} h eh))
     e
 
-is-complete-arrᵣ ∷ {A : U} → is-completeᵣ A → is-completeᵣ (arrᵣ A)
+is-complete-arrᵣ ∷ {A ∷ U} → is-completeᵣ A → is-completeᵣ (arrᵣ A)
 is-complete-arrᵣ {A} cA a b =
   let c ∷ list ℕ = cons 1 b in
   -- grid c is grid b ⨂ simplex 1, judgmentally

@@ -110,7 +110,7 @@ is-segalᵣ-unthick X s n =
 cur2 ∷ {Q S G ∷ U} {T : U} → (Q ⨂ (S ⨂ G) →ᵣ T) → (Q →ᵣ S →ᵣ G →ᵣ T)
 cur2 {Q} {S} {G} {T} f = postᵣ {Q} {S ⨂ G →ᵣ T} {S →ᵣ G →ᵣ T} (Tensor.curry-right {S} {G} {T}) (Tensor.curry-right {Q} {S ⨂ G} {T} f)
 
-is-equiv-cur2 ∷ {Q S G ∷ U} {T : U} → is-equiv (cur2 {Q} {S} {G} {T})
+is-equiv-cur2 ∷ {Q S G T ∷ U} → is-equiv (cur2 {Q} {S} {G} {T})
 is-equiv-cur2 {Q} {S} {G} {T} =
   is-equiv-circ (postᵣ {Q} {S ⨂ G →ᵣ T} {S →ᵣ G →ᵣ T} (Tensor.curry-right {S} {G} {T})) (Tensor.curry-right {Q} {S ⨂ G} {T})
     (postᵣ-equiv Q {S ⨂ G →ᵣ T} {S →ᵣ G →ᵣ T} (Tensor.curry-right {S} {G} {T}) (snd _ (Tensor.curry-equiv-right {S} {G} {T})))
@@ -143,7 +143,7 @@ cur-restr-equiv {Q} {S} {S'} ι {T} {T'} h eh e =
 -- Arrow types are oplax-Segal
 --
 
-is-segal-arrᵣ ∷ {A : U} → is-segalᵣ A → is-segalᵣ (arrᵣ A)
+is-segal-arrᵣ ∷ {A ∷ U} → is-segalᵣ A → is-segalᵣ (arrᵣ A)
 is-segal-arrᵣ {A} sA a n b =
   let c ∷ list ℕ = cons 1 b in
   let ι ∷ spine n → simplex n = spine→simplex n in

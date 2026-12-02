@@ -42,6 +42,10 @@ comp = trans
 cong ∷ {A B : Type} (f : A → B) {x y : A} → x ≡ y → f x ≡ f y
 cong f {x} refl = refl
 
+-- a function defined on crisp arguments only sends crisp paths to paths
+crisp-cong ∷ {X ∷ U} {Y : U} (Φ : (x ∷ X) → Y) {x y ∷ X} (p : x ≡ y) → Φ x ≡ Φ y
+crisp-cong {X} {Y} Φ {x} refl = refl
+
 cong2 ∷ {A B C : Type} (f : A → B → C) {x x' : A} → x ≡ x' → {y y' : B} → y ≡ y' → f x y ≡ f x' y'
 cong2 f {x} refl {y} refl = refl
 

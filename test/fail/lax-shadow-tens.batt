@@ -1,0 +1,4 @@
+-- Same as lax-shadow.batt, for a tensor pattern.
+
+f ∷ (x : bool) → (ℕ ⨂ ℕ →ₗ bool)
+f x = fun (x ⊗ y) → x

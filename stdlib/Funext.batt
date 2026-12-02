@@ -90,7 +90,7 @@ funextᵣ A B H =
   let p : Hc ≡ H = retraction-inj (postᵣ {A} (path-src {B})) (is-equiv-ret (postᵣ {A} (path-src {B})) e) {Hc} {H} refl in
   (f , g , cong (postᵣ {A} (path-tgt {B})) p)
 
--- l-function extensionality n a total version, following funext-nd (Voevodsky)
+-- l-function extensionality in a total version, following funext-nd (Voevodsky)
 funextₗ ∷ (A ∷ U) (B : U) → (A →ₗ path B) → path (A →ₗ B)
 funextₗ A B H =
   let e : is-equiv (postₗ {A} (path-src {B})) = postₗ-equiv A (path-src {B}) (is-equiv-path-src B) in

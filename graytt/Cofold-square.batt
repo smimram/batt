@@ -64,7 +64,7 @@ cofold-runit sC w = comp-simplex2 sC (λ y . w (Simplex2.edge₁₂ (Simplex2.fs
 private
 cofold-Z ∷ {C : U} (w : simplex 2 →ᵣ C) →
   square (Hom.id (w (Simplex2.edge₀₁ 𝕀0))) (simplex2-hom₁₂ w) (simplex2-hom₀₁ w) (simplex2-hom₀₂ w)
-cofold-Z w = (of-arrᵣ (λ i . λ j . w (cofold-pt i j)) , refl)
+cofold-Z w = ((λ i . λ j . w (cofold-pt i j)) , refl)
 
 --
 -- Identifications of composites of squares

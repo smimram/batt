@@ -58,6 +58,7 @@ let write_header oc h =
   p "batt: %s\n" (Lazy.force binary);
   p "ocaml: %s\n" Sys.ocaml_version;
   p "builtins: %b\n" !Common.builtins;
+  p "options: %s\n" @@ String.concat ", " @@ List.filter (fun s -> s <> "") [if !Common.unsafe_eta then "unsafe-eta" else ""];
   p "source: %s\n" h.source;
   p "digest: %s\n" h.digest;
   if h.dependencies = [] then p "dependencies: []\n"
@@ -87,7 +88,7 @@ let parse_header s =
       ) ([], []) (String.split_on_char '\n' s)
   in
   let field k = List.assoc k fields in
-  if field "batto" = version && field "batt" = Lazy.force binary && field "ocaml" = Sys.ocaml_version && field "builtins" = string_of_bool !Common.builtins then
+  if field "batto" = version && field "batt" = Lazy.force binary && field "ocaml" = Sys.ocaml_version && field "builtins" = string_of_bool !Common.builtins && field "unsafe-eta" = string_of_bool !Common.unsafe_eta then
     let dependencies = List.rev_map (fun item -> List.assoc "module" item, List.assoc "digest" item) items in
     Some { source = field "source"; digest = field "digest"; dependencies }
   else None
