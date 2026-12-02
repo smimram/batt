@@ -203,10 +203,10 @@ flat-cocone-swapᵣ T {X} {A} {B} f g Y 𝄫c = 𝄫(cocone-swapᵣ T {X} {A} {B
 private
 cong-restr-swapᵣ ∷ {T X P Y ∷ U} (ψ ∷ T → P →ᵣ Y) {k₀ k₁ ∷ X → P} (q ∷ k₀ ≡ k₁) (t : T) →
   happly {T} {λ _ . X →ᵣ Y}
-    {crisp-swapₗᵣ {X} {T} {Y} (post {X} {P} {T →ₗ Y} (Tensor.curry-left' {T} {P} {Y} (tens-uncurry-crispᵣ {T} {P} {Y} ψ)) k₀)}
-    {crisp-swapₗᵣ {X} {T} {Y} (post {X} {P} {T →ₗ Y} (Tensor.curry-left' {T} {P} {Y} (tens-uncurry-crispᵣ {T} {P} {Y} ψ)) k₁)}
+    {crisp-swapₗᵣ {X} {T} {Y} (post {X} {P} {T →ₗ Y} (Tensor.curry-left' {T} {P} {Y} (Tensor.tens-uncurry-crispᵣ {T} {P} {Y} ψ)) k₀)}
+    {crisp-swapₗᵣ {X} {T} {Y} (post {X} {P} {T →ₗ Y} (Tensor.curry-left' {T} {P} {Y} (Tensor.tens-uncurry-crispᵣ {T} {P} {Y} ψ)) k₁)}
     (crisp-cong {X → T →ₗ Y} {T → X →ᵣ Y} (crisp-swapₗᵣ {X} {T} {Y})
-      (cong {X → P} {X → T →ₗ Y} (post {X} {P} {T →ₗ Y} (Tensor.curry-left' {T} {P} {Y} (tens-uncurry-crispᵣ {T} {P} {Y} ψ))) q)) t
+      (cong {X → P} {X → T →ₗ Y} (post {X} {P} {T →ₗ Y} (Tensor.curry-left' {T} {P} {Y} (Tensor.tens-uncurry-crispᵣ {T} {P} {Y} ψ))) q)) t
   ≡ congᵣ {X → P} {X →ᵣ Y} (preᵣ {X} {P} {Y} (ψ t)) q
 cong-restr-swapᵣ {T} {X} {P} {Y} ψ {k₀} refl t = refl
 
@@ -295,7 +295,7 @@ flat-cocone-restrᵣ-factored-htpy ∷ (T ∷ U) {X A B P ∷ U} (f ∷ X → A)
     ≡ flat-map {T → P →ᵣ Y} {T → coconeᵣ {X} {A} {B} f g Y}
         (post {T} {P →ᵣ Y} {coconeᵣ {X} {A} {B} f g Y} (cocone-restrᵣ {X} {A} {B} {P} f g i j q Y)) c
 flat-cocone-restrᵣ-factored-htpy T {X} {A} {B} {P} f g i j q Y 𝄫ψ =
-  let K ∷ P → T →ₗ Y = Tensor.curry-left' {T} {P} {Y} (tens-uncurry-crispᵣ {T} {P} {Y} ψ) in
+  let K ∷ P → T →ₗ Y = Tensor.curry-left' {T} {P} {Y} (Tensor.tens-uncurry-crispᵣ {T} {P} {Y} ψ) in
   flat-≡ {T → coconeᵣ {X} {A} {B} f g Y}
     (funext-htpy {T} {λ _ . coconeᵣ {X} {A} {B} f g Y}
       (cocone-swapᵣ T {X} {A} {B} f g Y (cocone-restr {X} {A} {B} {P} f g i j q (T →ₗ Y) K))
@@ -550,10 +550,10 @@ flat-cocone-swapₗ T {X} {A} {B} f g Y 𝄫c = 𝄫(cocone-swapₗ T {X} {A} {B
 private
 cong-restr-swapₗ ∷ {T X P Y ∷ U} (ψ ∷ T → P →ₗ Y) {k₀ k₁ ∷ X → P} (q ∷ k₀ ≡ k₁) (t : T) →
   happly {T} {λ _ . X →ₗ Y}
-    {crisp-swapᵣₗ {X} {T} {Y} (post {X} {P} {T →ᵣ Y} (Tensor.curry-right' {P} {T} {Y} (tens-uncurry-crispₗ {P} {T} {Y} ψ)) k₀)}
-    {crisp-swapᵣₗ {X} {T} {Y} (post {X} {P} {T →ᵣ Y} (Tensor.curry-right' {P} {T} {Y} (tens-uncurry-crispₗ {P} {T} {Y} ψ)) k₁)}
+    {crisp-swapᵣₗ {X} {T} {Y} (post {X} {P} {T →ᵣ Y} (Tensor.curry-right' {P} {T} {Y} (Tensor.tens-uncurry-crispₗ {P} {T} {Y} ψ)) k₀)}
+    {crisp-swapᵣₗ {X} {T} {Y} (post {X} {P} {T →ᵣ Y} (Tensor.curry-right' {P} {T} {Y} (Tensor.tens-uncurry-crispₗ {P} {T} {Y} ψ)) k₁)}
     (crisp-cong {X → T →ᵣ Y} {T → X →ₗ Y} (crisp-swapᵣₗ {X} {T} {Y})
-      (cong {X → P} {X → T →ᵣ Y} (post {X} {P} {T →ᵣ Y} (Tensor.curry-right' {P} {T} {Y} (tens-uncurry-crispₗ {P} {T} {Y} ψ))) q)) t
+      (cong {X → P} {X → T →ᵣ Y} (post {X} {P} {T →ᵣ Y} (Tensor.curry-right' {P} {T} {Y} (Tensor.tens-uncurry-crispₗ {P} {T} {Y} ψ))) q)) t
   ≡ congₗ {X → P} {X →ₗ Y} (preₗ {X} {P} {Y} (ψ t)) q
 cong-restr-swapₗ {T} {X} {P} {Y} ψ {k₀} refl t = refl
 
@@ -642,7 +642,7 @@ flat-cocone-restrₗ-factored-htpy ∷ (T ∷ U) {X A B P ∷ U} (f ∷ X → A)
     ≡ flat-map {T → P →ₗ Y} {T → coconeₗ {X} {A} {B} f g Y}
         (post {T} {P →ₗ Y} {coconeₗ {X} {A} {B} f g Y} (cocone-restrₗ {X} {A} {B} {P} f g i j q Y)) c
 flat-cocone-restrₗ-factored-htpy T {X} {A} {B} {P} f g i j q Y 𝄫ψ =
-  let K ∷ P → T →ᵣ Y = Tensor.curry-right' {P} {T} {Y} (tens-uncurry-crispₗ {P} {T} {Y} ψ) in
+  let K ∷ P → T →ᵣ Y = Tensor.curry-right' {P} {T} {Y} (Tensor.tens-uncurry-crispₗ {P} {T} {Y} ψ) in
   flat-≡ {T → coconeₗ {X} {A} {B} f g Y}
     (funext-htpy {T} {λ _ . coconeₗ {X} {A} {B} f g Y}
       (cocone-swapₗ T {X} {A} {B} f g Y (cocone-restr {X} {A} {B} {P} f g i j q (T →ᵣ Y) K))

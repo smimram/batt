@@ -1,0 +1,9 @@
+-- A crisp variable shadows a non-crisp one with the same name declared before it (see also
+-- test/fail/crisp-shadow*.batt).
+
+f ∷ (x : bool) (x ∷ ℕ) → ℕ
+f x x = x
+
+-- x is crisp and can thus be used on both sides of a tensor
+g ∷ (x : bool) (x ∷ ℕ) → ℕ ⨂ ℕ
+g x x = x ⊗ x

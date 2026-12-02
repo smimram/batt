@@ -1,0 +1,6 @@
+-- With a left lax arrow, the new variable is put on the left of the tensor in the bunch, but
+-- variables are looked up on the right first: here x must be the natural number, not the
+-- boolean (otherwise a natural number is returned as a boolean).
+
+f ∷ (x : bool) → (ℕ →ₗ bool)
+f x = fun x → x

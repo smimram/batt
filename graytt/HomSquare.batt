@@ -5,11 +5,14 @@
 -- h : hom c d is an oplax square x : 𝕀 ⊗ 𝕀 →ᵣ A together with a path from its boundary to the
 -- given one:
 --
---   square f1 f2 g h  =  Σ (x : squareᵣ A) . bdry x ≡ (a , b , c , d , f1 , f2 , g , h)
+--   square f1 f2 g h  =  Σ (w : arrᵣ (arrᵣ A)) . bdry (of-arrᵣ w) ≡ (a , b , c , d , f1 , f2 , g , h)
 --
--- i.e. the fiber of the boundary map bdry : squareᵣ A → boundary A. The square (x , refl) has
--- boundary bdry x judgmentally, so that statements about squares with a free boundary reduce to
--- those squares by path induction (square-ind, hom-square-ind, vsquare-ind).
+-- i.e. the fiber of the boundary map of squares, which are curried (with the horizontal variable
+-- outside): since tensors have no η-rule, an oplax square x : squareᵣ A is only propositionally
+-- equal to of-arrᵣ (to-arrᵣ x) (Tensor.uncurry-curry-right), whereas every arrow of arrows w is judgmentally
+-- to-arrᵣ (of-arrᵣ w), so that induction on curried squares computes. The square (w , refl) has
+-- boundary bdry (of-arrᵣ w) judgmentally, so that statements about squares with a free boundary
+-- reduce to those squares by path induction (square-ind, hom-square-ind, vsquare-ind).
 --
 -- Main results, for an oplax-Segal type A:
 --
@@ -75,9 +78,10 @@ top-hom x = (topᵣ x , refl , refl)
 --
 -- Boundaries
 --
--- The squares with given sides are the fiber of the boundary map bdry : squareᵣ A → boundary A.
--- In particular, the square x has boundary bdry x judgmentally, and statements about squares
--- with a free boundary can be shown by path induction, for the squares (x , refl) (square-ind).
+-- The squares with given sides are the fiber of the boundary map w ↦ bdry (of-arrᵣ w) on arrows of
+-- arrows w : arrᵣ (arrᵣ A). In particular, the square w has boundary bdry (of-arrᵣ w) judgmentally,
+-- and statements about squares with a free boundary can be shown by path induction, for the
+-- squares (w , refl) (square-ind).
 --
 
 -- the boundary of a square: its bottom left, bottom right, top left and top right corners, and
@@ -133,35 +137,36 @@ bdry-ind {A} P k (a , β1) =
 
 -- the squares with a given boundary
 squares ∷ {A ∷ U} → boundary A → U
-squares {A} β = Σ (x : squareᵣ A) . bdry x ≡ β
+squares {A} β = Σ (w : arrᵣ (arrᵣ A)) . bdry (of-arrᵣ w) ≡ β
 
 -- the oplax squares with given left, right, bottom and top sides
 square ∷ {A ∷ U} {a b c d : A} (f1 : hom a c) (f2 : hom b d) (g : hom a b) (h : hom c d) → U
 square {A} {a} {b} {c} {d} f1 f2 g h = squares (a , b , c , d , f1 , f2 , g , h)
 
 -- induction on squares with a free boundary
-square-ind-bdry ∷ {A ∷ U} (P : (β : boundary A) → squares β → U) → ((x : squareᵣ A) → P (bdry x) (x , refl)) →
+square-ind-bdry ∷ {A ∷ U} (P : (β : boundary A) → squares β → U) → ((w : arrᵣ (arrᵣ A)) → P (bdry (of-arrᵣ w)) (w , refl)) →
   {β : boundary A} (σ : squares β) → P β σ
-square-ind-bdry {A} P k (x , e) = J (bdry x) (λ β e . P β (x , e)) (k x) e
+square-ind-bdry {A} P k (w , e) = J (bdry (of-arrᵣ w)) (λ β e . P β (w , e)) (k w) e
 
 -- the same, for squares with given sides
 square-ind ∷ {A ∷ U} (P : (a b c d : A) (f1 : hom a c) (f2 : hom b d) (g : hom a b) (h : hom c d) → square f1 f2 g h → U) →
-  ((x : squareᵣ A) → P (bottom-leftᵣ x) (bottom-rightᵣ x) (top-leftᵣ x) (top-rightᵣ x) (left-hom x) (right-hom x) (bottom-hom x) (top-hom x) (x , refl)) →
+  ((w : arrᵣ (arrᵣ A)) → P (bottom-leftᵣ (of-arrᵣ w)) (bottom-rightᵣ (of-arrᵣ w)) (top-leftᵣ (of-arrᵣ w)) (top-rightᵣ (of-arrᵣ w))
+    (left-hom (of-arrᵣ w)) (right-hom (of-arrᵣ w)) (bottom-hom (of-arrᵣ w)) (top-hom (of-arrᵣ w)) (w , refl)) →
   {a b c d : A} {f1 : hom a c} {f2 : hom b d} {g : hom a b} {h : hom c d} (σ : square f1 f2 g h) → P a b c d f1 f2 g h σ
 square-ind {A} P k σ =
   let Q : (β : boundary A) → squares β → U = bdry-ind (λ β . squares β → U) (λ a b c d f1 f2 g h σ . P a b c d f1 f2 g h σ) in
   square-ind-bdry Q k σ
 
 -- transporting a square along a path of boundaries
-subst-squares ∷ {A ∷ U} {β β' : boundary A} (x : squareᵣ A) (e : bdry x ≡ β) (p : β ≡ β') → subst squares p (x , e) ≡ (x , trans e p)
+subst-squares ∷ {A ∷ U} {β β' : boundary A} (x : arrᵣ (arrᵣ A)) (e : bdry (of-arrᵣ x) ≡ β) (p : β ≡ β') → subst squares p (x , e) ≡ (x , trans e p)
 subst-squares {A} {β} x e p = J β (λ β' p . subst squares p (x , e) ≡ (x , trans e p)) refl p
 
 --
 -- Squares as homs between arrows
 --
 -- A hom u : hom l r in arrᵣ A is a square from l to r, whose bottom and top sides are the images
--- of u by srcᵣ and tgtᵣ (of-hom). Every square (x , refl) is of this form, for the hom
--- (to-arrᵣ x , refl , refl) (hom-square-ind).
+-- of u by srcᵣ and tgtᵣ (of-hom). Every square (w , refl) is of this form, for the hom
+-- (w , refl , refl) (hom-square-ind).
 --
 
 -- the boundary with given vertical sides
@@ -176,7 +181,7 @@ private
 of-hom-at ∷ {A ∷ U} (w : arrᵣ (arrᵣ A)) {l : arrᵣ A} (p : srcᵣ w ≡ l) {r : arrᵣ A} (q : tgtᵣ w ≡ r) → squares (hom-bdry (w , p , q))
 of-hom-at {A} w {l} p {r} q =
   J (srcᵣ w) (λ l p . squares (hom-bdry (w , p , q)))
-    (J (tgtᵣ w) (λ r q . squares (hom-bdry (w , refl , q))) (of-arrᵣ w , refl) q) p
+    (J (tgtᵣ w) (λ r q . squares (hom-bdry (w , refl , q))) (w , refl) q) p
 
 -- the square given by a hom between arrows
 of-hom ∷ {A ∷ U} {l r : arrᵣ A} (u : hom l r) → squares (hom-bdry u)
@@ -189,7 +194,7 @@ of-hom-path {A} {l} {r} {u} e = J u (λ v e . subst squares (cong (hom-bdry {A} 
 -- induction on squares with a free boundary, by homs between arrows
 hom-square-ind ∷ {A ∷ U} (P : (β : boundary A) → squares β → U) → ({l r : arrᵣ A} (u : hom l r) → P (hom-bdry u) (of-hom u)) →
   {β : boundary A} (σ : squares β) → P β σ
-hom-square-ind {A} P k σ = square-ind-bdry P (λ x . k (to-arrᵣ x , refl , refl)) σ
+hom-square-ind {A} P k σ = square-ind-bdry P (λ w . k (w , refl , refl)) σ
 
 -- it computes on the squares given by homs
 hom-square-ind-β ∷ {A ∷ U} (P : (β : boundary A) → squares β → U) (k : {l r : arrᵣ A} (u : hom l r) → P (hom-bdry u) (of-hom u))
@@ -211,7 +216,7 @@ private
 id-h-at ∷ {A ∷ U} (k : arrᵣ A) {a : A} (α : srcᵣ k ≡ a) {c : A} (γ : tgtᵣ k ≡ c) → square (k , α , γ) (k , α , γ) (Hom.id a) (Hom.id c)
 id-h-at {A} k {a} α {c} γ =
   J (srcᵣ k) (λ a α . square (k , α , γ) (k , α , γ) (Hom.id a) (Hom.id c))
-    (J (tgtᵣ k) (λ c γ . square (k , refl , γ) (k , refl , γ) (Hom.id (srcᵣ k)) (Hom.id c)) (of-arrᵣ (λ i . k) , refl) γ) α
+    (J (tgtᵣ k) (λ c γ . square (k , refl , γ) (k , refl , γ) (Hom.id (srcᵣ k)) (Hom.id c)) ((λ i . k) , refl) γ) α
 
 id-h ∷ {A ∷ U} {a c : A} (f : hom a c) → square f f (Hom.id a) (Hom.id c)
 id-h {A} {a} {c} f = hom-ind (λ f . square f f (Hom.id a) (Hom.id c)) (λ k α γ . id-h-at k α γ) f
@@ -222,7 +227,7 @@ private
 id-v-at ∷ {A ∷ U} (k : arrᵣ A) {a : A} (α : srcᵣ k ≡ a) {b : A} (β : tgtᵣ k ≡ b) → square (Hom.id a) (Hom.id b) (k , α , β) (k , α , β)
 id-v-at {A} k {a} α {b} β =
   J (srcᵣ k) (λ a α . square (Hom.id a) (Hom.id b) (k , α , β) (k , α , β))
-    (J (tgtᵣ k) (λ b β . square (Hom.id (srcᵣ k)) (Hom.id b) (k , refl , β) (k , refl , β)) (of-arrᵣ (λ i . λ j . k i) , refl) β) α
+    (J (tgtᵣ k) (λ b β . square (Hom.id (srcᵣ k)) (Hom.id b) (k , refl , β) (k , refl , β)) ((λ i . λ j . k i) , refl) β) α
 
 id-v ∷ {A ∷ U} {a b : A} (g : hom a b) → square (Hom.id a) (Hom.id b) g g
 id-v {A} {a} {b} g = hom-ind (λ g . square (Hom.id a) (Hom.id b) g g) (λ k α β . id-v-at k α β) g
@@ -252,7 +257,7 @@ connection-tr-at ∷ {A ∷ U} (k : arrᵣ A) {a : A} (α : srcᵣ k ≡ a) {b :
 connection-tr-at {A} k {a} α {b} β =
   J (srcᵣ k) (λ a α . square (Hom.id a) (k , α , β) (Hom.id a) (k , α , β))
     (J (tgtᵣ k) (λ b β . square (Hom.id (srcᵣ k)) (k , refl , β) (Hom.id (srcᵣ k)) (k , refl , β))
-      (of-arrᵣ (λ i . λ j . k (i 𝕀∧ j)) , refl) β) α
+      ((λ i . λ j . k (i 𝕀∧ j)) , refl) β) α
 
 connection-tr ∷ {A ∷ U} {a b : A} (f : hom a b) → square (Hom.id a) f (Hom.id a) f
 connection-tr {A} {a} {b} f = hom-ind (λ f . square (Hom.id a) f (Hom.id a) f) (λ k α β . connection-tr-at k α β) f
@@ -265,7 +270,7 @@ connection-bl-at ∷ {A ∷ U} (k : arrᵣ A) {a : A} (α : srcᵣ k ≡ a) {b :
 connection-bl-at {A} k {a} α {b} β =
   J (srcᵣ k) (λ a α . square (k , α , β) (Hom.id b) (k , α , β) (Hom.id b))
     (J (tgtᵣ k) (λ b β . square (k , refl , β) (Hom.id b) (k , refl , β) (Hom.id b))
-      (of-arrᵣ (λ i . λ j . k (i 𝕀∨ j)) , refl) β) α
+      ((λ i . λ j . k (i 𝕀∨ j)) , refl) β) α
 
 connection-bl ∷ {A ∷ U} {a b : A} (f : hom a b) → square f (Hom.id b) f (Hom.id b)
 connection-bl {A} {a} {b} f = hom-ind (λ f . square f (Hom.id b) f (Hom.id b)) (λ k α β . connection-bl-at k α β) f
@@ -355,7 +360,7 @@ comp-h {A} sA σ τ = comp-h-gen sA σ τ refl
 --
 -- Unit laws for horizontal composition
 --
--- For a square (x , refl), the composite with an identity is the one of homs in arrᵣ A with an
+-- For a square (w , refl), the composite with an identity is the one of homs in arrᵣ A with an
 -- identity, whose sides are moved along the commutation of hom-map with composition. Moving it
 -- along the unit law in arrᵣ A, this commutation followed by the unit law in A is the image of the
 -- unit law in arrᵣ A (hom-map-lunit, hom-map-runit, Unitality.batt).
@@ -398,7 +403,8 @@ comp-h-lunit ∷ {A ∷ U} (sA : is-segalᵣ A) {a b c d : A} {f1 : hom a c} {f2
 comp-h-lunit {A} sA σ =
   let sA' : is-segalᵣ (arrᵣ A) = is-segal-arrᵣ sA in
   square-ind (λ a b c d f1 f2 g h σ . path-over (squares-lr f1 f2) (cong2 pair (comp-homᵣ-lunit A sA g) (comp-homᵣ-lunit A sA h)) (comp-h sA (id-h f1) σ) σ)
-    (λ x .
+    (λ w .
+      let x : squareᵣ A = of-arrᵣ w in
       let u : hom (leftᵣ x) (leftᵣ x) = Hom.id (leftᵣ x) in
       let v : hom (leftᵣ x) (rightᵣ x) = (to-arrᵣ x , refl , refl) in
       trans (subst-lr (left-hom x) (right-hom x) (comp-homᵣ-lunit A sA (bottom-hom x)) (comp-homᵣ-lunit A sA (top-hom x)) (comp-of-hom sA u v))
@@ -414,7 +420,8 @@ comp-h-runit ∷ {A ∷ U} (sA : is-segalᵣ A) {a b c d : A} {f1 : hom a c} {f2
 comp-h-runit {A} sA σ =
   let sA' : is-segalᵣ (arrᵣ A) = is-segal-arrᵣ sA in
   square-ind (λ a b c d f1 f2 g h σ . path-over (squares-lr f1 f2) (cong2 pair (comp-homᵣ-runit A sA g) (comp-homᵣ-runit A sA h)) (comp-h sA σ (id-h f2)) σ)
-    (λ x .
+    (λ w .
+      let x : squareᵣ A = of-arrᵣ w in
       let u : hom (leftᵣ x) (rightᵣ x) = (to-arrᵣ x , refl , refl) in
       let v : hom (rightᵣ x) (rightᵣ x) = Hom.id (rightᵣ x) in
       trans (subst-lr (left-hom x) (right-hom x) (comp-homᵣ-runit A sA (bottom-hom x)) (comp-homᵣ-runit A sA (top-hom x)) (comp-of-hom sA u v))
@@ -718,14 +725,14 @@ private
 vsq ∷ {A ∷ U} (Φ : arrᵣ (arrᵣ A)) {b : arrᵣ A} (p : postᵣ srcᵣ Φ ≡ b) {t : arrᵣ A} (q : postᵣ tgtᵣ Φ ≡ t) → squares (vbdry Φ p q)
 vsq {A} Φ {b} p {t} q =
   J (postᵣ srcᵣ Φ) (λ b p . squares (vbdry Φ p q))
-    (J (postᵣ tgtᵣ Φ) (λ t q . squares (vbdry Φ refl q)) (of-arrᵣ Φ , refl) q) p
+    (J (postᵣ tgtᵣ Φ) (λ t q . squares (vbdry Φ refl q)) (Φ , refl) q) p
 
 -- induction on squares with a free boundary, by families of arrows
 private
 vsquare-ind ∷ {A ∷ U} (P : (β : boundary A) → squares β → U) →
   ((Φ : arrᵣ (arrᵣ A)) {b : arrᵣ A} (p : postᵣ srcᵣ Φ ≡ b) {t : arrᵣ A} (q : postᵣ tgtᵣ Φ ≡ t) → P (vbdry Φ p q) (vsq Φ p q)) →
   {β : boundary A} (σ : squares β) → P β σ
-vsquare-ind {A} P k σ = square-ind-bdry P (λ x . k (to-arrᵣ x) refl refl) σ
+vsquare-ind {A} P k σ = square-ind-bdry P (λ w . k w refl refl) σ
 
 -- oplax cones over tgtᵣ and srcᵣ: a lower and an upper square, glued along a homotopy
 private
@@ -787,7 +794,7 @@ fam-retr {A} = funext-htpy {Homs.total A} {λ _ . Homs.total A} (λ w . Homs.of-
 fam-sq ∷ {A ∷ U} (Θ : 𝕀 →ᵣ Homs.total A) → squares (fam-bdry Θ)
 fam-sq {A} Θ =
   subst {𝕀 →ᵣ Homs.total A} (λ Θ . squares (fam-bdry Θ)) (cong (λ G . postᵣ {𝕀} {Homs.total A} {Homs.total A} G Θ) (fam-retr {A}))
-    (of-arrᵣ (postᵣ (Homs.to-arr {A}) Θ) , refl)
+    (postᵣ (Homs.to-arr {A}) Θ , refl)
 
 -- the components of a composable pair of cells
 private
@@ -904,7 +911,7 @@ comp-v {A} sA σ τ = comp-v-gen sA σ τ refl
 --
 -- Unit laws for vertical composition
 --
--- The cone of a vertical composite of a square (y , refl) with an identity is the one of the family
+-- The cone of a vertical composite of a square (w , refl) with an identity is the one of the family
 -- of composable pairs (id , e) (resp. (e , id)) for e running along y, so that the composite is
 -- the square given by the family of composites of those pairs (comp-v-cone-β). Moving this family
 -- along the pointwise unit laws moves its left and right sides along the unit laws (fam-sq-htpy),
@@ -952,7 +959,7 @@ cong-pre-funext {X} {Y} {Z} h f g H =
         (cong {(y : Y) → f y ≡ g y} {(x : X) → f (h x) ≡ g (h x)} (λ K . λ x . K (h x)) (happly-funext-htpy {Y} {λ _ . Z} f g H))))
 
 -- the square given by a family of arrows, seen as homs with free endpoints
-fam-sq-of-arr ∷ {A ∷ U} (Φ : arrᵣ (arrᵣ A)) → fam-sq (postᵣ (Homs.of-arr {A}) Φ) ≡ (of-arrᵣ Φ , refl)
+fam-sq-of-arr ∷ {A ∷ U} (Φ : arrᵣ (arrᵣ A)) → fam-sq (postᵣ (Homs.of-arr {A}) Φ) ≡ (Φ , refl)
 fam-sq-of-arr {A} Φ =
   let T ∷ U = Homs.total A in
   let Θ : 𝕀 →ᵣ T = postᵣ (Homs.of-arr {A}) Φ in
@@ -963,7 +970,7 @@ fam-sq-of-arr {A} Φ =
       (cong (cong (λ G' . postᵣ {𝕀} {arrᵣ A} {T} G' Φ))
         (trans (cong-pre-funext (Homs.of-arr {A}) (λ w . Homs.of-arr (Homs.to-arr w)) (λ w . w) (λ w . Homs.of-arr-retr w))
           (funext-htpy-happly {arrᵣ A} {λ _ . T} {Homs.of-arr {A}} {Homs.of-arr {A}} refl))) in
-  cong {postᵣ {𝕀} {T} {T} (λ w . Homs.of-arr (Homs.to-arr w)) Θ ≡ Θ} (λ r . subst {𝕀 →ᵣ T} F r (of-arrᵣ (postᵣ (Homs.to-arr {A}) Θ) , refl)) R0
+  cong {postᵣ {𝕀} {T} {T} (λ w . Homs.of-arr (Homs.to-arr w)) Θ ≡ Θ} (λ r . subst {𝕀 →ᵣ T} F r (postᵣ (Homs.to-arr {A}) Θ , refl)) R0
 
 -- the boundary of a family over C, with given endpoints
 bdry-st ∷ {A C ∷ U} (s t : C → A) (Φ : 𝕀 →ᵣ C) → hom (s (Φ 𝕀0)) (t (Φ 𝕀0)) → hom (s (Φ 𝕀1)) (t (Φ 𝕀1)) → boundary A
@@ -1012,9 +1019,10 @@ comp-v-lunit ∷ {A ∷ U} (sA : is-segalᵣ A) {a b c d : A} {f1 : hom a c} {f2
   path-over (squares-bt g h) (cong2 pair (comp-homᵣ-lunit A sA f1) (comp-homᵣ-lunit A sA f2)) (comp-v sA (id-v g) σ) σ
 comp-v-lunit {A} sA σ =
   square-ind (λ a b c d f1 f2 g h σ . path-over (squares-bt g h) (cong2 pair (comp-homᵣ-lunit A sA f1) (comp-homᵣ-lunit A sA f2)) (comp-v sA (id-v g) σ) σ)
-    (λ y .
+    (λ w .
+      let y : squareᵣ A = of-arrᵣ w in
       let H : (e : arrᵣ A) → comp-cells sA (id-pair e) ≡ arr-hom e = λ e . comp-homᵣ-lunit A sA (arr-hom e) in
-      trans (subst-bt (bottom-hom y) (top-hom y) (H (leftᵣ y)) (H (rightᵣ y)) (comp-v sA (id-v (bottom-hom y)) (y , refl)))
+      trans (subst-bt (bottom-hom y) (top-hom y) (H (leftᵣ y)) (H (rightᵣ y)) (comp-v sA (id-v (bottom-hom y)) (w , refl)))
         (trans (cong (subst squares (cong2 (bdry-st srcᵣ tgtᵣ (to-arrᵣ y)) (H (leftᵣ y)) (H (rightᵣ y)))) (comp-v-cone-β sA (postᵣ id-pair (to-arrᵣ y))))
           (trans (fam-sq-htpy srcᵣ tgtᵣ H (to-arrᵣ y)) (fam-sq-of-arr (to-arrᵣ y)))))
     σ
@@ -1025,9 +1033,10 @@ comp-v-runit ∷ {A ∷ U} (sA : is-segalᵣ A) {a b c d : A} {f1 : hom a c} {f2
   path-over (squares-bt g h) (cong2 pair (comp-homᵣ-runit A sA f1) (comp-homᵣ-runit A sA f2)) (comp-v sA σ (id-v h)) σ
 comp-v-runit {A} sA σ =
   square-ind (λ a b c d f1 f2 g h σ . path-over (squares-bt g h) (cong2 pair (comp-homᵣ-runit A sA f1) (comp-homᵣ-runit A sA f2)) (comp-v sA σ (id-v h)) σ)
-    (λ y .
+    (λ w .
+      let y : squareᵣ A = of-arrᵣ w in
       let H : (e : arrᵣ A) → comp-cells sA (pair-id e) ≡ arr-hom e = λ e . comp-homᵣ-runit A sA (arr-hom e) in
-      trans (subst-bt (bottom-hom y) (top-hom y) (H (leftᵣ y)) (H (rightᵣ y)) (comp-v sA (y , refl) (id-v (top-hom y))))
+      trans (subst-bt (bottom-hom y) (top-hom y) (H (leftᵣ y)) (H (rightᵣ y)) (comp-v sA (w , refl) (id-v (top-hom y))))
         (trans (cong (subst squares (cong2 (bdry-st srcᵣ tgtᵣ (to-arrᵣ y)) (H (leftᵣ y)) (H (rightᵣ y)))) (comp-v-cone-β sA (postᵣ pair-id (to-arrᵣ y))))
           (trans (fam-sq-htpy srcᵣ tgtᵣ H (to-arrᵣ y)) (fam-sq-of-arr (to-arrᵣ y)))))
     σ
@@ -1046,8 +1055,8 @@ comp-h-simplex ∷ {A ∷ U} (sA : is-segalᵣ A) (Ξ : simplex 2 →ᵣ arrᵣ 
   path-over squares
     (cong2 (bdry-lr (Ξ (Simplex2.edge₀₁ 𝕀0)) (Ξ (Simplex2.edge₁₂ 𝕀1)))
       (comp-simplex2 sA (postᵣ {simplex 2} {arrᵣ A} {A} srcᵣ Ξ)) (comp-simplex2 sA (postᵣ {simplex 2} {arrᵣ A} {A} tgtᵣ Ξ)))
-    (comp-h sA (of-arrᵣ (λ i . Ξ (Simplex2.edge₀₁ i)) , refl) (of-arrᵣ (λ i . Ξ (Simplex2.edge₁₂ i)) , refl))
-    (of-arrᵣ (λ i . Ξ (Simplex2.edge₀₂ i)) , refl)
+    (comp-h sA ((λ i . Ξ (Simplex2.edge₀₁ i)) , refl) ((λ i . Ξ (Simplex2.edge₁₂ i)) , refl))
+    ((λ i . Ξ (Simplex2.edge₀₂ i)) , refl)
 comp-h-simplex {A} sA Ξ =
   let sA' : is-segalᵣ (arrᵣ A) = is-segal-arrᵣ sA in
   let u : hom (Ξ (Simplex2.edge₀₁ 𝕀0)) (Ξ (Simplex2.edge₀₁ 𝕀1)) = simplex2-hom₀₁ Ξ in
@@ -1072,8 +1081,8 @@ simplex2-pair c = ((λ j . c (Simplex2.edge₀₁ j)) , (λ j . c (Simplex2.edge
 comp-v-simplex ∷ {A ∷ U} (sA : is-segalᵣ A) (Φ : 𝕀 →ᵣ (simplex 2 →ᵣ A)) →
   path-over squares
     (cong2 (bdry-st {A} {simplex 2 →ᵣ A} (λ c . c (Simplex2.edge₀₁ 𝕀0)) (λ c . c (Simplex2.edge₁₂ 𝕀1)) Φ) (comp-simplex2 sA (Φ 𝕀0)) (comp-simplex2 sA (Φ 𝕀1)))
-    (comp-v sA (of-arrᵣ (λ i . λ j . Φ i (Simplex2.edge₀₁ j)) , refl) (of-arrᵣ (λ i . λ j . Φ i (Simplex2.edge₁₂ j)) , refl))
-    (of-arrᵣ (λ i . λ j . Φ i (Simplex2.edge₀₂ j)) , refl)
+    (comp-v sA ((λ i . λ j . Φ i (Simplex2.edge₀₁ j)) , refl) ((λ i . λ j . Φ i (Simplex2.edge₁₂ j)) , refl))
+    ((λ i . λ j . Φ i (Simplex2.edge₀₂ j)) , refl)
 comp-v-simplex {A} sA Φ =
   let s : (simplex 2 →ᵣ A) → A = λ c . c (Simplex2.edge₀₁ 𝕀0) in
   let t : (simplex 2 →ᵣ A) → A = λ c . c (Simplex2.edge₁₂ 𝕀1) in
@@ -1117,7 +1126,7 @@ comp-v-pairs-simplex {A} sA Ξ =
   let Θ2 : 𝕀 →ᵣ Homs.total A = postᵣ (pair-snd {A}) (postᵣ (edges-2 {A}) Ξ) in
   let BC : U = squares (comp-bdry-v sA (fam-bdry Θ1) (fam-bdry Θ2) refl) in
   trans (cong {squares (fam-bdry Θ1)} {BC} (λ y . comp-v sA y (fam-sq Θ2)) (fam-sq-of-arr (λ i . λ j . Ξ i (Simplex2.edge₀₁ j))))
-    (trans (cong {squares (fam-bdry Θ2)} {BC} (λ z . comp-v sA (of-arrᵣ (λ i . λ j . Ξ i (Simplex2.edge₀₁ j)) , refl) z)
+    (trans (cong {squares (fam-bdry Θ2)} {BC} (λ z . comp-v sA ((λ i . λ j . Ξ i (Simplex2.edge₀₁ j)) , refl) z)
              (fam-sq-of-arr (λ i . λ j . Ξ i (Simplex2.edge₁₂ j))))
       (comp-v-cone-β sA (postᵣ simplex2-pair Ξ)))
 
@@ -1128,23 +1137,36 @@ comp-v-pairs {A} sA Ψ =
   subst (comp-v-pairs-stmt sA) (htpyᵣ→path 𝕀 (pairs A) H)
     (comp-v-pairs-simplex sA (postᵣ (section-map (edges-2 {A}) s) Ψ))
 
--- squares with a free boundary are oplax squares
-bdry-squares→square ∷ {A ∷ U} → (Σ (β : boundary A) . squares β) → squareᵣ A
-bdry-squares→square {A} x = fst _ (snd _ x)
+-- squares with a free boundary are arrows of arrows
+bdry-squares→arr ∷ {A ∷ U} → (Σ (β : boundary A) . squares β) → arrᵣ (arrᵣ A)
+bdry-squares→arr {A} x = fst _ (snd _ x)
 
 private
-square→bdry-squares-at ∷ {A ∷ U} (s : squareᵣ A) {β : boundary A} (e : bdry s ≡ β) →
-  (bdry s , (s , refl)) ≡{Σ (β : boundary A) . squares β} (β , (s , e))
+square→bdry-squares-at ∷ {A ∷ U} (s : arrᵣ (arrᵣ A)) {β : boundary A} (e : bdry (of-arrᵣ s) ≡ β) →
+  (bdry (of-arrᵣ s) , (s , refl)) ≡{Σ (β : boundary A) . squares β} (β , (s , e))
 square→bdry-squares-at s refl = refl
 
-is-equiv-bdry-squares→square ∷ {A ∷ U} → is-equiv (bdry-squares→square {A})
-is-equiv-bdry-squares→square {A} =
-  let inv : squareᵣ A → Σ (β : boundary A) . squares β = λ s . (bdry s , (s , refl)) in
-  let retr : (x : Σ (β : boundary A) . squares β) → inv (bdry-squares→square x) ≡ x = fun (β , y) →
-    let h : (y : squares β) → inv (bdry-squares→square (β , y)) ≡{Σ (β : boundary A) . squares β} (β , y) =
+is-equiv-bdry-squares→arr ∷ {A ∷ U} → is-equiv (bdry-squares→arr {A})
+is-equiv-bdry-squares→arr {A} =
+  let inv : arrᵣ (arrᵣ A) → Σ (β : boundary A) . squares β = λ s . (bdry (of-arrᵣ s) , (s , refl)) in
+  let retr : (x : Σ (β : boundary A) . squares β) → inv (bdry-squares→arr x) ≡ x = fun (β , y) →
+    let h : (y : squares β) → inv (bdry-squares→arr (β , y)) ≡{Σ (β : boundary A) . squares β} (β , y) =
       fun (s , e) → square→bdry-squares-at s e in
     h y in
   ((inv , λ s . refl) , (inv , retr))
+
+-- uncurrying is an equivalence (using the propositional η-rule of tensors, which follows from
+-- function extensionality)
+is-equiv-of-arrᵣ ∷ {A ∷ U} → is-equiv (of-arrᵣ {A})
+is-equiv-of-arrᵣ {A} = ((to-arrᵣ , Tensor.uncurry-curry-right {𝕀} {𝕀} {A}) , (to-arrᵣ , λ W . refl))
+
+-- squares with a free boundary are oplax squares
+bdry-squares→square ∷ {A ∷ U} → (Σ (β : boundary A) . squares β) → squareᵣ A
+bdry-squares→square {A} x = of-arrᵣ (bdry-squares→arr x)
+
+is-equiv-bdry-squares→square ∷ {A ∷ U} → is-equiv (bdry-squares→square {A})
+is-equiv-bdry-squares→square {A} =
+  is-equiv-circ (of-arrᵣ {A}) (bdry-squares→arr {A}) (is-equiv-of-arrᵣ {A}) (is-equiv-bdry-squares→arr {A})
 
 -- the first component of a transport in a Σ-type over the base of the transport
 private
@@ -1159,17 +1181,14 @@ fam-sq-tot {A} L = (fam-bdry L , fam-sq L)
 is-equiv-fam-sq-tot ∷ {A ∷ U} → is-equiv (fam-sq-tot {A})
 is-equiv-fam-sq-tot {A} =
   let T ∷ U = Homs.total A in
-  let g : (𝕀 →ᵣ T) → squareᵣ A = λ L . of-arrᵣ (postᵣ (Homs.to-arr {A}) L) in
-  let eof : is-equiv (of-arrᵣ {A}) = ((to-arrᵣ , λ s . refl) , (to-arrᵣ , λ W . refl)) in
-  let eg : is-equiv g =
-    is-equiv-circ (of-arrᵣ {A}) (postᵣ {𝕀} {T} {arrᵣ A} (Homs.to-arr {A})) eof
-      (postᵣ-equiv 𝕀 (Homs.to-arr {A}) (Homs.is-equiv-to-arr {A})) in
-  let H : (L : 𝕀 →ᵣ T) → g L ≡ bdry-squares→square (fam-sq-tot L) = λ L .
-    sym (subst-fst {squareᵣ A} {𝕀 →ᵣ T} (λ y Θ . bdry y ≡ fam-bdry Θ)
+  let g : (𝕀 →ᵣ T) → arrᵣ (arrᵣ A) = λ L . postᵣ (Homs.to-arr {A}) L in
+  let eg : is-equiv g = postᵣ-equiv 𝕀 (Homs.to-arr {A}) (Homs.is-equiv-to-arr {A}) in
+  let H : (L : 𝕀 →ᵣ T) → g L ≡ bdry-squares→arr (fam-sq-tot L) = λ L .
+    sym (subst-fst {arrᵣ (arrᵣ A)} {𝕀 →ᵣ T} (λ y Θ . bdry (of-arrᵣ y) ≡ fam-bdry Θ)
            (cong (λ G . postᵣ {𝕀} {T} {T} G L) (fam-retr {A}))
-           (of-arrᵣ (postᵣ (Homs.to-arr {A}) L) , refl)) in
-  is-equiv-cancel-l (bdry-squares→square {A}) (fam-sq-tot {A}) (is-equiv-bdry-squares→square {A})
-    (is-equiv-htpy {𝕀 →ᵣ T} {squareᵣ A} {g} {λ L . bdry-squares→square (fam-sq-tot L)} H eg)
+           (postᵣ (Homs.to-arr {A}) L , refl)) in
+  is-equiv-cancel-l (bdry-squares→arr {A}) (fam-sq-tot {A}) (is-equiv-bdry-squares→arr {A})
+    (is-equiv-htpy {𝕀 →ᵣ T} {arrᵣ (arrᵣ A)} {g} {λ L . bdry-squares→arr (fam-sq-tot L)} H eg)
 
 --
 -- Squares above a family
@@ -1459,10 +1478,10 @@ comp-v-assoc-simplex ∷ {A ∷ U} (sA : is-segalᵣ A) (Θ : 𝕀 →ᵣ (simpl
     (cong (bdry-03 Θ)
       (cong2 pair (comp-homᵣ-assoc A sA (simplex3-hom Simplex3.edge₀₁ (Θ 𝕀0)) (simplex3-hom Simplex3.edge₁₂ (Θ 𝕀0)) (simplex3-hom Simplex3.edge₂₃ (Θ 𝕀0)))
                   (comp-homᵣ-assoc A sA (simplex3-hom Simplex3.edge₀₁ (Θ 𝕀1)) (simplex3-hom Simplex3.edge₁₂ (Θ 𝕀1)) (simplex3-hom Simplex3.edge₂₃ (Θ 𝕀1)))))
-    (comp-v sA (comp-v sA (of-arrᵣ (λ i . λ j . Θ i (Simplex3.edge₀₁ j)) , refl) (of-arrᵣ (λ i . λ j . Θ i (Simplex3.edge₁₂ j)) , refl))
-      (of-arrᵣ (λ i . λ j . Θ i (Simplex3.edge₂₃ j)) , refl))
-    (comp-v sA (of-arrᵣ (λ i . λ j . Θ i (Simplex3.edge₀₁ j)) , refl)
-      (comp-v sA (of-arrᵣ (λ i . λ j . Θ i (Simplex3.edge₁₂ j)) , refl) (of-arrᵣ (λ i . λ j . Θ i (Simplex3.edge₂₃ j)) , refl)))
+    (comp-v sA (comp-v sA ((λ i . λ j . Θ i (Simplex3.edge₀₁ j)) , refl) ((λ i . λ j . Θ i (Simplex3.edge₁₂ j)) , refl))
+      ((λ i . λ j . Θ i (Simplex3.edge₂₃ j)) , refl))
+    (comp-v sA ((λ i . λ j . Θ i (Simplex3.edge₀₁ j)) , refl)
+      (comp-v sA ((λ i . λ j . Θ i (Simplex3.edge₁₂ j)) , refl) ((λ i . λ j . Θ i (Simplex3.edge₂₃ j)) , refl)))
 comp-v-assoc-simplex {A} sA Θ =
   let e01 ∷ 𝕀 → simplex 3 = Simplex3.edge₀₁ in
   let e12 ∷ 𝕀 → simplex 3 = Simplex3.edge₁₂ in
@@ -1470,7 +1489,7 @@ comp-v-assoc-simplex {A} sA Θ =
   let e02 ∷ 𝕀 → simplex 3 = Simplex3.edge₀₂ in
   let e13 ∷ 𝕀 → simplex 3 = Simplex3.edge₁₃ in
   let e03 ∷ 𝕀 → simplex 3 = Simplex3.edge₀₃ in
-  let s : (e ∷ 𝕀 → simplex 3) → squares (bdry (of-arrᵣ (λ i . λ j . Θ i (e j)))) = λ e . (of-arrᵣ (λ i . λ j . Θ i (e j)) , refl) in
+  let s : (e ∷ 𝕀 → simplex 3) → squares (bdry (of-arrᵣ (λ i . λ j . Θ i (e j)))) = λ e . ((λ i . λ j . Θ i (e j)) , refl) in
   -- the faces, as families of 2-simplices, and the composites of their edges
   let F : (d ∷ simplex 2 → simplex 3) → 𝕀 →ᵣ (simplex 2 →ᵣ A) = λ d . λ i . preᵣ {simplex 2} {simplex 3} {A} (Θ i) d in
   let B : (d ∷ simplex 2 → simplex 3) → _ = λ d . bdry-st {A} {simplex 2 →ᵣ A} (λ c . c (Simplex2.edge₀₁ 𝕀0)) (λ c . c (Simplex2.edge₁₂ 𝕀1)) (F d) in

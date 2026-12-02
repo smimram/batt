@@ -89,6 +89,10 @@ Square = record
   to-arrᵣ ∷ {A ∷ U} → squareᵣ A → arrᵣ (arrᵣ A)
   to-arrᵣ s i j = s (i ⊗ j)
 
+  -- to-arrᵣ ∘ of-arrᵣ is judgmentally the identity, but of-arrᵣ ∘ to-arrᵣ only propositionally,
+  -- since tensors have no η-rule: this is the instance Tensor.uncurry-curry-right {𝕀} {𝕀} (which
+  -- cannot be stated here, since Tensor depends on this module)
+
   -- sides of oplax squares, the horizontal direction being the first variable and the vertical
   -- one the second (going up)
   leftᵣ ∷ {A ∷ U} → squareᵣ A → arrᵣ A
