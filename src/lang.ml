@@ -845,7 +845,24 @@ let rec check k env ctx (t:term) (a:value) : term =
         Pair_ind (x, y, t)
       | _ -> failwith "pair_ind: type of argument is expected to be a Sigma type"
     )
-  | Pair_ind _, Arr _ -> failwith "TODO: pair_ind vs arr"
+  | Pair_ind (x, y, t), Arr (side, a, b) ->
+    (* Rules Σ-Elim^lax and Σ-Elim^oplax: the body is checked in (x:A, y:B) ⊗ Γ (lax) or Γ ⊗ (x:A, y:B) (oplax). *)
+    let a1, a2 =
+      match V.force a with
+      | Sigma (a1, a2) -> a1, a2
+      | _ -> error ~t:t0 "Σ-type expected for the argument of the arrow"
+    in
+    let x' = V.var k in
+    let y' = V.var (k+1) in
+    let k = k+2 in
+    let env = (y,y')::(x,x')::env in
+    let ctx =
+      let cctx, bctx = ctx in
+      let bctx = Bunch.tens ~side bctx (Bunch.Prod (Bunch.Decl (x, Env.lastn env 1, a1), Bunch.Decl (y, Env.last env, V.capp a2 x'))) in
+      cctx, bctx
+    in
+    let t = check k env ctx t b in
+    Pair_ind (x, y, t)
   | TensPair (t, u), Tens (a, b) ->
     let ctxa, ctxb = Context.split ~t:t0 ~vars:(names k env) ~env k (FV.term t) (FV.term u) ctx in
     let t = check k env ctxa t a in

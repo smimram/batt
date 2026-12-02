@@ -1,0 +1,4 @@
+-- The components of a pair are in a cartesian bunch (x : A, y : B): they
+-- cannot be split across a tensor.
+both ∷ (A ∷ U) (C ∷ U) → (k : A →ᵣ A →ᵣ C) → (A × A) →ᵣ C
+both A C k (x , y) = k x y
