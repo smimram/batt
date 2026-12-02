@@ -1,0 +1,7 @@
+-- In lax and oplax functions out of Σ-types, the components of the pair shadow the variables of the context with the same name.
+
+shadowᵣ ∷ (A ∷ U) (C ∷ U) → (k : A →ᵣ C) → (A × (A → C)) →ᵣ C
+shadowᵣ A C k (x , k) = k x
+
+shadowₗ ∷ (A ∷ U) (C ∷ U) → (k : A →ₗ C) → (A × (A → C)) →ₗ C
+shadowₗ A C k (x , k) = k x

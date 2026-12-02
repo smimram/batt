@@ -1,0 +1,4 @@
+-- The second component of the pair shadows the first one: x has type C, not A.
+
+bad ∷ (A ∷ U) (C ∷ U) → (k : A →ᵣ C) → (A × C) →ᵣ C
+bad A C k (x , x) = k x
