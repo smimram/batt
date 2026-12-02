@@ -50,16 +50,16 @@ coassoc {A} {B} {C} (a ⊗ bc) =
 map ∷ {A B C D ∷ U} (f ∷ A → B) (g ∷ C → D) → A ⨂ C → B ⨂ D
 map f g (a ⊗ c) = (f(a) ⊗ g(c))
 
-curry-left ∷ {A B C ∷ U} → (A ⨂ B →ₗ C) → (B →ₗ A →ₗ C)
+curry-left ∷ {A B ∷ U} {C : U} → (A ⨂ B →ₗ C) → (B →ₗ A →ₗ C)
 curry-left f b a = f (a ⊗ b)
 
-uncurry-left ∷ {A B C ∷ U} → (B →ₗ A →ₗ C) → (A ⨂ B →ₗ C)
+uncurry-left ∷ {A B ∷ U} {C : U} → (B →ₗ A →ₗ C) → (A ⨂ B →ₗ C)
 uncurry-left {A} {B} {C} f (a ⊗ b) = f b a
 
-curry-right ∷ {A B C ∷ U} → (A ⨂ B →ᵣ C) → (A →ᵣ B →ᵣ C)
+curry-right ∷ {A B ∷ U} {C : U} → (A ⨂ B →ᵣ C) → (A →ᵣ B →ᵣ C)
 curry-right f a b = f (a ⊗ b)
 
-uncurry-right ∷ {A B C ∷ U} → (A →ᵣ B →ᵣ C) → (A ⨂ B →ᵣ C)
+uncurry-right ∷ {A B ∷ U} {C : U} → (A →ᵣ B →ᵣ C) → (A ⨂ B →ᵣ C)
 uncurry-right {A} {B} {C} f (a ⊗ b) = f a b
 
 -- propositional η-rule for lax functions out of a tensor: since f is crisp, the
@@ -86,13 +86,13 @@ etaᵣ {A} {B} {C} f =
 
 -- Alternative versions (without ₗ/ᵣ also exist but do not have an inverse)
 
-curry-left' ∷ {A B C ∷ U} → (A ⨂ B → C) → (B → A →ₗ C)
+curry-left' ∷ {A B ∷ U} {C : U} → (A ⨂ B → C) → (B → A →ₗ C)
 curry-left' f b a = f (a ⊗ b)
 
 -- uncurry-left ∷ {A B C ∷ U} → (B → A →ₗ C) → (A ⨂ B → C)
 -- uncurry-left f (a ⊗ b) = f b a
 
-curry-right' ∷ {A B C ∷ U} → (A ⨂ B → C) → (A → B →ᵣ C)
+curry-right' ∷ {A B ∷ U} {C : U} → (A ⨂ B → C) → (A → B →ᵣ C)
 curry-right' f a b = f (a ⊗ b)
 
 -- uncurry-right ∷ {A B C ∷ U} → (A → B →ᵣ C) → (A ⨂ B → C)
@@ -187,7 +187,7 @@ uncurry-curry-left {A} {B} {C} f =
 uncurry-curry-left-β ∷ {A B C ∷ U} (g : B →ₗ A →ₗ C) → uncurry-curry-left (uncurry-left g) ≡ refl
 uncurry-curry-left-β {A} {B} {C} g = trans-sym-l (uncurry-curry-left' {A} {B} {C} (uncurry-left g))
 
-curry-uncurry-left ∷ {A B C ∷ U} (f : B →ₗ A →ₗ C) → curry-left (uncurry-left f) ≡ f
+curry-uncurry-left ∷ {A B ∷ U} {C : U} (f : B →ₗ A →ₗ C) → curry-left (uncurry-left f) ≡ f
 curry-uncurry-left f = refl
 
 uncurry-curry-right-src ∷ {A B C ∷ U} → (A ⨂ B →ᵣ C) ⨂ (A ⨂ B) → C
@@ -218,7 +218,7 @@ uncurry-curry-right {A} {B} {C} f =
 uncurry-curry-right-β ∷ {A B C ∷ U} (g : A →ᵣ B →ᵣ C) → uncurry-curry-right (uncurry-right g) ≡ refl
 uncurry-curry-right-β {A} {B} {C} g = trans-sym-l (uncurry-curry-right' {A} {B} {C} (uncurry-right g))
 
-curry-uncurry-right ∷ {A B C ∷ U} (f : A →ᵣ B →ᵣ C) → curry-right (uncurry-right f) ≡ f
+curry-uncurry-right ∷ {A B ∷ U} {C : U} (f : A →ᵣ B →ᵣ C) → curry-right (uncurry-right f) ≡ f
 curry-uncurry-right f = refl
 
 curry-equiv-left ∷ {A B C ∷ U}  → (A ⨂ B →ₗ C) ≃ (B →ₗ A →ₗ C)

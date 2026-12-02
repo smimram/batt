@@ -20,26 +20,26 @@ open import Axiom
 
 -- T-indexed oplax cocones, as a single Σ
 private
-curried-coconeᵣ ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → U
+curried-coconeᵣ ∷ (T : U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → U
 curried-coconeᵣ T {X} {A} {B} f g Y =
   Σ (α : T → A →ᵣ Y) . Σ (β : T → B →ᵣ Y) . (λ t . λ x . α t (f x)) ≡{T → X →ᵣ Y} (λ t . λ x . β t (g x))
 
 -- cocones in maps out of T ⨂ −
 private
-cocone-tensᵣ ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → U
+cocone-tensᵣ ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y : U) → U
 cocone-tensᵣ T {X} {A} {B} f g Y =
   Σ (α : T ⨂ A → Y) . Σ (β : T ⨂ B → Y) .
     (λ z . α (Tensor.map {T} {T} {X} {A} (λ t . t) f z)) ≡{T ⨂ X → Y} (λ z . β (Tensor.map {T} {T} {X} {B} (λ t . t) g z))
 
 -- lax currying: to cocones in T →ₗ Y
 private
-cocone-tensᵣ→cocone-fib ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) (α : T ⨂ A → Y) →
+cocone-tensᵣ→cocone-fib ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y : U) (α : T ⨂ A → Y) →
   (Σ (β : T ⨂ B → Y) . (λ z . α (Tensor.map {T} {T} {X} {A} (λ t . t) f z)) ≡{T ⨂ X → Y} (λ z . β (Tensor.map {T} {T} {X} {B} (λ t . t) g z))) →
   Σ (β : B → T →ₗ Y) . (λ x . Tensor.curry-left' {T} {A} {Y} α (f x)) ≡{X → T →ₗ Y} (λ x . β (g x))
 cocone-tensᵣ→cocone-fib T {X} {A} {B} f g Y α (β , p) = (Tensor.curry-left' {T} {B} {Y} β , cong (Tensor.curry-left' {T} {X} {Y}) p)
 
 private
-cocone-tensᵣ→cocone ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → cocone-tensᵣ T {X} {A} {B} f g Y → cocone {X} {A} {B} f g (T →ₗ Y)
+cocone-tensᵣ→cocone ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y : U) → cocone-tensᵣ T {X} {A} {B} f g Y → cocone {X} {A} {B} f g (T →ₗ Y)
 cocone-tensᵣ→cocone T {X} {A} {B} f g Y =
   flat-Σ-map {T ⨂ A → Y} {A → T →ₗ Y}
     {λ α . Σ (β : T ⨂ B → Y) . (λ z . α (Tensor.map {T} {T} {X} {A} (λ t . t) f z)) ≡{T ⨂ X → Y} (λ z . β (Tensor.map {T} {T} {X} {B} (λ t . t) g z))}
@@ -48,7 +48,7 @@ cocone-tensᵣ→cocone T {X} {A} {B} f g Y =
 
 -- oplax currying: to T-indexed oplax cocones
 private
-cocone-tensᵣ→curried-fib ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) (α : T ⨂ A → Y) →
+cocone-tensᵣ→curried-fib ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y : U) (α : T ⨂ A → Y) →
   (Σ (β : T ⨂ B → Y) . (λ z . α (Tensor.map {T} {T} {X} {A} (λ t . t) f z)) ≡{T ⨂ X → Y} (λ z . β (Tensor.map {T} {T} {X} {B} (λ t . t) g z))) →
   Σ (β : T → B →ᵣ Y) . (λ t . λ x . Tensor.curry-right' {T} {A} {Y} α t (f x)) ≡{T → X →ᵣ Y} (λ t . λ x . β t (g x))
 cocone-tensᵣ→curried-fib T {X} {A} {B} f g Y α (β , p) = (Tensor.curry-right' {T} {B} {Y} β , cong (Tensor.curry-right' {T} {X} {Y}) p)
@@ -63,21 +63,21 @@ cocone-tensᵣ→curried T {X} {A} {B} f g Y =
 
 -- distributing T over the Σ (a genuine equivalence, by funext)
 private
-curried→coconesᵣ ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → curried-coconeᵣ T {X} {A} {B} f g Y → T → coconeᵣ {X} {A} {B} f g Y
+curried→coconesᵣ ∷ (T : U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → curried-coconeᵣ T {X} {A} {B} f g Y → T → coconeᵣ {X} {A} {B} f g Y
 curried→coconesᵣ T {X} {A} {B} f g Y (α , r) =
   let k : (r : Σ (β : T → B →ᵣ Y) . (λ t . λ x . α t (f x)) ≡{T → X →ᵣ Y} (λ t . λ x . β t (g x))) → T → coconeᵣ {X} {A} {B} f g Y =
     fun (β , p) → λ t . (α t , β t , happly {T} {λ _ . X →ᵣ Y} {λ t' . λ x . α t' (f x)} {λ t' . λ x . β t' (g x)} p t) in
   k r
 
 private
-cocones→curriedᵣ ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → (T → coconeᵣ {X} {A} {B} f g Y) → curried-coconeᵣ T {X} {A} {B} f g Y
+cocones→curriedᵣ ∷ (T : U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → (T → coconeᵣ {X} {A} {B} f g Y) → curried-coconeᵣ T {X} {A} {B} f g Y
 cocones→curriedᵣ T {X} {A} {B} f g Y F =
   let α : T → A →ᵣ Y = λ t . coconeᵣ-fst {X} {A} {B} f g Y (F t) in
   let β : T → B →ᵣ Y = λ t . coconeᵣ-snd {X} {A} {B} f g Y (F t) in
   (α , β , funext-htpy {T} {λ _ . X →ᵣ Y} (λ t . λ x . α t (f x)) (λ t . λ x . β t (g x)) (λ t . coconeᵣ-glue {X} {A} {B} f g Y (F t)))
 
 private
-curried→coconesᵣ-sec ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) (F : T → coconeᵣ {X} {A} {B} f g Y) →
+curried→coconesᵣ-sec ∷ (T : U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) (F : T → coconeᵣ {X} {A} {B} f g Y) →
   curried→coconesᵣ T {X} {A} {B} f g Y (cocones→curriedᵣ T {X} {A} {B} f g Y F) ≡ F
 curried→coconesᵣ-sec T {X} {A} {B} f g Y F =
   let α : T → A →ᵣ Y = λ t . coconeᵣ-fst {X} {A} {B} f g Y (F t) in
@@ -93,7 +93,7 @@ curried→coconesᵣ-sec T {X} {A} {B} f g Y F =
              (coconeᵣ-eta {X} {A} {B} f g Y (F t)))
 
 private
-curried→coconesᵣ-retr ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) (d : curried-coconeᵣ T {X} {A} {B} f g Y) →
+curried→coconesᵣ-retr ∷ (T : U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) (d : curried-coconeᵣ T {X} {A} {B} f g Y) →
   cocones→curriedᵣ T {X} {A} {B} f g Y (curried→coconesᵣ T {X} {A} {B} f g Y d) ≡ d
 curried→coconesᵣ-retr T {X} {A} {B} f g Y (α , r) =
   let k : (r : Σ (β : T → B →ᵣ Y) . (λ t . λ x . α t (f x)) ≡{T → X →ᵣ Y} (λ t . λ x . β t (g x))) →
@@ -105,7 +105,7 @@ curried→coconesᵣ-retr T {X} {A} {B} f g Y (α , r) =
   k r
 
 private
-is-equiv-curried→coconesᵣ ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → is-equiv (curried→coconesᵣ T {X} {A} {B} f g Y)
+is-equiv-curried→coconesᵣ ∷ (T : U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → is-equiv (curried→coconesᵣ T {X} {A} {B} f g Y)
 is-equiv-curried→coconesᵣ T {X} {A} {B} f g Y =
   ((cocones→curriedᵣ T {X} {A} {B} f g Y , curried→coconesᵣ-sec T {X} {A} {B} f g Y) ,
    (cocones→curriedᵣ T {X} {A} {B} f g Y , curried→coconesᵣ-retr T {X} {A} {B} f g Y))
@@ -367,26 +367,26 @@ is-pushout→is-pushoutᵣ {X} {A} {B} {P} f g i j q up = λ Y .
 
 -- T-indexed lax cocones, as a single Σ
 private
-curried-coconeₗ ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → U
+curried-coconeₗ ∷ (T : U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → U
 curried-coconeₗ T {X} {A} {B} f g Y =
   Σ (α : T → A →ₗ Y) . Σ (β : T → B →ₗ Y) . (λ t . λ x . α t (f x)) ≡{T → X →ₗ Y} (λ t . λ x . β t (g x))
 
 -- cocones in maps out of − ⨂ T
 private
-cocone-tensₗ ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → U
+cocone-tensₗ ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y : U) → U
 cocone-tensₗ T {X} {A} {B} f g Y =
   Σ (α : A ⨂ T → Y) . Σ (β : B ⨂ T → Y) .
     (λ z . α (Tensor.map {X} {A} {T} {T} f (λ t . t) z)) ≡{X ⨂ T → Y} (λ z . β (Tensor.map {X} {B} {T} {T} g (λ t . t) z))
 
 -- oplax currying: to cocones in T →ᵣ Y
 private
-cocone-tensₗ→cocone-fib ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) (α : A ⨂ T → Y) →
+cocone-tensₗ→cocone-fib ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y : U) (α : A ⨂ T → Y) →
   (Σ (β : B ⨂ T → Y) . (λ z . α (Tensor.map {X} {A} {T} {T} f (λ t . t) z)) ≡{X ⨂ T → Y} (λ z . β (Tensor.map {X} {B} {T} {T} g (λ t . t) z))) →
   Σ (β : B → T →ᵣ Y) . (λ x . Tensor.curry-right' {A} {T} {Y} α (f x)) ≡{X → T →ᵣ Y} (λ x . β (g x))
 cocone-tensₗ→cocone-fib T {X} {A} {B} f g Y α (β , p) = (Tensor.curry-right' {B} {T} {Y} β , cong (Tensor.curry-right' {X} {T} {Y}) p)
 
 private
-cocone-tensₗ→cocone ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → cocone-tensₗ T {X} {A} {B} f g Y → cocone {X} {A} {B} f g (T →ᵣ Y)
+cocone-tensₗ→cocone ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y : U) → cocone-tensₗ T {X} {A} {B} f g Y → cocone {X} {A} {B} f g (T →ᵣ Y)
 cocone-tensₗ→cocone T {X} {A} {B} f g Y =
   flat-Σ-map {A ⨂ T → Y} {A → T →ᵣ Y}
     {λ α . Σ (β : B ⨂ T → Y) . (λ z . α (Tensor.map {X} {A} {T} {T} f (λ t . t) z)) ≡{X ⨂ T → Y} (λ z . β (Tensor.map {X} {B} {T} {T} g (λ t . t) z))}
@@ -395,7 +395,7 @@ cocone-tensₗ→cocone T {X} {A} {B} f g Y =
 
 -- lax currying: to T-indexed lax cocones
 private
-cocone-tensₗ→curried-fib ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) (α : A ⨂ T → Y) →
+cocone-tensₗ→curried-fib ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y : U) (α : A ⨂ T → Y) →
   (Σ (β : B ⨂ T → Y) . (λ z . α (Tensor.map {X} {A} {T} {T} f (λ t . t) z)) ≡{X ⨂ T → Y} (λ z . β (Tensor.map {X} {B} {T} {T} g (λ t . t) z))) →
   Σ (β : T → B →ₗ Y) . (λ t . λ x . Tensor.curry-left' {A} {T} {Y} α t (f x)) ≡{T → X →ₗ Y} (λ t . λ x . β t (g x))
 cocone-tensₗ→curried-fib T {X} {A} {B} f g Y α (β , p) = (Tensor.curry-left' {B} {T} {Y} β , cong (Tensor.curry-left' {X} {T} {Y}) p)
@@ -410,21 +410,21 @@ cocone-tensₗ→curried T {X} {A} {B} f g Y =
 
 -- distributing T over the Σ (a genuine equivalence, by funext)
 private
-curried→coconesₗ ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → curried-coconeₗ T {X} {A} {B} f g Y → T → coconeₗ {X} {A} {B} f g Y
+curried→coconesₗ ∷ (T : U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → curried-coconeₗ T {X} {A} {B} f g Y → T → coconeₗ {X} {A} {B} f g Y
 curried→coconesₗ T {X} {A} {B} f g Y (α , r) =
   let k : (r : Σ (β : T → B →ₗ Y) . (λ t . λ x . α t (f x)) ≡{T → X →ₗ Y} (λ t . λ x . β t (g x))) → T → coconeₗ {X} {A} {B} f g Y =
     fun (β , p) → λ t . (α t , β t , happly {T} {λ _ . X →ₗ Y} {λ t' . λ x . α t' (f x)} {λ t' . λ x . β t' (g x)} p t) in
   k r
 
 private
-cocones→curriedₗ ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → (T → coconeₗ {X} {A} {B} f g Y) → curried-coconeₗ T {X} {A} {B} f g Y
+cocones→curriedₗ ∷ (T : U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → (T → coconeₗ {X} {A} {B} f g Y) → curried-coconeₗ T {X} {A} {B} f g Y
 cocones→curriedₗ T {X} {A} {B} f g Y F =
   let α : T → A →ₗ Y = λ t . coconeₗ-fst {X} {A} {B} f g Y (F t) in
   let β : T → B →ₗ Y = λ t . coconeₗ-snd {X} {A} {B} f g Y (F t) in
   (α , β , funext-htpy {T} {λ _ . X →ₗ Y} (λ t . λ x . α t (f x)) (λ t . λ x . β t (g x)) (λ t . coconeₗ-glue {X} {A} {B} f g Y (F t)))
 
 private
-curried→coconesₗ-sec ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) (F : T → coconeₗ {X} {A} {B} f g Y) →
+curried→coconesₗ-sec ∷ (T : U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) (F : T → coconeₗ {X} {A} {B} f g Y) →
   curried→coconesₗ T {X} {A} {B} f g Y (cocones→curriedₗ T {X} {A} {B} f g Y F) ≡ F
 curried→coconesₗ-sec T {X} {A} {B} f g Y F =
   let α : T → A →ₗ Y = λ t . coconeₗ-fst {X} {A} {B} f g Y (F t) in
@@ -440,7 +440,7 @@ curried→coconesₗ-sec T {X} {A} {B} f g Y F =
              (coconeₗ-eta {X} {A} {B} f g Y (F t)))
 
 private
-curried→coconesₗ-retr ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) (d : curried-coconeₗ T {X} {A} {B} f g Y) →
+curried→coconesₗ-retr ∷ (T : U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) (d : curried-coconeₗ T {X} {A} {B} f g Y) →
   cocones→curriedₗ T {X} {A} {B} f g Y (curried→coconesₗ T {X} {A} {B} f g Y d) ≡ d
 curried→coconesₗ-retr T {X} {A} {B} f g Y (α , r) =
   let k : (r : Σ (β : T → B →ₗ Y) . (λ t . λ x . α t (f x)) ≡{T → X →ₗ Y} (λ t . λ x . β t (g x))) →
@@ -452,7 +452,7 @@ curried→coconesₗ-retr T {X} {A} {B} f g Y (α , r) =
   k r
 
 private
-is-equiv-curried→coconesₗ ∷ (T ∷ U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → is-equiv (curried→coconesₗ T {X} {A} {B} f g Y)
+is-equiv-curried→coconesₗ ∷ (T : U) {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → is-equiv (curried→coconesₗ T {X} {A} {B} f g Y)
 is-equiv-curried→coconesₗ T {X} {A} {B} f g Y =
   ((cocones→curriedₗ T {X} {A} {B} f g Y , curried→coconesₗ-sec T {X} {A} {B} f g Y) ,
    (cocones→curriedₗ T {X} {A} {B} f g Y , curried→coconesₗ-retr T {X} {A} {B} f g Y))

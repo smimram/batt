@@ -39,7 +39,7 @@ open Square
 --
 
 -- the (curried) square of a primitive grid along a horizontal and a vertical edge of Δ²
-grid-sq ∷ {A ∷ U} (Θ : simplex 2 →ᵣ (simplex 2 →ᵣ A)) (e e' ∷ 𝕀 → simplex 2) → arrᵣ (arrᵣ A)
+grid-sq ∷ {A : U} (Θ : simplex 2 →ᵣ (simplex 2 →ᵣ A)) (e e' ∷ 𝕀 → simplex 2) → arrᵣ (arrᵣ A)
 grid-sq Θ e e' = λ i . λ j . Θ (e i) (e' j)
 
 -- vertical composition commutes with transporting along the bottom and top sides
@@ -92,7 +92,7 @@ comp-h-subst {A} sA {a} {b} {e} {c} {d} {f} {f1} {f2} {f3} {g} {g'} {h} {h'} σ 
 
 -- transporting along the left and right sides commutes with transporting along the bottom and top sides
 private
-subst-lr-bt ∷ {A ∷ U} {a b c d : A} {L L' : hom a c} (pl : L ≡ L') {R R' : hom b d} (pr : R ≡ R')
+subst-lr-bt ∷ {A : U} {a b c d : A} {L L' : hom a c} (pl : L ≡ L') {R R' : hom b d} (pr : R ≡ R')
   {B B' : hom a b} (pb : B ≡ B') {T T' : hom c d} (pt : T ≡ T') (σ : square L R B T) →
   subst squares (cong2 {hom a b} {hom c d} {boundary A} (λ m n . (a , b , c , d , L' , R' , m , n)) pb pt)
     (subst squares (cong2 {hom a c} {hom b d} {boundary A} (λ l r . (a , b , c , d , l , r , B , T)) pl pr) σ)
@@ -158,94 +158,94 @@ exchange-grid {A} sA Θ =
 
 -- the components of a composable pair of homs
 private
-pr-x ∷ {A ∷ U} → pairs A → A
+pr-x ∷ {A : U} → pairs A → A
 pr-x w = fst _ w
 
 private
-pr-y ∷ {A ∷ U} → pairs A → A
+pr-y ∷ {A : U} → pairs A → A
 pr-y w = fst _ (snd _ w)
 
 private
-pr-z ∷ {A ∷ U} → pairs A → A
+pr-z ∷ {A : U} → pairs A → A
 pr-z w = fst _ (snd _ (snd _ w))
 
 private
-pr-u ∷ {A ∷ U} (w : pairs A) → hom (pr-x w) (pr-y w)
+pr-u ∷ {A : U} (w : pairs A) → hom (pr-x w) (pr-y w)
 pr-u w = Product.fst (snd _ (snd _ (snd _ w)))
 
 private
-pr-v ∷ {A ∷ U} (w : pairs A) → hom (pr-y w) (pr-z w)
+pr-v ∷ {A : U} (w : pairs A) → hom (pr-y w) (pr-z w)
 pr-v w = Product.snd (snd _ (snd _ (snd _ w)))
 
 -- the rest of the boundary of a row above a composable pair of homs
-row-rest ∷ (A ∷ U) → pairs A → U
+row-rest ∷ (A : U) → pairs A → U
 row-rest A w = Σ (c : A) . Σ (d : A) . Σ (f : A) . hom (pr-x w) c × hom (pr-y w) d × hom (pr-z w) f × hom c d × hom d f
 
 -- the boundary of a row
-row-bdry ∷ (A ∷ U) → U
+row-bdry ∷ (A : U) → U
 row-bdry A = Σ (w : pairs A) . row-rest A w
 
 -- the components of the boundary of a row
 private
-rw-c ∷ {A ∷ U} → row-bdry A → A
+rw-c ∷ {A : U} → row-bdry A → A
 rw-c r = fst _ (snd _ r)
 
 private
-rw-d ∷ {A ∷ U} → row-bdry A → A
+rw-d ∷ {A : U} → row-bdry A → A
 rw-d r = fst _ (snd _ (snd _ r))
 
 private
-rw-f ∷ {A ∷ U} → row-bdry A → A
+rw-f ∷ {A : U} → row-bdry A → A
 rw-f r = fst _ (snd _ (snd _ (snd _ r)))
 
 private
-rw-f1 ∷ {A ∷ U} (r : row-bdry A) → hom (pr-x (fst _ r)) (rw-c r)
+rw-f1 ∷ {A : U} (r : row-bdry A) → hom (pr-x (fst _ r)) (rw-c r)
 rw-f1 r = Product.fst (snd _ (snd _ (snd _ (snd _ r))))
 
 private
-rw-f2 ∷ {A ∷ U} (r : row-bdry A) → hom (pr-y (fst _ r)) (rw-d r)
+rw-f2 ∷ {A : U} (r : row-bdry A) → hom (pr-y (fst _ r)) (rw-d r)
 rw-f2 r = Product.fst (Product.snd (snd _ (snd _ (snd _ (snd _ r)))))
 
 private
-rw-f3 ∷ {A ∷ U} (r : row-bdry A) → hom (pr-z (fst _ r)) (rw-f r)
+rw-f3 ∷ {A : U} (r : row-bdry A) → hom (pr-z (fst _ r)) (rw-f r)
 rw-f3 r = Product.fst (Product.snd (Product.snd (snd _ (snd _ (snd _ (snd _ r))))))
 
 private
-rw-h ∷ {A ∷ U} (r : row-bdry A) → hom (rw-c r) (rw-d r)
+rw-h ∷ {A : U} (r : row-bdry A) → hom (rw-c r) (rw-d r)
 rw-h r = Product.fst (Product.snd (Product.snd (Product.snd (snd _ (snd _ (snd _ (snd _ r)))))))
 
 private
-rw-h' ∷ {A ∷ U} (r : row-bdry A) → hom (rw-d r) (rw-f r)
+rw-h' ∷ {A : U} (r : row-bdry A) → hom (rw-d r) (rw-f r)
 rw-h' r = Product.snd (Product.snd (Product.snd (Product.snd (snd _ (snd _ (snd _ (snd _ r)))))))
 
 -- the boundaries of the left and right squares of a row, and its top sides
-row-left ∷ {A ∷ U} → row-bdry A → boundary A
+row-left ∷ {A : U} → row-bdry A → boundary A
 row-left r = (pr-x (fst _ r) , pr-y (fst _ r) , rw-c r , rw-d r , rw-f1 r , rw-f2 r , pr-u (fst _ r) , rw-h r)
 
-row-right ∷ {A ∷ U} → row-bdry A → boundary A
+row-right ∷ {A : U} → row-bdry A → boundary A
 row-right r = (pr-y (fst _ r) , pr-z (fst _ r) , rw-d r , rw-f r , rw-f2 r , rw-f3 r , pr-v (fst _ r) , rw-h' r)
 
-row-top ∷ {A ∷ U} → row-bdry A → pairs A
+row-top ∷ {A : U} → row-bdry A → pairs A
 row-top r = (rw-c r , rw-d r , rw-f r , rw-h r , rw-h' r)
 
 -- the squares of a row
-row-squares ∷ {A ∷ U} → row-bdry A → U
+row-squares ∷ {A : U} → row-bdry A → U
 row-squares r = squares (row-left r) × squares (row-right r)
 
 -- the row given by a 2-simplex of arrows, and its squares
-row-of ∷ {A ∷ U} → (simplex 2 →ᵣ arrᵣ A) → row-bdry A
+row-of ∷ {A : U} → (simplex 2 →ᵣ arrᵣ A) → row-bdry A
 row-of {A} Ξ =
   (edges-2 (postᵣ {simplex 2} {arrᵣ A} {A} srcᵣ Ξ) ,
    (Ξ (Simplex2.edge₀₁ 𝕀0) 𝕀1 , Ξ (Simplex2.edge₁₂ 𝕀0) 𝕀1 , Ξ (Simplex2.edge₁₂ 𝕀1) 𝕀1 ,
     arr-hom (Ξ (Simplex2.edge₀₁ 𝕀0)) , arr-hom (Ξ (Simplex2.edge₁₂ 𝕀0)) , arr-hom (Ξ (Simplex2.edge₁₂ 𝕀1)) ,
     simplex2-hom₀₁ (postᵣ {simplex 2} {arrᵣ A} {A} tgtᵣ Ξ) , simplex2-hom₁₂ (postᵣ {simplex 2} {arrᵣ A} {A} tgtᵣ Ξ)))
 
-row-sq ∷ {A ∷ U} (Ξ : simplex 2 →ᵣ arrᵣ A) → row-squares (row-of Ξ)
+row-sq ∷ {A : U} (Ξ : simplex 2 →ᵣ arrᵣ A) → row-squares (row-of Ξ)
 row-sq {A} Ξ = (((λ i . Ξ (Simplex2.edge₀₁ i)) , refl) , ((λ i . Ξ (Simplex2.edge₁₂ i)) , refl))
 
 -- induction on the boundaries of rows: it is enough to consider the ones given by their components
 private
-row-bdry-ind ∷ {A ∷ U} (P : row-bdry A → TYPE) →
+row-bdry-ind ∷ {A : U} (P : row-bdry A → TYPE) →
   ((a b e : A) (g : hom a b) (g' : hom b e) (c d f : A) (f1 : hom a c) (f2 : hom b d) (f3 : hom e f) (h : hom c d) (h' : hom d f) →
    P ((a , b , e , g , g') , (c , d , f , f1 , f2 , f3 , h , h'))) →
   (r : row-bdry A) → P r
@@ -276,7 +276,7 @@ row-bdry-ind {A} P k (w , rest) =
 
 -- the motive of row induction, for two squares glued along a path between their vertical sides
 private
-row-Q ∷ {A ∷ U} (P : (r : row-bdry A) → row-squares r → U) (β : boundary A) → squares β → (β' : boundary A) → squares β' →
+row-Q ∷ {A : U} (P : (r : row-bdry A) → row-squares r → U) (β : boundary A) → squares β → (β' : boundary A) → squares β' →
   bdry-right β ≡ bdry-left β' → U
 row-Q {A} P β σ β' τ E =
   bdry-ind (λ β . squares β → (β' : boundary A) → squares β' → bdry-right β ≡ bdry-left β' → U)
@@ -292,7 +292,7 @@ row-Q {A} P β σ β' τ E =
 
 -- the row given by two homs between arrows
 private
-row-hom ∷ {A ∷ U} {l r r' : arrᵣ A} → hom l r → hom r r' → row-bdry A
+row-hom ∷ {A : U} {l r r' : arrᵣ A} → hom l r → hom r r' → row-bdry A
 row-hom {A} {l} {r} {r'} u v =
   ((srcᵣ l , srcᵣ r , srcᵣ r' , hom-map srcᵣ u , hom-map srcᵣ v) ,
    (tgtᵣ l , tgtᵣ r , tgtᵣ r' , arr-hom l , arr-hom r , arr-hom r' , hom-map tgtᵣ u , hom-map tgtᵣ v))
@@ -337,22 +337,22 @@ row-ind {A} sA P k r s =
 --
 
 -- the boundary of a grid
-grid-bdry ∷ (A ∷ U) → U
+grid-bdry ∷ (A : U) → U
 grid-bdry A = Σ (r : row-bdry A) . row-rest A (row-top r)
 
 -- its upper row
-grid-upper ∷ {A ∷ U} → grid-bdry A → row-bdry A
+grid-upper ∷ {A : U} → grid-bdry A → row-bdry A
 grid-upper γ = (row-top (fst _ γ) , snd _ γ)
 
 -- the squares of a grid
-grid-squares ∷ {A ∷ U} → grid-bdry A → U
+grid-squares ∷ {A : U} → grid-bdry A → U
 grid-squares γ = row-squares (fst _ γ) × row-squares (grid-upper γ)
 
 -- the grid given by a primitive grid, and its squares
-grid-of ∷ {A ∷ U} → (simplex 2 →ᵣ (simplex 2 →ᵣ A)) → grid-bdry A
+grid-of ∷ {A : U} → (simplex 2 →ᵣ (simplex 2 →ᵣ A)) → grid-bdry A
 grid-of {A} Θ = (row-of (λ s . λ j . Θ s (Simplex2.edge₀₁ j)) , snd _ (row-of (λ s . λ j . Θ s (Simplex2.edge₁₂ j))))
 
-grid-sqs ∷ {A ∷ U} (Θ : simplex 2 →ᵣ (simplex 2 →ᵣ A)) → grid-squares (grid-of Θ)
+grid-sqs ∷ {A : U} (Θ : simplex 2 →ᵣ (simplex 2 →ᵣ A)) → grid-squares (grid-of Θ)
 grid-sqs {A} Θ = (row-sq (λ s . λ j . Θ s (Simplex2.edge₀₁ j)) , row-sq (λ s . λ j . Θ s (Simplex2.edge₁₂ j)))
 
 -- the paths between images by an equivalence are images of paths
@@ -372,20 +372,20 @@ emb-ind {S} {T} e ee {a} {b} R k E =
 -- oplax cones over Δ² for tgtᵣ and srcᵣ: a lower and an upper 2-simplex of arrows, glued along a
 -- homotopy
 private
-cone2 ∷ (A ∷ U) → U
+cone2 ∷ (A : U) → U
 cone2 A = pullback-coneᵣ (simplex 2) {arrᵣ A} {arrᵣ A} {A} tgtᵣ srcᵣ
 
 private
-c2-lower ∷ {A ∷ U} → cone2 A → simplex 2 →ᵣ arrᵣ A
+c2-lower ∷ {A : U} → cone2 A → simplex 2 →ᵣ arrᵣ A
 c2-lower {A} κ = pullback-coneᵣ-fst (simplex 2) {arrᵣ A} {arrᵣ A} {A} tgtᵣ srcᵣ κ
 
 private
-c2-upper ∷ {A ∷ U} → cone2 A → simplex 2 →ᵣ arrᵣ A
+c2-upper ∷ {A : U} → cone2 A → simplex 2 →ᵣ arrᵣ A
 c2-upper {A} κ = pullback-coneᵣ-snd (simplex 2) {arrᵣ A} {arrᵣ A} {A} tgtᵣ srcᵣ κ
 
 -- the path between the top of the lower 2-simplex and the bottom of the upper one
 private
-c2-path ∷ {A ∷ U} (κ : cone2 A) → postᵣ {simplex 2} {arrᵣ A} {A} tgtᵣ (c2-lower κ) ≡ postᵣ {simplex 2} {arrᵣ A} {A} srcᵣ (c2-upper κ)
+c2-path ∷ {A : U} (κ : cone2 A) → postᵣ {simplex 2} {arrᵣ A} {A} tgtᵣ (c2-lower κ) ≡ postᵣ {simplex 2} {arrᵣ A} {A} srcᵣ (c2-upper κ)
 c2-path {A} κ =
   trans (sym (Product.fst (snd (pullback-coneᵣ-paths (simplex 2) {arrᵣ A} {arrᵣ A} {A} tgtᵣ srcᵣ) κ)))
     (trans (path-eq (Funext.funextᵣ (simplex 2) A (pullback-coneᵣ-htpy (simplex 2) {arrᵣ A} {arrᵣ A} {A} tgtᵣ srcᵣ κ)))
@@ -393,20 +393,20 @@ c2-path {A} κ =
 
 -- the homotopy of a path between 2-simplices, and its endpoints
 private
-s2-htpy ∷ {A ∷ U} {f k : simplex 2 →ᵣ A} → f ≡ k → simplex 2 →ᵣ path A
+s2-htpy ∷ {A : U} {f k : simplex 2 →ᵣ A} → f ≡ k → simplex 2 →ᵣ path A
 s2-htpy {A} {f} {k} P = Funext.happlyᵣ (simplex 2) A (f , k , P)
 
 private
-s2-htpy-src ∷ {A ∷ U} (f : simplex 2 →ᵣ A) {k : simplex 2 →ᵣ A} (P : f ≡ k) → postᵣ {simplex 2} {path A} {A} path-src (s2-htpy P) ≡ f
+s2-htpy-src ∷ {A : U} (f : simplex 2 →ᵣ A) {k : simplex 2 →ᵣ A} (P : f ≡ k) → postᵣ {simplex 2} {path A} {A} path-src (s2-htpy P) ≡ f
 s2-htpy-src {A} f {k} P = J f (λ k P . postᵣ {simplex 2} {path A} {A} path-src (s2-htpy P) ≡ f) refl P
 
 private
-s2-htpy-tgt ∷ {A ∷ U} (f : simplex 2 →ᵣ A) {k : simplex 2 →ᵣ A} (P : f ≡ k) → postᵣ {simplex 2} {path A} {A} path-tgt (s2-htpy P) ≡ k
+s2-htpy-tgt ∷ {A : U} (f : simplex 2 →ᵣ A) {k : simplex 2 →ᵣ A} (P : f ≡ k) → postᵣ {simplex 2} {path A} {A} path-tgt (s2-htpy P) ≡ k
 s2-htpy-tgt {A} f {k} P = J f (λ k P . postᵣ {simplex 2} {path A} {A} path-tgt (s2-htpy P) ≡ k) refl P
 
 -- the cone of two 2-simplices of arrows glued along a path
 private
-cone2-of ∷ {A ∷ U} (Ξ0 Ξ1 : simplex 2 →ᵣ arrᵣ A) → postᵣ {simplex 2} {arrᵣ A} {A} tgtᵣ Ξ0 ≡ postᵣ {simplex 2} {arrᵣ A} {A} srcᵣ Ξ1 → cone2 A
+cone2-of ∷ {A : U} (Ξ0 Ξ1 : simplex 2 →ᵣ arrᵣ A) → postᵣ {simplex 2} {arrᵣ A} {A} tgtᵣ Ξ0 ≡ postᵣ {simplex 2} {arrᵣ A} {A} srcᵣ Ξ1 → cone2 A
 cone2-of {A} Ξ0 Ξ1 P =
   ((Ξ0 , Ξ1 , s2-htpy P) , s2-htpy-src (postᵣ {simplex 2} {arrᵣ A} {A} tgtᵣ Ξ0) P , s2-htpy-tgt (postᵣ {simplex 2} {arrᵣ A} {A} tgtᵣ Ξ0) P)
 
@@ -442,7 +442,7 @@ cone2-ind {A} Q q κ =
 
 -- the composable pair of the first two edges of a 2-simplex, and a filler of a composable pair
 private
-simplex2-cells ∷ {A ∷ U} → (simplex 2 →ᵣ A) → cell-pairs A
+simplex2-cells ∷ {A : U} → (simplex 2 →ᵣ A) → cell-pairs A
 simplex2-cells c = ((λ j . c (Simplex2.edge₀₁ j)) , (λ j . c (Simplex2.edge₁₂ j)) , refl)
 
 private
@@ -468,7 +468,7 @@ cells-ind {A} sA Q k Ψ =
 -- the statement for the upper row, generalized along a path between its bottom sides and the top
 -- sides of the lower row given by Ξ0
 private
-upper-Q ∷ {A ∷ U} (P : (γ : grid-bdry A) → grid-squares γ → U) (Ξ0 : simplex 2 →ᵣ arrᵣ A)
+upper-Q ∷ {A : U} (P : (γ : grid-bdry A) → grid-squares γ → U) (Ξ0 : simplex 2 →ᵣ arrᵣ A)
   (w : pairs A) → row-top (row-of Ξ0) ≡ w → (rest : row-rest A w) → row-squares (w , rest) → U
 upper-Q {A} P Ξ0 w Eb rest s =
   J-TYPE (row-top (row-of Ξ0)) (λ w _ . (rest : row-rest A w) → row-squares (w , rest) → U)
@@ -476,7 +476,7 @@ upper-Q {A} P Ξ0 w Eb rest s =
 
 -- the same for the upper row given by Ξ1, glued along a path between the top of Ξ0 and the bottom of Ξ1
 private
-upper-S ∷ {A ∷ U} (P : (γ : grid-bdry A) → grid-squares γ → U) (Ξ0 Ξ1 : simplex 2 →ᵣ arrᵣ A) →
+upper-S ∷ {A : U} (P : (γ : grid-bdry A) → grid-squares γ → U) (Ξ0 Ξ1 : simplex 2 →ᵣ arrᵣ A) →
   postᵣ {simplex 2} {arrᵣ A} {A} tgtᵣ Ξ0 ≡ postᵣ {simplex 2} {arrᵣ A} {A} srcᵣ Ξ1 → U
 upper-S {A} P Ξ0 Ξ1 Q = upper-Q P Ξ0 (fst _ (row-of Ξ1)) (cong (edges-2 {A}) Q) (snd _ (row-of Ξ1)) (row-sq Ξ1)
 

@@ -31,17 +31,17 @@ open import Connection
 --
 
 -- the family of homs out of a
-hom-family ∷ {A ∷ U} (a ∷ A) → A → U
+hom-family ∷ {A : U} (a : A) → A → U
 hom-family {A} a x = hom {A} a x
 
 -- its total space is the coslice
-coslice→hom-family ∷ {A ∷ U} (a ∷ A) → coslice a → Σ (x : A) . hom-family {A} a x
+coslice→hom-family ∷ {A : U} (a : A) → coslice a → Σ (x : A) . hom-family {A} a x
 coslice→hom-family {A} a w = (coslice-tgt {A} {a} w , coslice-cell {A} {a} w , coslice-src {A} {a} w , refl)
 
-hom-family→coslice ∷ {A ∷ U} (a ∷ A) → (Σ (x : A) . hom-family {A} a x) → coslice a
+hom-family→coslice ∷ {A : U} (a : A) → (Σ (x : A) . hom-family {A} a x) → coslice a
 hom-family→coslice a (x , h) = (hom-cell {A} {a} {x} h , hom-src {A} {a} {x} h)
 
-is-equiv-coslice→hom-family ∷ {A ∷ U} (a ∷ A) → is-equiv (coslice→hom-family {A} a)
+is-equiv-coslice→hom-family ∷ {A : U} (a : A) → is-equiv (coslice→hom-family {A} a)
 is-equiv-coslice→hom-family {A} a =
   let sec : (w : Σ (x : A) . hom-family {A} a x) → coslice→hom-family {A} a (hom-family→coslice a w) ≡ w =
     fun (x , h) →
@@ -58,11 +58,11 @@ is-equiv-coslice→hom-family {A} a =
 -- an object (z , λ j . z , p , refl) of E, with p : z ≡ a, is the identity of a (by path induction
 -- on sym p, whose free endpoint is on the right)
 private
-hom-family-id-path-sym ∷ {A ∷ U} (a ∷ A) {z : A} (q : a ≡ z) →
+hom-family-id-path-sym ∷ {A : U} (a : A) {z : A} (q : a ≡ z) →
   (z , (λ j . z) , sym q , refl) ≡{Σ (x : A) . hom-family {A} a x} (a , Hom.id {A} a)
 hom-family-id-path-sym {A} a refl = refl
 
-hom-family-id-path ∷ {A ∷ U} (a ∷ A) {z : A} (p : z ≡ a) →
+hom-family-id-path ∷ {A : U} (a : A) {z : A} (p : z ≡ a) →
   (z , (λ j . z) , p , refl) ≡{Σ (x : A) . hom-family {A} a x} (a , Hom.id {A} a)
 hom-family-id-path {A} a {z} p =
   subst {z ≡ a} (λ p' . (z , (λ j . z) , p' , refl) ≡{Σ (x : A) . hom-family {A} a x} (a , Hom.id {A} a))
@@ -70,19 +70,19 @@ hom-family-id-path {A} a {z} p =
 
 -- its image in A, through the total map of any fibrewise map, is p
 private
-hom-family-id-path-sym-tot ∷ {A ∷ U} (a ∷ A) (G ∷ A → U) (φ : (x : A) → hom-family {A} a x → G x) {z : A} (q : a ≡ z) →
+hom-family-id-path-sym-tot ∷ {A : U} (a : A) (G : A → U) (φ : (x : A) → hom-family {A} a x → G x) {z : A} (q : a ≡ z) →
   cong (fst G) (cong (tot {A} {hom-family {A} a} {G} φ) (hom-family-id-path-sym {A} a {z} q)) ≡ sym q
 hom-family-id-path-sym-tot {A} a G φ refl = refl
 
 private
-hom-family-id-path-subst-tot ∷ {A ∷ U} (a ∷ A) (G ∷ A → U) (φ : (x : A) → hom-family {A} a x → G x) {z : A} {p₁ p₂ : z ≡ a}
+hom-family-id-path-subst-tot ∷ {A : U} (a : A) (G : A → U) (φ : (x : A) → hom-family {A} a x → G x) {z : A} {p₁ p₂ : z ≡ a}
   (e : p₁ ≡ p₂) (X : (z , (λ j . z) , p₁ , refl) ≡{Σ (x : A) . hom-family {A} a x} (a , Hom.id {A} a)) →
   cong (fst G) (cong (tot {A} {hom-family {A} a} {G} φ) X) ≡ p₁ →
   cong (fst G) (cong (tot {A} {hom-family {A} a} {G} φ)
     (subst {z ≡ a} (λ p' . (z , (λ j . z) , p' , refl) ≡{Σ (x : A) . hom-family {A} a x} (a , Hom.id {A} a)) e X)) ≡ p₂
 hom-family-id-path-subst-tot {A} a G φ {z} {p₁} refl X h = h
 
-hom-family-id-path-tot ∷ {A ∷ U} (a ∷ A) (G ∷ A → U) (φ : (x : A) → hom-family {A} a x → G x) {z : A} (p : z ≡ a) →
+hom-family-id-path-tot ∷ {A : U} (a : A) (G : A → U) (φ : (x : A) → hom-family {A} a x → G x) {z : A} (p : z ≡ a) →
   cong (fst G) (cong (tot {A} {hom-family {A} a} {G} φ) (hom-family-id-path {A} a {z} p)) ≡ p
 hom-family-id-path-tot {A} a G φ {z} p =
   hom-family-id-path-subst-tot {A} a G φ {z} {sym (sym p)} {p} (sym-sym p) (hom-family-id-path-sym {A} a {z} (sym p))
@@ -130,7 +130,7 @@ hom-family-covariant {A} rA a =
 --
 
 -- the connection Γ̄_f
-hom-family-conn ∷ {A ∷ U} (a ∷ A) (f : arrᵣ A) (p : srcᵣ f ≡ a) → arrᵣ (Σ (x : A) . hom-family {A} a x)
+hom-family-conn ∷ {A : U} (a : A) (f : arrᵣ A) (p : srcᵣ f ≡ a) → arrᵣ (Σ (x : A) . hom-family {A} a x)
 hom-family-conn {A} a f p = λ i . coslice→hom-family {A} a (conn {A} f i , p)
 
 -- the cocartesian lift χ̄_σ, in E
@@ -149,7 +149,7 @@ hom-family-conn-cocart {A} sA a f p = snd _ (hom-family-lift {A} sA a (λ y . f 
 
 -- the 2-simplex τ̄_σ
 private
-hom-family-lift-tri ∷ {A ∷ U} (a ∷ A) (σ : simplex 2 →ᵣ A) (γ : srcᵣ (lift-sq {A} σ 𝕀0) ≡ a) →
+hom-family-lift-tri ∷ {A : U} (a : A) (σ : simplex 2 →ᵣ A) (γ : srcᵣ (lift-sq {A} σ 𝕀0) ≡ a) →
   (simplex 2 →ᵣ Σ (x : A) . hom-family {A} a x)
 hom-family-lift-tri {A} a σ γ = λ y .
   coslice→hom-family {A} a

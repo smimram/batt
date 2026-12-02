@@ -39,17 +39,17 @@ open import Hom-family
 --
 
 -- evaluation at the identity
-evid ∷ {A ∷ U} (a ∷ A) (F ∷ A → U) → ((x : A) → hom a x → F x) → F a
+evid ∷ {A : U} (a : A) (F : A → U) → ((x : A) → hom a x → F x) → F a
 evid a F φ = φ a (Hom.id a)
 
 -- the Yoneda map: pushing u forward along every arrow out of a
-yon ∷ {A ∷ U} (a ∷ A) (F ∷ A → U) (sA : is-segalᵣ A) (sF : is-segalᵣ (Σ (x : A) . F x)) (cF : is-covariant F sA sF) →
+yon ∷ {A ∷ U} (a : A) (F ∷ A → U) (sA : is-segalᵣ A) (sF : is-segalᵣ (Σ (x : A) . F x)) (cF : is-covariant F sA sF) →
   F a → (x : A) → hom a x → F x
 yon a F sA sF cF u x f = push F sA sF cF f u
 
 -- evid ∘ yon is the identity
 private
-evid-yon ∷ {A ∷ U} (a ∷ A) (F ∷ A → U) (sA : is-segalᵣ A) (sF : is-segalᵣ (Σ (x : A) . F x)) (cF : is-covariant F sA sF)
+evid-yon ∷ {A ∷ U} (a : A) (F ∷ A → U) (sA : is-segalᵣ A) (sF : is-segalᵣ (Σ (x : A) . F x)) (cF : is-covariant F sA sF)
   (u : F a) → evid a F (yon a F sA sF cF u) ≡ u
 evid-yon a F sA sF cF u = push-id F sA sF cF u
 
@@ -132,7 +132,7 @@ yon-evid sA a G sG cG φ cφ =
 
 -- the total map of yon u (Y)
 private
-yon-total ∷ {A ∷ U} (a ∷ A) (F ∷ A → U) (sA : is-segalᵣ A) (sF : is-segalᵣ (Σ (x : A) . F x)) (cF : is-covariant F sA sF)
+yon-total ∷ {A ∷ U} (a : A) (F ∷ A → U) (sA : is-segalᵣ A) (sF : is-segalᵣ (Σ (x : A) . F x)) (cF : is-covariant F sA sF)
   (u : F a) → (Σ (x : A) . hom-family a x) → Σ (x : A) . F x
 yon-total a F sA sF cF u = tot {A} {hom-family a} (yon a F sA sF cF u)
 
@@ -144,7 +144,7 @@ yon-is-cocartesian a F sA sF cF u =
 
 -- Y sends the connections Γ̄_f to cocartesian 1-cells
 private
-yon-conn-cocart ∷ {A ∷ U} (a ∷ A) (F ∷ A → U) (sA : is-segalᵣ A) (sF : is-segalᵣ (Σ (x : A) . F x)) (cF : is-covariant F sA sF)
+yon-conn-cocart ∷ {A ∷ U} (a : A) (F ∷ A → U) (sA : is-segalᵣ A) (sF : is-segalᵣ (Σ (x : A) . F x)) (cF : is-covariant F sA sF)
   (u : F a) → U
 yon-conn-cocart a F sA sF cF u =
   (f : arrᵣ A) (p : srcᵣ f ≡ a) →
@@ -236,7 +236,7 @@ yoneda a F sA sF cF yc =
 
 -- the statement, for g : hom b a and a 1-cell f from a
 private
-yon-hom-conn-cocart-stmt ∷ {A ∷ U} (rA : is-rezkᵣ A) (a b ∷ A) → hom b a × coslice a → U
+yon-hom-conn-cocart-stmt ∷ {A ∷ U} (rA : is-rezkᵣ A) (a : A) (b ∷ A) → hom b a × coslice a → U
 yon-hom-conn-cocart-stmt rA a b (g , fp) =
   let sA : is-segalᵣ A = rezk-segalᵣ rA in
   let k : coslice a → U = fun (f , p) →
@@ -317,7 +317,7 @@ yoneda-hom rA a b =
 -- is the cocartesian lift of f at u (Lift-column.lift-targets-cocartesian).
 --
 
-yon-conn-cocart-covariant ∷ {A ∷ U} (rA ∷ is-rezkᵣ A) (a ∷ A) (F ∷ A → U) (rF ∷ is-rezkᵣ (Σ (x : A) . F x))
+yon-conn-cocart-covariant ∷ {A ∷ U} (rA ∷ is-rezkᵣ A) (a : A) (F ∷ A → U) (rF ∷ is-rezkᵣ (Σ (x : A) . F x))
   (cF : is-covariant F (rezk-segalᵣ rA) (rezk-segalᵣ rF)) (u : F a) →
   yon-conn-cocart a F (rezk-segalᵣ rA) (rezk-segalᵣ rF) cF u
 yon-conn-cocart-covariant rA a F rF cF u f p = Lift-column.lift-targets-cocartesian rA F rF cF u f p

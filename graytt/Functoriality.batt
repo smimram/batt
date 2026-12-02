@@ -26,11 +26,11 @@ open import Associativity
 -- Action of a map on homs
 --
 
-hom-map ∷ {A B ∷ U} (f : A → B) {x y : A} → hom x y → hom (f x) (f y)
+hom-map ∷ {A B : U} (f : A → B) {x y : A} → hom x y → hom (f x) (f y)
 hom-map f u = (postᵣ f (hom-cell u) , cong f (hom-src u) , cong f (hom-tgt u))
 
 -- the identity acts as the identity
-hom-map-idfun ∷ {X ∷ U} {x y : X} (u : hom x y) → hom-map {X} {X} (λ z . z) {x} {y} u ≡ u
+hom-map-idfun ∷ {X : U} {x y : X} (u : hom x y) → hom-map {X} {X} (λ z . z) {x} {y} u ≡ u
 hom-map-idfun {X} {x} {y} (c , r) =
   let k : (r : (srcᵣ c ≡ x) × (tgtᵣ c ≡ y)) → hom-map {X} {X} (λ z . z) {x} {y} (c , r) ≡ (c , r) = fun (p , q) →
     cong2 {srcᵣ c ≡ x} {tgtᵣ c ≡ y} {hom x y} (λ p' q' . (c , p' , q')) (cong-id {X} p) (cong-id {X} q) in
@@ -304,11 +304,11 @@ hom-map-comp-assoc X A p sX sA {x} {y} {z} {t} u v w =
 -- the action on homs of a composite map is the composite of the actions, up to the images of the
 -- boundary paths
 private
-hom-map-circ-aux ∷ {X Y A ∷ U} (ι ∷ X → Y) (q ∷ Y → A) (c : arrᵣ X) {x : X} (e0 : srcᵣ c ≡ x) {y : X} (e1 : tgtᵣ c ≡ y) →
+hom-map-circ-aux ∷ {X Y A : U} (ι : X → Y) (q : Y → A) (c : arrᵣ X) {x : X} (e0 : srcᵣ c ≡ x) {y : X} (e1 : tgtᵣ c ≡ y) →
   hom-map {X} {A} (λ w . q (ι w)) {x} {y} (c , e0 , e1) ≡ hom-map {Y} {A} q {ι x} {ι y} (hom-map {X} {Y} ι {x} {y} (c , e0 , e1))
 hom-map-circ-aux {X} {Y} {A} ι q c refl refl = refl
 
-hom-map-circ ∷ {X Y A ∷ U} (ι ∷ X → Y) (q ∷ Y → A) {x y : X} (u : hom x y) →
+hom-map-circ ∷ {X Y A : U} (ι : X → Y) (q : Y → A) {x y : X} (u : hom x y) →
   hom-map {X} {A} (λ w . q (ι w)) {x} {y} u ≡ hom-map {Y} {A} q {ι x} {ι y} (hom-map {X} {Y} ι {x} {y} u)
 hom-map-circ {X} {Y} {A} ι q {x} {y} u =
   trans (cong {hom x y} {hom (q (ι x)) (q (ι y))} (hom-map {X} {A} (λ w . q (ι w)) {x} {y}) (sym (hom-eta {X} {x} {y} u)))
@@ -317,7 +317,7 @@ hom-map-circ {X} {Y} {A} ι q {x} {y} u =
 
 -- the coherence of the commutations with composition of ι, q and their composite
 hom-map-comp-circ-stmt ∷
-  (X Y A ∷ U) (ι ∷ X → Y) (q ∷ Y → A) (sX : is-segalᵣ X) (sY : is-segalᵣ Y) (sA : is-segalᵣ A)
+  (X Y A ∷ U) (ι : X → Y) (q : Y → A) (sX : is-segalᵣ X) (sY : is-segalᵣ Y) (sA : is-segalᵣ A)
   {x y z : X} (u : hom x y) (v : hom y z) → U
 hom-map-comp-circ-stmt X Y A ι q sX sY sA {x} {y} {z} u v =
   hom-map-comp X A (λ w . q (ι w)) sX sA {x} {y} {z} u v
@@ -335,7 +335,7 @@ circ-alg ∷ {H M T : U} (P : H → T) (I : H → M) (Q : M → T) (c : (h : H) 
 circ-alg {H} {M} {T} P I Q c {h} refl refl refl = trans-refl-l (c h)
 
 hom-map-comp-circ-simplex ∷
-  (X Y A ∷ U) (ι ∷ X → Y) (q ∷ Y → A) (sX : is-segalᵣ X) (sY : is-segalᵣ Y) (sA : is-segalᵣ A)
+  (X Y A ∷ U) (ι : X → Y) (q : Y → A) (sX : is-segalᵣ X) (sY : is-segalᵣ Y) (sA : is-segalᵣ A)
   (Ψ : simplex 2 →ᵣ X) →
   hom-map-comp-circ-stmt X Y A ι q sX sY sA (simplex2-hom₀₁ {X} Ψ) (simplex2-hom₁₂ {X} Ψ)
 hom-map-comp-circ-simplex X Y A ι q sX sY sA Ψ =
@@ -368,7 +368,7 @@ hom-map-comp-circ-simplex X Y A ι q sX sY sA Ψ =
             (trans (cong {CY ≡ e02Y} {Q CY ≡ TA} (λ w . trans (cong Q w) (sym csA)) (sym-sym csY)) (sym Eq))))))
 
 hom-map-comp-circ ∷
-  (X Y A ∷ U) (ι ∷ X → Y) (q ∷ Y → A) (sX : is-segalᵣ X) (sY : is-segalᵣ Y) (sA : is-segalᵣ A)
+  (X Y A ∷ U) (ι : X → Y) (q : Y → A) (sX : is-segalᵣ X) (sY : is-segalᵣ Y) (sA : is-segalᵣ A)
   {x y z : X} (u : hom x y) (v : hom y z) → hom-map-comp-circ-stmt X Y A ι q sX sY sA {x} {y} {z} u v
 hom-map-comp-circ X Y A ι q sX sY sA {x} {y} {z} u v =
   let s : section (edges-2 {X}) = is-equiv-sec (edges-2 {X}) (is-equiv-edges-2 X sX) in

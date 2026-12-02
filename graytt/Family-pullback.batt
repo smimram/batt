@@ -21,28 +21,28 @@ open import Pullback-up
 open import Square-fibres
 
 -- the total space of T
-pb-base ∷ {C ∷ U} (T ∷ C → U) → U
+pb-base ∷ {C : U} (T : C → U) → U
 pb-base {C} T = Σ (c : C) . T c
 
 -- the pullback of G along pc
-pb-tot ∷ {C ∷ U} (T T' ∷ C → U) (pc ∷ (c : C) → T c → T' c) (G ∷ (c : C) → T' c → U) → U
+pb-tot ∷ {C : U} (T T' : C → U) (pc : (c : C) → T c → T' c) (G : (c : C) → T' c → U) → U
 pb-tot {C} T T' pc G = Σ (c : C) . Σ (w : T c) . G c (pc c w)
 
 -- the total space of G
-pb-tot' ∷ {C ∷ U} (T' ∷ C → U) (G ∷ (c : C) → T' c → U) → U
+pb-tot' ∷ {C : U} (T' : C → U) (G : (c : C) → T' c → U) → U
 pb-tot' {C} T' G = Σ (c : C) . Σ (w : T' c) . G c w
 
 -- the maps of the square
-pb-pr ∷ {C ∷ U} (T T' ∷ C → U) (pc ∷ (c : C) → T c → T' c) (G ∷ (c : C) → T' c → U) → pb-tot T T' pc G → pb-base T
+pb-pr ∷ {C : U} (T T' : C → U) (pc : (c : C) → T c → T' c) (G : (c : C) → T' c → U) → pb-tot T T' pc G → pb-base T
 pb-pr {C} T T' pc G x = (fst _ x , fst _ (snd _ x))
 
-pb-map ∷ {C ∷ U} (T T' ∷ C → U) (pc ∷ (c : C) → T c → T' c) (G ∷ (c : C) → T' c → U) → pb-tot T T' pc G → pb-tot' T' G
+pb-map ∷ {C : U} (T T' : C → U) (pc : (c : C) → T c → T' c) (G : (c : C) → T' c → U) → pb-tot T T' pc G → pb-tot' T' G
 pb-map {C} T T' pc G x = (fst _ x , (pc (fst _ x) (fst _ (snd _ x)) , snd _ (snd _ x)))
 
-pb-base-map ∷ {C ∷ U} (T T' ∷ C → U) (pc ∷ (c : C) → T c → T' c) → pb-base T → pb-base T'
+pb-base-map ∷ {C : U} (T T' : C → U) (pc : (c : C) → T c → T' c) → pb-base T → pb-base T'
 pb-base-map {C} T T' pc u = (fst _ u , pc (fst _ u) (snd _ u))
 
-pb-pr' ∷ {C ∷ U} (T' ∷ C → U) (G ∷ (c : C) → T' c → U) → pb-tot' T' G → pb-base T'
+pb-pr' ∷ {C : U} (T' : C → U) (G : (c : C) → T' c → U) → pb-tot' T' G → pb-base T'
 pb-pr' {C} T' G x = (fst _ x , fst _ (snd _ x))
 
 --
@@ -51,14 +51,14 @@ pb-pr' {C} T' G x = (fst _ x , fst _ (snd _ x))
 
 -- the fibre of the projection of a total space over a point is the value of the family
 private
-pb-fib-val ∷ {C ∷ U} (T T' ∷ C → U) (pc ∷ (c : C) → T c → T' c) (G ∷ (c : C) → T' c → U) (u : pb-base T) →
+pb-fib-val ∷ {C : U} (T T' : C → U) (pc : (c : C) → T c → T' c) (G : (c : C) → T' c → U) (u : pb-base T) →
   fib (pb-pr T T' pc G) u → G (fst _ u) (pc (fst _ u) (snd _ u))
 pb-fib-val {C} T T' pc G u =
   fib-over-map {pb-tot T T' pc G} {pb-base T} {λ u . G (fst _ u) (pc (fst _ u) (snd _ u))} (pb-pr T T' pc G)
     (λ x . snd _ (snd _ x)) u
 
 private
-is-equiv-pb-fib-val ∷ {C ∷ U} (T T' ∷ C → U) (pc ∷ (c : C) → T c → T' c) (G ∷ (c : C) → T' c → U) (u : pb-base T) →
+is-equiv-pb-fib-val ∷ {C : U} (T T' : C → U) (pc : (c : C) → T c → T' c) (G : (c : C) → T' c → U) (u : pb-base T) →
   is-equiv (pb-fib-val T T' pc G u)
 is-equiv-pb-fib-val {C} T T' pc G u =
   let Q : pb-base T → U = λ u . G (fst _ u) (pc (fst _ u) (snd _ u)) in
@@ -74,18 +74,18 @@ is-equiv-pb-fib-val {C} T T' pc G u =
     (is-iso→is-equiv f (g , (sec , retr))) u
 
 private
-pb-fib-val' ∷ {C ∷ U} (T' ∷ C → U) (G ∷ (c : C) → T' c → U) (u : pb-base T') →
+pb-fib-val' ∷ {C : U} (T' : C → U) (G : (c : C) → T' c → U) (u : pb-base T') →
   fib (pb-pr' T' G) u → G (fst _ u) (snd _ u)
 pb-fib-val' {C} T' G u =
   fib-over-map {pb-tot' T' G} {pb-base T'} {λ u . G (fst _ u) (snd _ u)} (pb-pr' T' G) (λ x . snd _ (snd _ x)) u
 
 private
-is-equiv-pb-fib-val' ∷ {C ∷ U} (T' ∷ C → U) (G ∷ (c : C) → T' c → U) (u : pb-base T') → is-equiv (pb-fib-val' T' G u)
+is-equiv-pb-fib-val' ∷ {C : U} (T' : C → U) (G : (c : C) → T' c → U) (u : pb-base T') → is-equiv (pb-fib-val' T' G u)
 is-equiv-pb-fib-val' {C} T' G u =
   is-equiv-pb-fib-val T' T' (λ c w . w) G u
 
 -- the maps induced on the fibres of the projections are equivalences
-pb-fib-top ∷ {C ∷ U} (T T' ∷ C → U) (pc ∷ (c : C) → T c → T' c) (G ∷ (c : C) → T' c → U) (u : pb-base T) →
+pb-fib-top ∷ {C : U} (T T' : C → U) (pc : (c : C) → T c → T' c) (G : (c : C) → T' c → U) (u : pb-base T) →
   is-equiv (top-fib-map {pb-tot T T' pc G} {pb-base T} {pb-tot' T' G} {pb-base T'}
               (pb-pr T T' pc G) (pb-map T T' pc G) (pb-base-map T T' pc) (pb-pr' T' G) (λ x . refl) u)
 pb-fib-top {C} T T' pc G u =
@@ -109,16 +109,16 @@ pb-fib-top {C} T T' pc G u =
 --
 
 private
-pb-tot→pb ∷ {C ∷ U} (T T' ∷ C → U) (pc ∷ (c : C) → T c → T' c) (G ∷ (c : C) → T' c → U) →
+pb-tot→pb ∷ {C : U} (T T' : C → U) (pc : (c : C) → T c → T' c) (G : (c : C) → T' c → U) →
   pb-tot T T' pc G → pullback {pb-base T} {pb-tot' T' G} {pb-base T'} (pb-base-map T T' pc) (pb-pr' T' G)
 pb-tot→pb {C} T T' pc G x = (pb-pr T T' pc G x , (pb-map T T' pc G x , refl))
 
 private
-pb-base-eta ∷ {C ∷ U} (T' ∷ C → U) (u : pb-base T') → u ≡ (fst _ u , snd _ u)
+pb-base-eta ∷ {C : U} (T' : C → U) (u : pb-base T') → u ≡ (fst _ u , snd _ u)
 pb-base-eta {C} T' (c , w) = refl
 
 private
-pb-sec-path ∷ {C ∷ U} (T T' ∷ C → U) (pc ∷ (c : C) → T c → T' c) (G ∷ (c : C) → T' c → U) (c : C) (w : T c)
+pb-sec-path ∷ {C : U} (T T' : C → U) (pc : (c : C) → T c → T' c) (G : (c : C) → T' c → U) (c : C) (w : T c)
   {u : pb-base T'} (e : (c , pc c w) ≡{pb-base T'} u) (y : G (fst _ u) (snd _ u)) →
   pb-tot→pb T T' pc G (c , (w , subst {pb-base T'} (λ u . G (fst _ u) (snd _ u)) (sym e) y))
   ≡{pullback {pb-base T} {pb-tot' T' G} {pb-base T'} (pb-base-map T T' pc) (pb-pr' T' G)}
@@ -126,7 +126,7 @@ pb-sec-path ∷ {C ∷ U} (T T' ∷ C → U) (pc ∷ (c : C) → T c → T' c) (
 pb-sec-path {C} T T' pc G c w refl y = refl
 
 private
-is-equiv-pb-tot→pb ∷ {C ∷ U} (T T' ∷ C → U) (pc ∷ (c : C) → T c → T' c) (G ∷ (c : C) → T' c → U) →
+is-equiv-pb-tot→pb ∷ {C ∷ U} (T T' ∷ C → U) (pc : (c : C) → T c → T' c) (G ∷ (c : C) → T' c → U) →
   is-equiv (pb-tot→pb T T' pc G)
 is-equiv-pb-tot→pb {C} T T' pc G =
   let B ∷ U = pb-base T in
@@ -158,7 +158,7 @@ is-equiv-pb-tot→pb {C} T T' pc G =
 --
 
 -- a family in pb-tot is a family in Σ T and a family in pb-tot', glued along their images in Σ T'
-families-pb-glued ∷ {C ∷ U} (T T' ∷ C → U) (pc ∷ (c : C) → T c → T' c) (G ∷ (c : C) → T' c → U) →
+families-pb-glued ∷ {C : U} (T T' : C → U) (pc : (c : C) → T c → T' c) (G : (c : C) → T' c → U) →
   (𝕀 →ᵣ pb-tot T T' pc G) →
   Σ (lc : 𝕀 →ᵣ pb-base T) . Σ (Φ : 𝕀 →ᵣ pb-tot' T' G) . postᵣ (pb-base-map T T' pc) lc ≡ postᵣ (pb-pr' T' G) Φ
 families-pb-glued {C} T T' pc G Ψ = (postᵣ (pb-pr T T' pc G) Ψ , (postᵣ (pb-map T T' pc G) Ψ , refl))
@@ -263,38 +263,38 @@ families-pb-fib-top {C} T T' pc G lc =
 --
 
 -- the families at the end of a family of C
-end-fam ∷ {C ∷ U} (T ∷ C → U) → (𝕀 →ᵣ C) → U
+end-fam ∷ {C : U} (T : C → U) → (𝕀 →ᵣ C) → U
 end-fam {C} T l = T (l 𝕀1)
 
-end-map ∷ {C ∷ U} (T T' ∷ C → U) (pc ∷ (c : C) → T c → T' c) (l : 𝕀 →ᵣ C) → end-fam T l → end-fam T' l
+end-map ∷ {C : U} (T T' : C → U) (pc : (c : C) → T c → T' c) (l : 𝕀 →ᵣ C) → end-fam T l → end-fam T' l
 end-map {C} T T' pc l = pc (l 𝕀1)
 
-end-dfam ∷ {C ∷ U} (T' ∷ C → U) (G ∷ (c : C) → T' c → U) (l : 𝕀 →ᵣ C) → end-fam T' l → U
+end-dfam ∷ {C : U} (T' : C → U) (G : (c : C) → T' c → U) (l : 𝕀 →ᵣ C) → end-fam T' l → U
 end-dfam {C} T' G l = G (l 𝕀1)
 
 -- the point of C of a point of the total spaces
-pb-c ∷ {C ∷ U} (T T' ∷ C → U) (pc ∷ (c : C) → T c → T' c) (G ∷ (c : C) → T' c → U) → pb-tot T T' pc G → C
+pb-c ∷ {C : U} (T T' : C → U) (pc : (c : C) → T c → T' c) (G : (c : C) → T' c → U) → pb-tot T T' pc G → C
 pb-c {C} T T' pc G x = fst _ x
 
-pb-c' ∷ {C ∷ U} (T' ∷ C → U) (G ∷ (c : C) → T' c → U) → pb-tot' T' G → C
+pb-c' ∷ {C : U} (T' : C → U) (G : (c : C) → T' c → U) → pb-tot' T' G → C
 pb-c' {C} T' G x = fst _ x
 
-pb-base-c ∷ {C ∷ U} (T ∷ C → U) → pb-base T → C
+pb-base-c ∷ {C : U} (T : C → U) → pb-base T → C
 pb-base-c {C} T x = fst _ x
 
 -- the family of points of C and the end of a family
-pb-ends ∷ {C ∷ U} (T T' ∷ C → U) (pc ∷ (c : C) → T c → T' c) (G ∷ (c : C) → T' c → U) → (𝕀 →ᵣ pb-tot T T' pc G) →
+pb-ends ∷ {C : U} (T T' : C → U) (pc : (c : C) → T c → T' c) (G : (c : C) → T' c → U) → (𝕀 →ᵣ pb-tot T T' pc G) →
   pb-tot (end-fam T) (end-fam T') (end-map T T' pc) (end-dfam T' G)
 pb-ends {C} T T' pc G Ψ = (postᵣ (pb-c T T' pc G) Ψ , snd _ (Ψ 𝕀1))
 
-pb-ends' ∷ {C ∷ U} (T' ∷ C → U) (G ∷ (c : C) → T' c → U) → (𝕀 →ᵣ pb-tot' T' G) → pb-tot' (end-fam T') (end-dfam T' G)
+pb-ends' ∷ {C : U} (T' : C → U) (G : (c : C) → T' c → U) → (𝕀 →ᵣ pb-tot' T' G) → pb-tot' (end-fam T') (end-dfam T' G)
 pb-ends' {C} T' G Ψ = (postᵣ (pb-c' T' G) Ψ , snd _ (Ψ 𝕀1))
 
-pb-base-ends ∷ {C ∷ U} (T ∷ C → U) → (𝕀 →ᵣ pb-base T) → pb-base (end-fam T)
+pb-base-ends ∷ {C : U} (T : C → U) → (𝕀 →ᵣ pb-base T) → pb-base (end-fam T)
 pb-base-ends {C} T Φ = (postᵣ (pb-base-c T) Φ , snd _ (Φ 𝕀1))
 
 -- the maps induced on the families with a given end
-pb-ends-fib ∷ {C ∷ U} (T T' ∷ C → U) (pc ∷ (c : C) → T c → T' c) (G ∷ (c : C) → T' c → U)
+pb-ends-fib ∷ {C : U} (T T' : C → U) (pc : (c : C) → T c → T' c) (G : (c : C) → T' c → U)
   (e : pb-tot (end-fam T) (end-fam T') (end-map T T' pc) (end-dfam T' G)) →
   fib (pb-ends T T' pc G) e →
   fib (pb-base-ends T) (pb-pr (end-fam T) (end-fam T') (end-map T T' pc) (end-dfam T' G) e)
@@ -304,7 +304,7 @@ pb-ends-fib {C} T T' pc G e =
     (postᵣ (pb-pr T T' pc G)) (pb-ends T T' pc G) (pb-base-ends T)
     (pb-pr (end-fam T) (end-fam T') (end-map T T' pc) (end-dfam T' G)) (λ Ψ . refl) e
 
-pb-ends-fib' ∷ {C ∷ U} (T' ∷ C → U) (G ∷ (c : C) → T' c → U) (e : pb-tot' (end-fam T') (end-dfam T' G)) →
+pb-ends-fib' ∷ {C : U} (T' : C → U) (G : (c : C) → T' c → U) (e : pb-tot' (end-fam T') (end-dfam T' G)) →
   fib (pb-ends' T' G) e → fib (pb-base-ends T') (pb-pr' (end-fam T') (end-dfam T' G) e)
 pb-ends-fib' {C} T' G e =
   base-fib-map {𝕀 →ᵣ pb-tot' T' G} {𝕀 →ᵣ pb-base T'} {pb-tot' (end-fam T') (end-dfam T' G)} {pb-base (end-fam T')}
@@ -312,7 +312,7 @@ pb-ends-fib' {C} T' G e =
 
 -- the cube: the maps on the fibres of the horizontal maps compose
 private
-pb-cube-htpy ∷ {C ∷ U} (T T' ∷ C → U) (pc ∷ (c : C) → T c → T' c) (G ∷ (c : C) → T' c → U)
+pb-cube-htpy ∷ {C : U} (T T' : C → U) (pc : (c : C) → T c → T' c) (G : (c : C) → T' c → U)
   (x : 𝕀 →ᵣ pb-tot T T' pc G) {t : 𝕀 →ᵣ pb-base T} (q : postᵣ (pb-pr T T' pc G) x ≡ t) →
   top-fib-map {pb-tot (end-fam T) (end-fam T') (end-map T T' pc) (end-dfam T' G)} {pb-base (end-fam T)}
       {pb-tot' (end-fam T') (end-dfam T' G)} {pb-base (end-fam T')}
@@ -377,10 +377,10 @@ families-pb-ends {C} T T' pc G lc hA =
   square-fibres-base {SX} {TX} {EX} {HX} {𝕀 →ᵣ C} FX (pb-ends T T' pc G) (pb-base-ends T) bX (λ Ψ . refl) σX lc hX-top
 
 -- a map over C, at the ends of the families of C
-end-tot ∷ {C ∷ U} {P Q : C → U} (f : (c : C) → P c → Q c) → (Σ (l : 𝕀 →ᵣ C) . P (l 𝕀1)) → Σ (l : 𝕀 →ᵣ C) . Q (l 𝕀1)
+end-tot ∷ {C : U} {P Q : C → U} (f : (c : C) → P c → Q c) → (Σ (l : 𝕀 →ᵣ C) . P (l 𝕀1)) → Σ (l : 𝕀 →ᵣ C) . Q (l 𝕀1)
 end-tot {C} {P} {Q} f w = (fst _ w , f (fst _ w 𝕀1) (snd _ w))
 
-is-equiv-end-tot ∷ {C ∷ U} {P Q : C → U} (f : (c : C) → P c → Q c) → is-equiv (tot {C} {P} {Q} f) → is-equiv (end-tot {C} {P} {Q} f)
+is-equiv-end-tot ∷ {C : U} {P Q : C → U} (f : (c : C) → P c → Q c) → is-equiv (tot {C} {P} {Q} f) → is-equiv (end-tot {C} {P} {Q} f)
 is-equiv-end-tot {C} {P} {Q} f e =
   is-equiv-htpy {Σ (l : 𝕀 →ᵣ C) . P (l 𝕀1)} {Σ (l : 𝕀 →ᵣ C) . Q (l 𝕀1)}
     {tot {𝕀 →ᵣ C} {λ l . P (l 𝕀1)} {λ l . Q (l 𝕀1)} (λ l . f (l 𝕀1))} {end-tot {C} {P} {Q} f} (fun (l , x) → refl)

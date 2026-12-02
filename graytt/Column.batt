@@ -18,11 +18,11 @@ open import HomSquare
 open import Vfold-square
 
 -- the squares above a square with top side t : c → d, with a given right side k : d → e
-col-dom ∷ {A ∷ U} {c d e : A} (t : hom c d) (k : hom d e) → U
+col-dom ∷ {A : U} {c d e : A} (t : hom c d) (k : hom d e) → U
 col-dom {A} {c} {d} {e} t k = Σ (x : A) . Σ (m : hom c x) . Σ (h : hom x e) . square m k t h
 
 -- the squares with bottom side g : a → b and a given right side n : b → e
-col-cod ∷ {A ∷ U} {a b e : A} (g : hom a b) (n : hom b e) → U
+col-cod ∷ {A : U} {a b e : A} (g : hom a b) (n : hom b e) → U
 col-cod {A} {a} {b} {e} g n = Σ (x : A) . Σ (m : hom a x) . Σ (h : hom x e) . square m n g h
 
 -- composing vertically with Θ
@@ -66,7 +66,7 @@ is-column-connection {A} sA {a} {b} {d} t k =
     (is-equiv-tot {A} {λ x . Σ (m : hom a x) . Σ (h : hom x d) . S x m h} {λ x . Σ (m : hom a x) . Σ (h : hom x d) . S' x m h} G eG)
 
 -- the connection of an arrow, as a family of arrows
-conn-fam ∷ {A ∷ U} → arrᵣ A → 𝕀 →ᵣ arrᵣ A
+conn-fam ∷ {A : U} → arrᵣ A → 𝕀 →ᵣ arrᵣ A
 conn-fam {A} f = λ i . λ j . f (i 𝕀∧ j)
 
 -- its square is a column

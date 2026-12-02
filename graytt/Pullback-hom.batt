@@ -24,18 +24,18 @@ open import Transported-id
 open import Point-pullback
 
 -- the image of a hom of S is the transported identity
-point-pullback-hom-image ∷ {Y B ∷ U} (r ∷ Y → B) (b ∷ B) {w0 w1 : point-pullback {Y} {B} r b} (g : hom w0 w1) →
+point-pullback-hom-image ∷ {Y B : U} (r : Y → B) (b : B) {w0 w1 : point-pullback {Y} {B} r b} (g : hom w0 w1) →
   hom-map {Y} {B} r (hom-map {point-pullback {Y} {B} r b} {Y} (point-pullback-proj {Y} {B} r b) {w0} {w1} g) ≡ point-pullback-id {Y} {B} r b w0 w1
 point-pullback-hom-image {Y} {B} r b {w0} {w1} g =
   trans (sym (hom-map-circ {point-pullback {Y} {B} r b} {Y} {B} (point-pullback-proj {Y} {B} r b) r {w0} {w1} g))
     (hom-map-null {point-pullback {Y} {B} r b} {B} {b} (λ w . r (point-pullback-proj {Y} {B} r b w)) (point-pullback-null {Y} {B} r b) {w0} {w1} g)
 
 -- homs of S, as homs of Y whose image is the transported identity
-point-pullback-hom-data ∷ {Y B ∷ U} (r ∷ Y → B) (b ∷ B) (w0 w1 : point-pullback {Y} {B} r b) → U
+point-pullback-hom-data ∷ {Y B : U} (r : Y → B) (b : B) (w0 w1 : point-pullback {Y} {B} r b) → U
 point-pullback-hom-data {Y} {B} r b w0 w1 =
   Σ (k : hom (point-pullback-proj {Y} {B} r b w0) (point-pullback-proj {Y} {B} r b w1)) . hom-map {Y} {B} r k ≡ point-pullback-id {Y} {B} r b w0 w1
 
-point-pullback-hom→data ∷ {Y B ∷ U} (r ∷ Y → B) (b ∷ B) (w0 w1 : point-pullback {Y} {B} r b) →
+point-pullback-hom→data ∷ {Y B : U} (r : Y → B) (b : B) (w0 w1 : point-pullback {Y} {B} r b) →
   hom w0 w1 → point-pullback-hom-data {Y} {B} r b w0 w1
 point-pullback-hom→data {Y} {B} r b w0 w1 g =
   (hom-map {point-pullback {Y} {B} r b} {Y} (point-pullback-proj {Y} {B} r b) {w0} {w1} g , point-pullback-hom-image {Y} {B} r b {w0} {w1} g)
@@ -46,7 +46,7 @@ point-pullback-hom→data {Y} {B} r b w0 w1 g =
 
 -- a hom of Y with a path from its image to the constant arrow at b, transporting its endpoint
 -- paths to those of the points
-point-pullback-hom-split ∷ {Y B ∷ U} (r ∷ Y → B) (b ∷ B) (w0 w1 : point-pullback {Y} {B} r b) → U
+point-pullback-hom-split ∷ {Y B : U} (r : Y → B) (b : B) (w0 w1 : point-pullback {Y} {B} r b) → U
 point-pullback-hom-split {Y} {B} r b w0 w1 =
   Σ (k : hom (point-pullback-proj {Y} {B} r b w0) (point-pullback-proj {Y} {B} r b w1)) .
     Σ (e : postᵣ {𝕀} {Y} {B} r (hom-cell k) ≡{arrᵣ B} (λ _ . b)) .
@@ -54,14 +54,14 @@ point-pullback-hom-split {Y} {B} r b w0 w1 =
         (cong r (hom-src k) , cong r (hom-tgt k))
       ≡ (point-pullback-path {Y} {B} r b w0 , point-pullback-path {Y} {B} r b w1)
 
-point-pullback-hom-data→split ∷ {Y B ∷ U} (r ∷ Y → B) (b ∷ B) (w0 w1 : point-pullback {Y} {B} r b) →
+point-pullback-hom-data→split ∷ {Y B : U} (r : Y → B) (b : B) (w0 w1 : point-pullback {Y} {B} r b) →
   point-pullback-hom-data {Y} {B} r b w0 w1 → point-pullback-hom-split {Y} {B} r b w0 w1
 point-pullback-hom-data→split {Y} {B} r b w0 w1 (k , q) =
   (k , Σ-path-split {arrᵣ B} {hom-boundary {B} (r (point-pullback-proj {Y} {B} r b w0)) (r (point-pullback-proj {Y} {B} r b w1))}
          {postᵣ {𝕀} {Y} {B} r (hom-cell k)} {(cong r (hom-src k) , cong r (hom-tgt k))} {point-pullback-id-pts {Y} {B} r b w0 w1}
          (trans q (point-pullback-id-pts-eq {Y} {B} r b w0 w1)))
 
-is-equiv-point-pullback-hom-data→split ∷ {Y B ∷ U} (r ∷ Y → B) (b ∷ B) (w0 w1 : point-pullback {Y} {B} r b) →
+is-equiv-point-pullback-hom-data→split ∷ {Y B : U} (r : Y → B) (b : B) (w0 w1 : point-pullback {Y} {B} r b) →
   is-equiv (point-pullback-hom-data→split {Y} {B} r b w0 w1)
 is-equiv-point-pullback-hom-data→split {Y} {B} r b w0 w1 =
   let x0 : B = r (point-pullback-proj {Y} {B} r b w0) in
@@ -96,12 +96,12 @@ is-equiv-point-pullback-hom-data→split {Y} {B} r b w0 w1 =
 -- Totalised over the endpoints, the split homs are path-cones
 --
 
-point-pullback-homs-split ∷ {Y B ∷ U} (r ∷ Y → B) (b ∷ B) → U
+point-pullback-homs-split ∷ {Y B : U} (r : Y → B) (b : B) → U
 point-pullback-homs-split {Y} {B} r b =
   Σ (w0 : point-pullback {Y} {B} r b) . Σ (w1 : point-pullback {Y} {B} r b) . point-pullback-hom-split {Y} {B} r b w0 w1
 
 private
-homs-split→path-cone ∷ {Y B ∷ U} (r ∷ Y → B) (b ∷ B) → point-pullback-homs-split {Y} {B} r b → point-pullback-path-cone {Y} {B} r b
+homs-split→path-cone ∷ {Y B : U} (r : Y → B) (b : B) → point-pullback-homs-split {Y} {B} r b → point-pullback-path-cone {Y} {B} r b
 homs-split→path-cone {Y} {B} r b (w0 , z) =
   let h : (w1 : point-pullback {Y} {B} r b) → point-pullback-hom-split {Y} {B} r b w0 w1 → point-pullback-path-cone {Y} {B} r b = λ w1 s .
     (hom-cell (fst _ s) ,
@@ -114,26 +114,26 @@ homs-split→path-cone {Y} {B} r b (w0 , z) =
 
 -- the transport of the trivial endpoint paths along a path to the constant arrow
 private
-path-cone-boundary ∷ {Y B ∷ U} (r ∷ Y → B) (b ∷ B) (u : arrᵣ Y) (e : postᵣ {𝕀} {Y} {B} r u ≡{arrᵣ B} (λ _ . b)) →
+path-cone-boundary ∷ {Y B : U} (r : Y → B) (b : B) (u : arrᵣ Y) (e : postᵣ {𝕀} {Y} {B} r u ≡{arrᵣ B} (λ _ . b)) →
   subst (hom-boundary {B} (r (u 𝕀0)) (r (u 𝕀1))) e (refl , refl) ≡ (sym (cong (srcᵣ {B}) e) , sym (cong (tgtᵣ {B}) e))
 path-cone-boundary {Y} {B} r b u e =
   subst-path-pair {arrᵣ B} {B} {B} (srcᵣ {B}) (tgtᵣ {B}) {r (u 𝕀0)} {r (u 𝕀1)} e refl refl
 
 private
-path-cone→homs-split ∷ {Y B ∷ U} (r ∷ Y → B) (b ∷ B) → point-pullback-path-cone {Y} {B} r b → point-pullback-homs-split {Y} {B} r b
+path-cone→homs-split ∷ {Y B : U} (r : Y → B) (b : B) → point-pullback-path-cone {Y} {B} r b → point-pullback-homs-split {Y} {B} r b
 path-cone→homs-split {Y} {B} r b (u , e) =
   ((u 𝕀0 , sym (cong (srcᵣ {B}) e)) , (u 𝕀1 , sym (cong (tgtᵣ {B}) e)) , (u , refl , refl) , e ,
    path-cone-boundary {Y} {B} r b u e)
 
 private
-homs-split→path-cone-sec ∷ {Y B ∷ U} (r ∷ Y → B) (b ∷ B) (z : point-pullback-path-cone {Y} {B} r b) →
+homs-split→path-cone-sec ∷ {Y B : U} (r : Y → B) (b : B) (z : point-pullback-path-cone {Y} {B} r b) →
   homs-split→path-cone {Y} {B} r b (path-cone→homs-split {Y} {B} r b z) ≡ z
 homs-split→path-cone-sec {Y} {B} r b (u , e) = refl
 
 -- the retraction, at trivial endpoint paths of the hom, by path induction on the components of
 -- the transport condition
 private
-homs-split→path-cone-retr-core ∷ {Y B ∷ U} (r ∷ Y → B) (b ∷ B) (u : arrᵣ Y) (e : postᵣ {𝕀} {Y} {B} r u ≡{arrᵣ B} (λ _ . b))
+homs-split→path-cone-retr-core ∷ {Y B : U} (r : Y → B) (b : B) (u : arrᵣ Y) (e : postᵣ {𝕀} {Y} {B} r u ≡{arrᵣ B} (λ _ . b))
   {d0 : b ≡ r (u 𝕀0)} (a0 : sym (cong (srcᵣ {B}) e) ≡ d0) {d1 : b ≡ r (u 𝕀1)} (a1 : sym (cong (tgtᵣ {B}) e) ≡ d1) →
   path-cone→homs-split {Y} {B} r b (u , e)
     ≡{point-pullback-homs-split {Y} {B} r b}
@@ -158,7 +158,7 @@ homs-split→path-cone-retr-core {Y} {B} r b u e {d0} a0 {d1} a1 =
     a0
 
 private
-homs-split→path-cone-retr-base ∷ {Y B ∷ U} (r ∷ Y → B) (b ∷ B) (u : arrᵣ Y) (e : postᵣ {𝕀} {Y} {B} r u ≡{arrᵣ B} (λ _ . b))
+homs-split→path-cone-retr-base ∷ {Y B : U} (r : Y → B) (b : B) (u : arrᵣ Y) (e : postᵣ {𝕀} {Y} {B} r u ≡{arrᵣ B} (λ _ . b))
   (d0 : b ≡ r (u 𝕀0)) (d1 : b ≡ r (u 𝕀1))
   (D : subst (hom-boundary {B} (r (u 𝕀0)) (r (u 𝕀1))) e (refl , refl) ≡ (d0 , d1)) →
   path-cone→homs-split {Y} {B} r b (u , e) ≡{point-pullback-homs-split {Y} {B} r b} ((u 𝕀0 , d0) , (u 𝕀1 , d1) , (u , refl , refl) , e , D)
@@ -178,7 +178,7 @@ homs-split→path-cone-retr-base {Y} {B} r b u e d0 d1 D =
         (trans-trans-sym-cancel spp D)))
 
 private
-homs-split→path-cone-retr-hom ∷ {Y B ∷ U} (r ∷ Y → B) (b ∷ B) (u : arrᵣ Y) (e : postᵣ {𝕀} {Y} {B} r u ≡{arrᵣ B} (λ _ . b))
+homs-split→path-cone-retr-hom ∷ {Y B : U} (r : Y → B) (b : B) (u : arrᵣ Y) (e : postᵣ {𝕀} {Y} {B} r u ≡{arrᵣ B} (λ _ . b))
   {y0 : Y} (α0 : srcᵣ u ≡ y0) {y1 : Y} (α1 : tgtᵣ u ≡ y1) (d0 : b ≡ r y0) (d1 : b ≡ r y1)
   (D : subst (hom-boundary {B} (r y0) (r y1)) e (cong r α0 , cong r α1) ≡ (d0 , d1)) →
   path-cone→homs-split {Y} {B} r b (u , e) ≡{point-pullback-homs-split {Y} {B} r b} ((y0 , d0) , (y1 , d1) , (u , α0 , α1) , e , D)
@@ -291,10 +291,10 @@ point-pullback-hom-image-cell {Y} {B} r b {w0} {w1} (c , es) =
 
 -- the split form of point-pullback-hom→data, as a map of total spaces
 private
-point-pullback-hom→split ∷ {Y B ∷ U} (r ∷ Y → B) (b ∷ B) (w0 w1 : point-pullback {Y} {B} r b) → hom w0 w1 → point-pullback-hom-split {Y} {B} r b w0 w1
+point-pullback-hom→split ∷ {Y B : U} (r : Y → B) (b : B) (w0 w1 : point-pullback {Y} {B} r b) → hom w0 w1 → point-pullback-hom-split {Y} {B} r b w0 w1
 point-pullback-hom→split {Y} {B} r b w0 w1 g = point-pullback-hom-data→split {Y} {B} r b w0 w1 (point-pullback-hom→data {Y} {B} r b w0 w1 g)
 
-point-pullback-homs→split ∷ {Y B ∷ U} (r ∷ Y → B) (b ∷ B) → Homs.total (point-pullback {Y} {B} r b) → point-pullback-homs-split {Y} {B} r b
+point-pullback-homs→split ∷ {Y B : U} (r : Y → B) (b : B) → Homs.total (point-pullback {Y} {B} r b) → point-pullback-homs-split {Y} {B} r b
 point-pullback-homs→split {Y} {B} r b =
   tot {point-pullback {Y} {B} r b} {λ w0 . Σ (w1 : point-pullback {Y} {B} r b) . hom w0 w1}
       {λ w0 . Σ (w1 : point-pullback {Y} {B} r b) . point-pullback-hom-split {Y} {B} r b w0 w1}

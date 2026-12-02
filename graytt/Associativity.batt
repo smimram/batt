@@ -17,11 +17,11 @@ open import Composable
 -- Edges of a 3-simplex, as homs with refl boundary paths
 --
 
-simplex3-hom ∷ {X ∷ U} (e ∷ 𝕀 → simplex 3) (Θ : simplex 3 →ᵣ X) → hom (Θ (e 𝕀0)) (Θ (e 𝕀1))
+simplex3-hom ∷ {X : U} (e ∷ 𝕀 → simplex 3) (Θ : simplex 3 →ᵣ X) → hom (Θ (e 𝕀0)) (Θ (e 𝕀1))
 simplex3-hom {X} e Θ = (preᵣ {𝕀} {simplex 3} {X} Θ e , refl , refl)
 
 -- the faces of a 3-simplex
-simplex3-face ∷ {X ∷ U} (d ∷ simplex 2 → simplex 3) (Θ : simplex 3 →ᵣ X) → (simplex 2 →ᵣ X)
+simplex3-face ∷ {X : U} (d ∷ simplex 2 → simplex 3) (Θ : simplex 3 →ᵣ X) → (simplex 2 →ᵣ X)
 simplex3-face {X} d Θ = preᵣ {simplex 2} {simplex 3} {X} Θ d
 
 --
@@ -102,22 +102,22 @@ assoc-simplex3-eq X s Θ = snd _ (assoc-simplex3-freeze X s Θ)
 
 -- the triple given by three crisp paths in Δ³ and paths between the images of their endpoints
 private
-tri-shape ∷ {X ∷ U} (Θ : simplex 3 →ᵣ X) (path-u path-v path-w ∷ 𝕀 → simplex 3) → Θ (path-u 𝕀1) ≡ Θ
+tri-shape ∷ {X : U} (Θ : simplex 3 →ᵣ X) (path-u path-v path-w ∷ 𝕀 → simplex 3) → Θ (path-u 𝕀1) ≡ Θ
   (path-v 𝕀0) → Θ (path-v 𝕀1) ≡ Θ (path-w 𝕀0) → triples X
 tri-shape {X} Θ path-u path-v path-w α β =
   (Θ (path-u 𝕀0) , Θ (path-v 𝕀0) , (preᵣ {𝕀} {simplex 3} {X} Θ path-u , refl , α) , Θ (path-w 𝕀0) , Θ (path-w 𝕀1) ,
    (preᵣ {𝕀} {simplex 3} {X} Θ path-v , refl , β) , (preᵣ {𝕀} {simplex 3} {X} Θ path-w , refl , refl))
 
 -- the triple of edges of a 3-simplex
-edges-tri ∷ {X ∷ U} (Θ : simplex 3 →ᵣ X) → triples X
+edges-tri ∷ {X : U} (Θ : simplex 3 →ᵣ X) → triples X
 edges-tri {X} Θ = tri-shape {X} Θ Simplex3.edge₀₁ Simplex3.edge₁₂ Simplex3.edge₂₃ refl refl
 
 -- homotopic shape data give the same triple: by crisp path induction, then the glues are images
 -- of crisp paths in the set Δ³
 private
-tri-shape-path ∷ {X ∷ U} (Θ : simplex 3 →ᵣ X) (path-u ∷ 𝕀 → simplex 3) {path-u' ∷ 𝕀 → simplex 3} (htpy-u ∷ path-u ≡ path-u')
-  (path-v ∷ 𝕀 → simplex 3) {path-v' ∷ 𝕀 → simplex 3} (htpy-v ∷ path-v ≡ path-v') (path-w ∷ 𝕀 → simplex 3)
-    {path-w' ∷ 𝕀 → simplex 3} (htpy-w ∷ path-w ≡ path-w')
+tri-shape-path ∷ {X : U} (Θ : simplex 3 →ᵣ X) (path-u ∷ 𝕀 → simplex 3) {path-u' ∷ 𝕀 → simplex 3} (htpy-u : path-u ≡ path-u')
+  (path-v ∷ 𝕀 → simplex 3) {path-v' ∷ 𝕀 → simplex 3} (htpy-v : path-v ≡ path-v') (path-w ∷ 𝕀 → simplex 3)
+    {path-w' ∷ 𝕀 → simplex 3} (htpy-w : path-w ≡ path-w')
   (glue-uv ∷ path-u 𝕀1 ≡ path-v 𝕀0) (glue-uv' ∷ path-u' 𝕀1 ≡ path-v' 𝕀0) (glue-vw ∷ path-v 𝕀1 ≡ path-w 𝕀0)
     (glue-vw' ∷ path-v' 𝕀1 ≡ path-w' 𝕀0) →
   tri-shape {X} Θ path-u path-v path-w (congᵣ {simplex 3} {X} Θ glue-uv) (congᵣ {simplex 3} {X} Θ glue-vw)

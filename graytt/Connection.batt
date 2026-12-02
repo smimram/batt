@@ -21,11 +21,11 @@ open import Stdlib
 open import Hom
 
 -- the connection cell Γ_t
-conn ∷ {C ∷ U} → arrᵣ C → (𝕀 →ᵣ 𝕀 →ᵣ C)
+conn ∷ {C : U} → arrᵣ C → (𝕀 →ᵣ 𝕀 →ᵣ C)
 conn {C} t = λ i . λ j . t (i 𝕀∧ j)
 
 -- the coconnection cell Γ'_t
-coconn ∷ {C ∷ U} → arrᵣ C → (𝕀 →ᵣ 𝕀 →ᵣ C)
+coconn ∷ {C : U} → arrᵣ C → (𝕀 →ᵣ 𝕀 →ᵣ C)
 coconn {C} t = λ i . λ j . t (i 𝕀∨ j)
 
 --
@@ -33,9 +33,9 @@ coconn {C} t = λ i . λ j . t (i 𝕀∨ j)
 --
 
 -- Γ_t : id (t 𝕀0) → t in 𝕀 →ᵣ C
-conn-hom ∷ {C ∷ U} (t : arrᵣ C) → hom {arrᵣ C} (λ j . srcᵣ t) t
+conn-hom ∷ {C : U} (t : arrᵣ C) → hom {arrᵣ C} (λ j . srcᵣ t) t
 conn-hom {C} t = (conn {C} t , refl , refl)
 
 -- Γ'_t : t → id (t 𝕀1) in 𝕀 →ᵣ C
-coconn-hom ∷ {C ∷ U} (t : arrᵣ C) → hom {arrᵣ C} t (λ j . tgtᵣ t)
+coconn-hom ∷ {C : U} (t : arrᵣ C) → hom {arrᵣ C} t (λ j . tgtᵣ t)
 coconn-hom {C} t = (coconn {C} t , refl , refl)

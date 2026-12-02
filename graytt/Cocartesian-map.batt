@@ -63,7 +63,7 @@ preserves-cocartesian-cells {X} {Y} {A} sX sY sA p q f H {u} {v} (c , r) =
   k r
 
 -- maps over A
-map-over ∷ {X Y A ∷ U} (p ∷ X → A) (q ∷ Y → A) → U
+map-over ∷ {X Y A : U} (p : X → A) (q : Y → A) → U
 map-over {X} {Y} {A} p q = Σ (f : X → Y) . (x : X) → q (f x) ≡ p x
 
 -- cocartesian maps over A, from p to q

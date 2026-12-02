@@ -18,11 +18,11 @@ open import Pushout-up
 --
 
 -- an oplax map out of Δ¹ is collapsed when it is constant, i.e. comes from a point ⊤ →ᵣ Y
-is-collapsedᵣ ∷ {Y ∷ U} (φ : simplex 1 →ᵣ Y) → U
+is-collapsedᵣ ∷ {Y : U} (φ : simplex 1 →ᵣ Y) → U
 is-collapsedᵣ {Y} φ = Σ (y : ⊤ →ᵣ Y) . (λ x . y tt) ≡{simplex 1 →ᵣ Y} φ
 
 -- oplax diagrams of shape E: an oplax 3-simplex with the edges [0,2] and [1,3] collapsed
-free-equiv-diagramᵣ ∷ (Y ∷ U) → U
+free-equiv-diagramᵣ ∷ (Y : U) → U
 free-equiv-diagramᵣ Y =
   Σ (σ : simplex 3 →ᵣ Y) . is-collapsedᵣ {Y} (λ x . σ (edge₀₂ x)) × is-collapsedᵣ {Y} (λ x . σ (edge₁₃ x))
 
@@ -165,11 +165,11 @@ free-equiv-oplax-up Y =
 --
 
 -- a lax map out of Δ¹ is collapsed when it is constant, i.e. comes from a point ⊤ →ₗ Y
-is-collapsedₗ ∷ {Y ∷ U} (φ : simplex 1 →ₗ Y) → U
+is-collapsedₗ ∷ {Y : U} (φ : simplex 1 →ₗ Y) → U
 is-collapsedₗ {Y} φ = Σ (y : ⊤ →ₗ Y) . (λ x . y tt) ≡{simplex 1 →ₗ Y} φ
 
 -- lax diagrams of shape E: a lax 3-simplex with the edges [0,2] and [1,3] collapsed
-free-equiv-diagramₗ ∷ (Y ∷ U) → U
+free-equiv-diagramₗ ∷ (Y : U) → U
 free-equiv-diagramₗ Y =
   Σ (σ : simplex 3 →ₗ Y) . is-collapsedₗ {Y} (λ x . σ (edge₀₂ x)) × is-collapsedₗ {Y} (λ x . σ (edge₁₃ x))
 

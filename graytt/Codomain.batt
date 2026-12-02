@@ -24,30 +24,30 @@ open import Fold
 --
 
 -- χ_σ = λ i . λ j . σ (j , j ∧ i)
-lift-sq ∷ {A ∷ U} → (simplex 2 →ᵣ A) → arrᵣ (arrᵣ A)
+lift-sq ∷ {A : U} → (simplex 2 →ᵣ A) → arrᵣ (arrᵣ A)
 lift-sq {A} σ = λ i . λ j . σ ((j , j 𝕀∧ i , tt) , (refl , tt))
 
 -- its source is the first edge of σ, its target the long edge, its image the second edge
-lift-sq-src ∷ {A ∷ U} (σ : simplex 2 →ᵣ A) → srcᵣ (lift-sq {A} σ) ≡ hom-cell (simplex2-hom₀₁ {A} σ)
+lift-sq-src ∷ {A : U} (σ : simplex 2 →ᵣ A) → srcᵣ (lift-sq {A} σ) ≡ hom-cell (simplex2-hom₀₁ {A} σ)
 lift-sq-src {A} σ = refl
 
-lift-sq-tgt ∷ {A ∷ U} (σ : simplex 2 →ᵣ A) → tgtᵣ (lift-sq {A} σ) ≡ hom-cell (simplex2-hom₀₂ {A} σ)
+lift-sq-tgt ∷ {A : U} (σ : simplex 2 →ᵣ A) → tgtᵣ (lift-sq {A} σ) ≡ hom-cell (simplex2-hom₀₂ {A} σ)
 lift-sq-tgt {A} σ = refl
 
-lift-sq-over ∷ {A ∷ U} (σ : simplex 2 →ᵣ A) →
+lift-sq-over ∷ {A : U} (σ : simplex 2 →ᵣ A) →
   hom-map {arrᵣ A} {A} (tgtᵣ {A}) (cell-hom {arrᵣ A} (lift-sq {A} σ)) ≡ simplex2-hom₁₂ {A} σ
 lift-sq-over {A} σ = refl
 
 -- τ_σ = λ y . λ k . σ (y₁ ∧ k , y₂ ∧ k), sorted since y₁ ≥ y₂ gives y₁ ∧ k ≥ y₂ ∧ k
 private
-lift-tri ∷ {A ∷ U} → (simplex 2 →ᵣ A) → (simplex 2 →ᵣ arrᵣ A)
+lift-tri ∷ {A : U} → (simplex 2 →ᵣ A) → (simplex 2 →ᵣ arrᵣ A)
 lift-tri {A} σ = λ y . λ k .
   σ ((Simplex2.fst y 𝕀∧ k , Simplex2.snd y 𝕀∧ k , tt) ,
      (cong {𝕀} {𝕀} (λ z . z 𝕀∧ k) (Simplex2.geq y) , tt))
 
 -- its edges are Γ_t, χ_σ and Γ_{u ∘ t}, judgmentally
 private
-lift-tri-edges ∷ {A ∷ U} (σ : simplex 2 →ᵣ A) →
+lift-tri-edges ∷ {A : U} (σ : simplex 2 →ᵣ A) →
   (simplex2-hom₀₁ {arrᵣ A} (lift-tri {A} σ) ≡ conn-hom {A} (hom-cell (simplex2-hom₀₁ {A} σ))) ×
   (simplex2-hom₁₂ {arrᵣ A} (lift-tri {A} σ) ≡ cell-hom {arrᵣ A} (lift-sq {A} σ)) ×
   (simplex2-hom₀₂ {arrᵣ A} (lift-tri {A} σ) ≡ conn-hom {A} (hom-cell (simplex2-hom₀₂ {A} σ)))
@@ -96,7 +96,7 @@ open import Simplex-edges
 
 -- composable pairs and lifting data
 private
-pair→lift-data ∷ {A ∷ U} → pairs A → pullback {arrᵣ A} {arrᵣ A} {A} (tgtᵣ {A}) (λ u . srcᵣ u)
+pair→lift-data ∷ {A : U} → pairs A → pullback {arrᵣ A} {arrᵣ A} {A} (tgtᵣ {A}) (λ u . srcᵣ u)
 pair→lift-data {A} (y , r) =
   let h : (r : pair-from A y) → pullback {arrᵣ A} {arrᵣ A} {A} (tgtᵣ {A}) (λ u . srcᵣ u) = fun (z , s) →
     let h' : (s : Σ (t : A) . hom y z × hom z t) → pullback {arrᵣ A} {arrᵣ A} {A} (tgtᵣ {A}) (λ u . srcᵣ u) = fun (t , vw) →
@@ -107,14 +107,14 @@ pair→lift-data {A} (y , r) =
   h r
 
 private
-lift-data→pair ∷ {A ∷ U} → pullback {arrᵣ A} {arrᵣ A} {A} (tgtᵣ {A}) (λ u . srcᵣ u) → pairs A
+lift-data→pair ∷ {A : U} → pullback {arrᵣ A} {arrᵣ A} {A} (tgtᵣ {A}) (λ u . srcᵣ u) → pairs A
 lift-data→pair {A} (z , r) =
   let h : (r : Σ (u : arrᵣ A) . tgtᵣ z ≡ srcᵣ u) → pairs A = fun (u , e) →
     (srcᵣ z , tgtᵣ z , tgtᵣ u , (z , refl , refl) , (u , sym e , refl)) in
   h r
 
 private
-lift-data-ret ∷ {A ∷ U} (d : pullback {arrᵣ A} {arrᵣ A} {A} (tgtᵣ {A}) (λ u . srcᵣ u)) →
+lift-data-ret ∷ {A : U} (d : pullback {arrᵣ A} {arrᵣ A} {A} (tgtᵣ {A}) (λ u . srcᵣ u)) →
   pair→lift-data {A} (lift-data→pair {A} d) ≡ d
 lift-data-ret {A} (z , r) =
   let h : (r : Σ (u : arrᵣ A) . tgtᵣ z ≡ srcᵣ u) → pair→lift-data {A} (lift-data→pair {A} (z , r)) ≡ (z , r) = fun (u , e) →

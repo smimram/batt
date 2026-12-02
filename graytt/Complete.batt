@@ -9,8 +9,8 @@
 --
 --   internal : (□[𝐚] ⊗ □[𝐛] → X)  → (E_{𝐚,𝐛} → X)       any X
 --   flat     : ♭(□[𝐚] ⊗ □[𝐛] → X) → ♭(E_{𝐚,𝐛} → X)     crisp X (global locality)
---   oplax    : (□[𝐚] ⊗ □[𝐛] →ᵣ X) → (E_{𝐚,𝐛} →ᵣ X)     crisp X
---   lax      : (□[𝐚] ⊗ □[𝐛] →ₗ X) → (E_{𝐚,𝐛} →ₗ X)     crisp X
+--   oplax    : (□[𝐚] ⊗ □[𝐛] →ᵣ X) → (E_{𝐚,𝐛} →ᵣ X)     any X
+--   lax      : (□[𝐚] ⊗ □[𝐛] →ₗ X) → (E_{𝐚,𝐛} →ₗ X)     any X
 --
 -- Expected relations, as for Segalness: internal ⇒ flat, flat ⇔
 -- lax and oplax; flat ⇒ internal should follow from an axiom characterizing → maps as a subtype of →ᵣ/→ₗ maps.
@@ -30,13 +30,13 @@ complete-restr a b X g = pre (thick-free-equiv a b) g (thick-τ a b)
 complete-restr♭ ∷ (a ∷ list ℕ) (b ∷ list ℕ) (X ∷ U) → ♭(grid a ⨂ grid b → X) → ♭(thick-free-equiv a b → X)
 complete-restr♭ a b X = flat-map (complete-restr a b X)
 
-complete-restrᵣ ∷ (a ∷ list ℕ) (b ∷ list ℕ) (X ∷ U) → (grid a ⨂ grid b →ᵣ X) → (thick-free-equiv a b →ᵣ X)
+complete-restrᵣ ∷ (a ∷ list ℕ) (b ∷ list ℕ) (X : U) → (grid a ⨂ grid b →ᵣ X) → (thick-free-equiv a b →ᵣ X)
 complete-restrᵣ a b X g =
   -- a crisp name for τ, so that the oplax application shares no free variable with its function
   let t ∷ thick-free-equiv a b → grid a ⨂ grid b = thick-τ a b in
   preᵣ {thick-free-equiv a b} g t
 
-complete-restrₗ ∷ (a ∷ list ℕ) (b ∷ list ℕ) (X ∷ U) → (grid a ⨂ grid b →ₗ X) → (thick-free-equiv a b →ₗ X)
+complete-restrₗ ∷ (a ∷ list ℕ) (b ∷ list ℕ) (X : U) → (grid a ⨂ grid b →ₗ X) → (thick-free-equiv a b →ₗ X)
 complete-restrₗ a b X g =
   -- a crisp name for τ, so that the lax application shares no free variable with its function
   let t ∷ thick-free-equiv a b → grid a ⨂ grid b = thick-τ a b in
@@ -57,12 +57,12 @@ is-complete♭ X = (a ∷ list ℕ) (b ∷ list ℕ) →
   is-equiv {♭(grid a ⨂ grid b → X)} {♭(thick-free-equiv a b → X)} (complete-restr♭ a b X)
 
 -- oplax completeness: restriction of oplax maps out of the shapes is an equivalence
-is-completeᵣ ∷ (X ∷ U) → U
+is-completeᵣ ∷ (X : U) → U
 is-completeᵣ X = (a ∷ list ℕ) (b ∷ list ℕ) →
   is-equiv {grid a ⨂ grid b →ᵣ X} {thick-free-equiv a b →ᵣ X} (complete-restrᵣ a b X)
 
 -- lax completeness: restriction of lax maps out of the shapes is an equivalence
-is-completeₗ ∷ (X ∷ U) → U
+is-completeₗ ∷ (X : U) → U
 is-completeₗ X = (a ∷ list ℕ) (b ∷ list ℕ) →
   is-equiv {grid a ⨂ grid b →ₗ X} {thick-free-equiv a b →ₗ X} (complete-restrₗ a b X)
 
@@ -76,19 +76,19 @@ is-completeₗ X = (a ∷ list ℕ) (b ∷ list ℕ) →
 
 -- weakening by an unused middle argument
 private
-cur-const ∷ {Q S T ∷ U} → (Q →ᵣ T) → (Q →ᵣ S →ᵣ T)
+cur-const ∷ {Q S ∷ U} {T : U} → (Q →ᵣ T) → (Q →ᵣ S →ᵣ T)
 cur-const {Q} {S} {T} k q s = k q
 
 -- restriction along τ, curried, is the weakening by E
 private
-cur-complete-restr ∷ (a ∷ list ℕ) (b ∷ list ℕ) (X ∷ U) (g : grid a ⨂ grid b →ᵣ X) →
+cur-complete-restr ∷ (a ∷ list ℕ) (b ∷ list ℕ) (X : U) (g : grid a ⨂ grid b →ᵣ X) →
   cur-const {grid a} {free-equiv} {grid b →ᵣ X} (Tensor.curry-right {grid a} {grid b} {X} g)
     ≡ cur2 {grid a} {free-equiv} {grid b} {X} (complete-restrᵣ a b X g)
 cur-complete-restr a b X g = refl
 
 -- postcomposition with a crisp equivalence of the target
 private
-cur-const-equiv ∷ {Q S ∷ U} {T T' ∷ U} (h ∷ T → T') (eh ∷ is-equiv h) →
+cur-const-equiv ∷ {Q S ∷ U} {T T' : U} (h : T → T') (eh : is-equiv h) →
   is-equiv (cur-const {Q} {S} {T}) → is-equiv (cur-const {Q} {S} {T'})
 cur-const-equiv {Q} {S} {T} {T'} h eh e =
   is-equiv-conj (cur-const {Q} {S} {T}) (cur-const {Q} {S} {T'})

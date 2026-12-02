@@ -50,7 +50,7 @@ gray-cube zero = ⊤
 gray-cube (succ n) = 𝕀 ⨂ rec
 
 -- Non-directed cubes
-cart-cube ∷ (n ∷ ℕ) → Type
+cart-cube ∷ (n : ℕ) → Type
 cart-cube zero = ⊤
 cart-cube (succ n) = 𝕀 × rec
 
@@ -60,12 +60,12 @@ gray-cube→cart-cube zero x = tt
 gray-cube→cart-cube (succ n) (x ⊗ y) = (x , rec y)
 
 -- The origin (0, …, 0) of the n-cube
-origin ∷ (n ∷ ℕ) → cart-cube n
+origin ∷ (n : ℕ) → cart-cube n
 origin zero = tt
 origin (succ n) = (𝕀0, rec)
 
 -- A point x = (x₁, …, x_{n+1}) of the (n+1)-cube is sorted when x₁ ≥ x₂ ≥ … ≥ x_{n+1}
-is-sorted ∷ (n ∷ ℕ) → (x : cart-cube (succ n)) → Type
+is-sorted ∷ (n : ℕ) → (x : cart-cube (succ n)) → Type
 is-sorted zero x = ⊤
 is-sorted (succ n) x = 
   let x1 : 𝕀 = Product.fst x in
@@ -73,7 +73,7 @@ is-sorted (succ n) x =
   (x1 ≥ x2) × (rec (Product.snd x))
 
 -- An n-simplex (a sorted n-cube)
-simplex ∷ (n ∷ ℕ) → Type
+simplex ∷ (n : ℕ) → Type
 simplex zero = ⊤
 simplex (succ n) = Σ (x : cart-cube (succ n)) . is-sorted n x
 
@@ -87,7 +87,7 @@ grid nil = ⊤
 grid (cons m a) = rec ⨂ simplex m
 
 -- Whether a point of the cartesian cube is in the n-spine
-is-in-spine ∷ (n ∷ ℕ) → (x : cart-cube n) → Type
+is-in-spine ∷ (n : ℕ) → (x : cart-cube n) → Type
 is-in-spine zero _ = ⊤
 is-in-spine (succ n) x =
   let x1 : 𝕀 = Product.fst x in
@@ -95,11 +95,11 @@ is-in-spine (succ n) x =
   (xs ≡ origin n) ∨ ((x1 ≡ 𝕀1) × (rec xs))
 
 -- The n-spine
-spine ∷ (n ∷ ℕ) → Type
+spine ∷ (n : ℕ) → Type
 spine n = Σ (x : cart-cube n) . is-in-spine n x
 
 -- being sorted is a proposition
-is-prop-is-sorted ∷ (n ∷ ℕ) → (x : cart-cube (succ n)) → is-prop (is-sorted n x)
+is-prop-is-sorted ∷ (n : ℕ) → (x : cart-cube (succ n)) → is-prop (is-sorted n x)
 is-prop-is-sorted zero x = is-prop-unit
 is-prop-is-sorted (succ n) x =
   let x1 : 𝕀 = Product.fst x in
@@ -107,13 +107,13 @@ is-prop-is-sorted (succ n) x =
   is-prop-prod {x1 ≥ Product.fst xs} {is-sorted n xs} (is-prop-geq x1 (Product.fst xs)) (rec xs)
 
 -- the origin (0, …, 0) is sorted
-is-sorted-origin ∷ (n ∷ ℕ) → is-sorted n (origin (succ n))
+is-sorted-origin ∷ (n : ℕ) → is-sorted n (origin (succ n))
 is-sorted-origin zero = tt
 is-sorted-origin (succ n) = (refl , rec)
 
 -- a point of the spine is sorted: either x = (x₁, 0, …, 0), or x₁ = 1 and the tail is in the
 -- spine (hence sorted by induction)
-is-in-spine→is-sorted ∷ (n ∷ ℕ) → (x : cart-cube (succ n)) → is-in-spine (succ n) x → is-sorted n x
+is-in-spine→is-sorted ∷ (n : ℕ) → (x : cart-cube (succ n)) → is-in-spine (succ n) x → is-sorted n x
 is-in-spine→is-sorted zero x p = tt
 is-in-spine→is-sorted (succ n) x p =
   let x1 : 𝕀 = Product.fst x in
@@ -131,12 +131,12 @@ is-in-spine→is-sorted (succ n) x p =
     p
 
 -- the inclusion ιₙ of the spine into the simplex
-spine→simplex ∷ (n ∷ ℕ) → spine n → simplex n
+spine→simplex ∷ (n : ℕ) → spine n → simplex n
 spine→simplex zero x = tt
 spine→simplex (succ n) (x , p) = (x , is-in-spine→is-sorted n x p)
 
 -- the inclusion of the simplex into the cube
-simplex→cube ∷ (n ∷ ℕ) → simplex n → cart-cube n
+simplex→cube ∷ (n : ℕ) → simplex n → cart-cube n
 simplex→cube zero x = tt
 simplex→cube (succ n) (x , p) = x
 
@@ -151,28 +151,28 @@ sorted-path n x p q =
 --
 
 -- The n-cube is a set
-is-set-cart-cube ∷ (n ∷ ℕ) → is-set (cart-cube n)
+is-set-cart-cube ∷ (n : ℕ) → is-set (cart-cube n)
 is-set-cart-cube zero     = is-set-unit
 is-set-cart-cube (succ n) = is-set-prod {𝕀} {cart-cube n} is-set-𝕀 rec
 
 -- Being in a spine is a proposition
-is-prop-is-in-spine ∷ (n ∷ ℕ) (x : cart-cube n) → is-prop (is-in-spine n x)
+is-prop-is-in-spine ∷ (n : ℕ) (x : cart-cube n) → is-prop (is-in-spine n x)
 is-prop-is-in-spine zero x = is-prop-unit
 is-prop-is-in-spine (succ n) x = is-prop-trunc _
 
 -- The n-spine is a set
-is-set-spine ∷ (n ∷ ℕ) → is-set (spine n)
+is-set-spine ∷ (n : ℕ) → is-set (spine n)
 is-set-spine n = is-set-Σ-prop (is-in-spine n) (is-set-cart-cube n) (is-prop-is-in-spine n)
 
 spine1-pt ∷ (t : 𝕀) → is-in-spine 1 (t , tt)
 spine1-pt t = PropTrunc.unit (inl {tt ≡ origin 0} {(t ≡ 𝕀1) × is-in-spine 0 tt} refl)
 
 -- simplices are sets
-is-set-simplex ∷ (n ∷ ℕ) → is-set (simplex (succ n))
+is-set-simplex ∷ (n : ℕ) → is-set (simplex (succ n))
 is-set-simplex n = is-set-Σ-prop (is-sorted n) (is-set-cart-cube (succ n)) (is-prop-is-sorted n)
 
 -- a path of coordinates gives a path of points of a simplex, whatever the sortedness proofs
-simplex-path ∷ (n ∷ ℕ) {x x' : cart-cube (succ n)} (e : x ≡ x') (p : is-sorted n x) (p' : is-sorted n x') → (x , p) ≡{simplex (succ n)} (x' , p')
+simplex-path ∷ (n : ℕ) {x x' : cart-cube (succ n)} (e : x ≡ x') (p : is-sorted n x) (p' : is-sorted n x') → (x , p) ≡{simplex (succ n)} (x' , p')
 simplex-path n {x} {x'} e =
   J' (λ x x' e . (p : is-sorted n x) (p' : is-sorted n x') → (x , p) ≡{simplex (succ n)} (x' , p'))
     (λ x p p' . cong {is-sorted n x} {simplex (succ n)} (λ z . (x , z)) (prop-path (is-prop-is-sorted n x) p p')) e

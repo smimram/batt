@@ -43,12 +43,12 @@ import Cofold-hom
 --
 
 -- along ev₁, Γ_t is t : λ i . t (i ∧ 1) ≡ t
-fold-conn-over-tgt ∷ {C ∷ U} (t : arrᵣ C) →
+fold-conn-over-tgt ∷ {C : U} (t : arrᵣ C) →
   hom-map {arrᵣ C} {C} (tgtᵣ {C}) {λ j . srcᵣ t} {t} (conn-hom {C} t) ≡ cell-hom {C} t
 fold-conn-over-tgt {C} t = refl
 
 -- along ev₀, Γ'_t is t : λ i . t (i ∨ 0) ≡ t
-fold-coconn-over-src ∷ {C ∷ U} (t : arrᵣ C) →
+fold-coconn-over-src ∷ {C : U} (t : arrᵣ C) →
   hom-map {arrᵣ C} {C} (srcᵣ {C}) {t} {λ j . tgtᵣ t} (coconn-hom {C} t) ≡ cell-hom {C} t
 fold-coconn-over-src {C} t = refl
 

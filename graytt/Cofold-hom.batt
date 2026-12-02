@@ -28,7 +28,7 @@ open Square
 
 -- squares from y to t, and from y to the identity on t 1, with given bottom side k
 private
-cofold-dom ∷ {C ∷ U} (t y : arrᵣ C) → hom (srcᵣ y) (srcᵣ t) → U
+cofold-dom ∷ {C : U} (t y : arrᵣ C) → hom (srcᵣ y) (srcᵣ t) → U
 cofold-dom {C} t y k = Σ (h : hom (tgtᵣ y) (tgtᵣ t)) . square (arr-hom y) (cell-hom t) k h
 
 private
@@ -43,17 +43,17 @@ cofold-tot {C} sC t y =
 
 -- the square of Γ'_t is the coconnection square on t
 private
-cofold-coconn-square ∷ {C ∷ U} (t : arrᵣ C) → of-hom {C} {t} {λ j . tgtᵣ t} (coconn-hom {C} t) ≡ connection-bl (cell-hom t)
+cofold-coconn-square ∷ {C : U} (t : arrᵣ C) → of-hom {C} {t} {λ j . tgtᵣ t} (coconn-hom {C} t) ≡ connection-bl (cell-hom t)
 cofold-coconn-square t = refl
 
 -- exchanging the top and bottom sides
 private
-sides-swap ∷ {C ∷ U} {a b c d : C} (l : hom a c) (r : hom b d) →
+sides-swap ∷ {C : U} {a b c d : C} (l : hom a c) (r : hom b d) →
   (Σ (h : hom c d) . Σ (g : hom a b) . square l r g h) → Σ (g : hom a b) . Σ (h : hom c d) . square l r g h
 sides-swap {C} {a} {b} {c} {d} l r x = (fst _ (snd _ x) , (fst _ x , snd _ (snd _ x)))
 
 private
-is-equiv-sides-swap ∷ {C ∷ U} {a b c d : C} (l : hom a c) (r : hom b d) → is-equiv (sides-swap l r)
+is-equiv-sides-swap ∷ {C : U} {a b c d : C} (l : hom a c) (r : hom b d) → is-equiv (sides-swap l r)
 is-equiv-sides-swap {C} {a} {b} {c} {d} l r =
   let S : U = Σ (h : hom c d) . Σ (g : hom a b) . square l r g h in
   let S' : U = Σ (g : hom a b) . Σ (h : hom c d) . square l r g h in
@@ -77,7 +77,7 @@ cofold-pb→squares sC t y x =
 
 -- contracting the bottom side
 private
-cofold-contract-bottom ∷ {C ∷ U} {a b c d : C} {l : hom a c} {r : hom b d} {g : hom a b} {h : hom c d}
+cofold-contract-bottom ∷ {C : U} {a b c d : C} {l : hom a c} {r : hom b d} {g : hom a b} {h : hom c d}
   (σ : square l r g h) {m : hom a b} (e : g ≡ m) →
   ((h , (g , σ)) , e) ≡{Σ (x : Σ (h' : hom c d) . Σ (g' : hom a b) . square l r g' h') . fst _ (snd _ x) ≡ m}
     ((h , (m , sq-move refl refl e refl σ)) , refl)

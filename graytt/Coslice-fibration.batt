@@ -31,11 +31,11 @@ open import Local
 open import Complete
 
 -- the coslice as the pullback of a : 1 → A along ev₀ (with the path in the other direction)
-point-pullback→coslice ∷ {A ∷ U} (a ∷ A) → point-pullback {arrᵣ A} srcᵣ a → coslice a
+point-pullback→coslice ∷ {A : U} (a : A) → point-pullback {arrᵣ A} srcᵣ a → coslice a
 point-pullback→coslice a w =
   (point-pullback-proj srcᵣ a w , sym (point-pullback-path srcᵣ a w))
 
-is-equiv-point-pullback→coslice ∷ {A ∷ U} (a ∷ A) → is-equiv (point-pullback→coslice a)
+is-equiv-point-pullback→coslice ∷ {A : U} (a : A) → is-equiv (point-pullback→coslice a)
 is-equiv-point-pullback→coslice {A} a =
   let inv : coslice a → point-pullback {arrᵣ A} srcᵣ a = λ w . (coslice-cell w , sym (coslice-src w)) in
   ((inv , fun (f , d) → cong {f 𝕀0 ≡ a} {coslice a} (λ d' . (f , d')) (sym-sym d)) ,
@@ -72,19 +72,19 @@ open import Complete-univalent
 
 -- the source of the first arrow of a lifting datum for the codomain fibration
 private
-datum-src ∷ {A ∷ U} → pullback {arrᵣ A} tgtᵣ srcᵣ → A
+datum-src ∷ {A : U} → pullback {arrᵣ A} tgtᵣ srcᵣ → A
 datum-src {A} d = srcᵣ (fst {arrᵣ A} (λ y . Σ (u : arrᵣ A) . tgtᵣ y ≡ srcᵣ u) d)
 
 -- lifting data for the codomain fibration, with a path from the source of the first arrow to a,
 -- are lifting data for the coslice
 private
-coslice-lift-data ∷ {A ∷ U} (a ∷ A) (d : pullback {arrᵣ A} tgtᵣ srcᵣ) →
+coslice-lift-data ∷ {A : U} (a : A) (d : pullback {arrᵣ A} tgtᵣ srcᵣ) →
   datum-src d ≡ a → pullback {coslice a} coslice-tgt srcᵣ
 coslice-lift-data a (y , r) δ = ((y , δ) , r)
 
 -- paths of lifting data lift to the coslice
 private
-coslice-lift-data-path ∷ {A ∷ U} (a ∷ A) {d₀ d : pullback {arrᵣ A} tgtᵣ srcᵣ} (Q : d₀ ≡ d)
+coslice-lift-data-path ∷ {A : U} (a : A) {d₀ d : pullback {arrᵣ A} tgtᵣ srcᵣ} (Q : d₀ ≡ d)
   (δ : datum-src d ≡ a) →
   coslice-lift-data a d₀ (trans (cong datum-src Q) δ) ≡ coslice-lift-data a d δ
 coslice-lift-data-path a {d₀} Q =

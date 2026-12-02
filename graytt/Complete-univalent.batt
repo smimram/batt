@@ -152,7 +152,7 @@ retr-from-collapse {X} s {w} {x} h {y} e =
 
 -- the vertices 1 and 2 of Δ³, and the middle edge
 private
-diagram-hom ∷ {X ∷ U} → free-equiv-diagramᵣ X → Homs.total X
+diagram-hom ∷ {X : U} → free-equiv-diagramᵣ X → Homs.total X
 diagram-hom {X} (σ , cs) = (σ (Simplex3.edge₁₂ 𝕀0) , σ (Simplex3.edge₁₂ 𝕀1) , simplex3-hom {X} Simplex3.edge₁₂ σ)
 
 private
@@ -222,7 +222,7 @@ thick-free-equiv→iso-const {X} s g =
 
 -- the middle hom of a triple
 private
-tri-mid ∷ {X ∷ U} → triples X → Homs.total X
+tri-mid ∷ {X : U} → triples X → Homs.total X
 tri-mid {X} (a0 , r) =
   let k : (a1 : X) (r1 : hom a0 a1 × pair-from X a1) → Homs.total X = fun a1 (u , c) →
     let k2 : (a2 : X) (c2 : Σ (a3 : X) . hom a1 a2 × hom a2 a3) → Homs.total X = fun a2 (a3 , vw) →

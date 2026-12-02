@@ -51,18 +51,18 @@ postulate pushout-up ∷ {X A B : Type} → (f : X → A) (g : X → B) (Y : Typ
 ---
 
 -- cartesian cocones, with a path of functions
-cocone ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Z : U) → U
+cocone ∷ {X A B : U} (f : X → A) (g : X → B) (Z : U) → U
 cocone {X} {A} {B} f g Z = Σ (α : A → Z) . Σ (β : B → Z) . (λ x . α (f x)) ≡{X → Z} (λ x . β (g x))
 
 -- restriction of a map out of P to a cocone
-cocone-restr ∷ {X A B P ∷ U} (f ∷ X → A) (g ∷ X → B) (i ∷ A → P) (j ∷ B → P) (q ∷ (λ x . i (f x)) ≡{X → P} (λ x . j (g x)))
+cocone-restr ∷ {X A B P : U} (f : X → A) (g : X → B) (i : A → P) (j : B → P) (q : (λ x . i (f x)) ≡{X → P} (λ x . j (g x)))
   (Z : U) → (P → Z) → cocone {X} {A} {B} f g Z
 cocone-restr {X} {A} {B} {P} f g i j q Z h =
   (λ a . h (i a) , λ b . h (j b) , cong {X → P} {X → Z} (post {X} {P} {Z} h) q)
 
 -- the cartesian universal property of the square
-is-pushout ∷ {X A B P ∷ U} (f ∷ X → A) (g ∷ X → B) (i ∷ A → P) (j ∷ B → P) (q ∷ (λ x . i (f x)) ≡{X → P} (λ x . j (g x))) → TYPE
-is-pushout {X} {A} {B} {P} f g i j q = (Z ∷ U) → is-equiv (cocone-restr {X} {A} {B} {P} f g i j q Z)
+is-pushout ∷ {X A B P : U} (f : X → A) (g : X → B) (i : A → P) (j : B → P) (q : (λ x . i (f x)) ≡{X → P} (λ x . j (g x))) → TYPE
+is-pushout {X} {A} {B} {P} f g i j q = (Z : U) → is-equiv (cocone-restr {X} {A} {B} {P} f g i j q Z)
 
 -- oplax cocones: a pair of oplax maps whose restrictions to X are equal in X →ᵣ Y
 coconeᵣ ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → U
@@ -145,19 +145,19 @@ coconeₗ-eta {X} {A} {B} f g Y (α , r) =
 --
 
 -- the gluing square of the pushout, as a path of functions
-pushout-glue ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) →
+pushout-glue ∷ {X A B : U} (f : X → A) (g : X → B) →
   (λ x . pushout-inl f g (f x)) ≡{X → pushout-obj f g} (λ x . pushout-inr f g (g x))
 pushout-glue {X} {A} {B} f g =
   funext-htpy {X} {λ _ . pushout-obj f g} (λ x . pushout-inl f g (f x)) (λ x . pushout-inr f g (g x)) (pushout-eq f g)
 
 -- from pointwise homotopies to paths of functions
-pushout-cocone→cocone ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Z : U) → pushout-cocone f g Z → cocone {X} {A} {B} f g Z
+pushout-cocone→cocone ∷ {X A B : U} (f : X → A) (g : X → B) (Z : U) → pushout-cocone f g Z → cocone {X} {A} {B} f g Z
 pushout-cocone→cocone {X} {A} {B} f g Z =
   tot {A → Z} {λ α . Σ (β : B → Z) . (x : X) → α (f x) ≡ β (g x)} {λ α . Σ (β : B → Z) . (λ x . α (f x)) ≡{X → Z} (λ x . β (g x))}
     (λ α . tot {B → Z} {λ β . (x : X) → α (f x) ≡ β (g x)} {λ β . (λ x . α (f x)) ≡{X → Z} (λ x . β (g x))}
              (λ β . funext-htpy {X} {λ _ . Z} (λ x . α (f x)) (λ x . β (g x))))
 
-is-equiv-pushout-cocone→cocone ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Z : U) → is-equiv (pushout-cocone→cocone {X} {A} {B} f g Z)
+is-equiv-pushout-cocone→cocone ∷ {X A B : U} (f : X → A) (g : X → B) (Z : U) → is-equiv (pushout-cocone→cocone {X} {A} {B} f g Z)
 is-equiv-pushout-cocone→cocone {X} {A} {B} f g Z =
   is-equiv-tot {A → Z} {λ α . Σ (β : B → Z) . (x : X) → α (f x) ≡ β (g x)} {λ α . Σ (β : B → Z) . (λ x . α (f x)) ≡{X → Z} (λ x . β (g x))}
     (λ α . tot {B → Z} {λ β . (x : X) → α (f x) ≡ β (g x)} {λ β . (λ x . α (f x)) ≡{X → Z} (λ x . β (g x))}

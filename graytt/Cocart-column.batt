@@ -34,25 +34,25 @@ open import Column-families
 
 -- composable pairs of homs whose first hom is a cocartesian 1-cell
 private
-cocart-pairs ∷ {X A ∷ U} (sX ∷ is-segalᵣ X) (sA ∷ is-segalᵣ A) (p ∷ X → A) → U
+cocart-pairs ∷ {X A ∷ U} (sX : is-segalᵣ X) (sA : is-segalᵣ A) (p ∷ X → A) → U
 cocart-pairs {X} {A} sX sA p = pairs-at {X} {cocart-cell sX sA p} (cocart-cell-arr sX sA p)
 
 -- the corresponding gap data
 private
-cocart-gaps ∷ {X A ∷ U} (sX ∷ is-segalᵣ X) (sA ∷ is-segalᵣ A) (p ∷ X → A) → U
+cocart-gaps ∷ {X A ∷ U} (sX : is-segalᵣ X) (sA : is-segalᵣ A) (p ∷ X → A) → U
 cocart-gaps {X} {A} sX sA p =
   Σ (c : cocart-cell sX sA p) . Σ (z : X) . cocart-pb {X} {A} sA p {srcᵣ (fst _ c)} {tgtᵣ (fst _ c)} (cell-hom (fst _ c)) z
 
 -- the gap map
 private
-cocart-pairs→gaps ∷ {X A ∷ U} (sX ∷ is-segalᵣ X) (sA ∷ is-segalᵣ A) (p ∷ X → A) → cocart-pairs sX sA p → cocart-gaps sX sA p
+cocart-pairs→gaps ∷ {X A ∷ U} (sX : is-segalᵣ X) (sA : is-segalᵣ A) (p ∷ X → A) → cocart-pairs sX sA p → cocart-gaps sX sA p
 cocart-pairs→gaps {X} {A} sX sA p w =
   let c : cocart-cell sX sA p = fst _ w in
   (c , (fst _ (snd _ w) ,
         cocart-gap {X} {A} sX sA p {srcᵣ (fst _ c)} {tgtᵣ (fst _ c)} (cell-hom (fst _ c)) (fst _ (snd _ w)) (snd _ (snd _ w))))
 
 private
-is-equiv-cocart-pairs→gaps ∷ {X A ∷ U} (sX ∷ is-segalᵣ X) (sA ∷ is-segalᵣ A) (p ∷ X → A) → is-equiv (cocart-pairs→gaps sX sA p)
+is-equiv-cocart-pairs→gaps ∷ {X A ∷ U} (sX : is-segalᵣ X) (sA : is-segalᵣ A) (p ∷ X → A) → is-equiv (cocart-pairs→gaps sX sA p)
 is-equiv-cocart-pairs→gaps {X} {A} sX sA p =
   is-equiv-htpy {cocart-pairs sX sA p} {cocart-gaps sX sA p}
     {tot {cocart-cell sX sA p} {λ c . Σ (z : X) . hom (tgtᵣ (fst _ c)) z}
@@ -80,38 +80,38 @@ is-equiv-cocart-pairs→gaps {X} {A} sX sA p =
 --
 
 -- the image in A of a cocartesian cell
-cc-kA ∷ {X A ∷ U} (sX ∷ is-segalᵣ X) (sA ∷ is-segalᵣ A) (p ∷ X → A) → cocart-cell sX sA p → arrᵣ A
+cc-kA ∷ {X A ∷ U} (sX : is-segalᵣ X) (sA : is-segalᵣ A) (p ∷ X → A) → cocart-cell sX sA p → arrᵣ A
 cc-kA {X} {A} sX sA p c = postᵣ p (cocart-cell-arr sX sA p c)
 
 -- homs out of the source of a cell, and out of its image
 private
-cc-TH ∷ {X A ∷ U} (sX ∷ is-segalᵣ X) (sA ∷ is-segalᵣ A) (p ∷ X → A) → cocart-cell sX sA p → U
+cc-TH ∷ {X A ∷ U} (sX : is-segalᵣ X) (sA : is-segalᵣ A) (p ∷ X → A) → cocart-cell sX sA p → U
 cc-TH {X} {A} sX sA p c = Σ (z : X) . hom (srcᵣ (cocart-cell-arr sX sA p c)) z
 
 private
-cc-TA ∷ {X A ∷ U} (sX ∷ is-segalᵣ X) (sA ∷ is-segalᵣ A) (p ∷ X → A) → cocart-cell sX sA p → U
+cc-TA ∷ {X A ∷ U} (sX : is-segalᵣ X) (sA : is-segalᵣ A) (p ∷ X → A) → cocart-cell sX sA p → U
 cc-TA {X} {A} sX sA p c = Σ (z : A) . hom (srcᵣ (cc-kA sX sA p c)) z
 
 private
-cc-pc ∷ {X A ∷ U} (sX ∷ is-segalᵣ X) (sA ∷ is-segalᵣ A) (p ∷ X → A) (c : cocart-cell sX sA p) →
+cc-pc ∷ {X A ∷ U} (sX : is-segalᵣ X) (sA : is-segalᵣ A) (p ∷ X → A) (c : cocart-cell sX sA p) →
   cc-TH sX sA p c → cc-TA sX sA p c
 cc-pc {X} {A} sX sA p c w = (p (fst _ w) , hom-map {X} {A} p {srcᵣ (cocart-cell-arr sX sA p c)} {fst _ w} (snd _ w))
 
 -- the factorisations of a hom out of the image through the image
 private
-cc-G ∷ {X A ∷ U} (sX ∷ is-segalᵣ X) (sA ∷ is-segalᵣ A) (p ∷ X → A) (c : cocart-cell sX sA p) → cc-TA sX sA p c → U
+cc-G ∷ {X A ∷ U} (sX : is-segalᵣ X) (sA : is-segalᵣ A) (p ∷ X → A) (c : cocart-cell sX sA p) → cc-TA sX sA p c → U
 cc-G {X} {A} sX sA p c w =
   Σ (v : hom (tgtᵣ (cc-kA sX sA p c)) (fst _ w)) . snd _ w ≡ comp-homᵣ sA (arr-hom (cc-kA sX sA p c)) v
 
 -- gap data, as points of the pulled-back family
 private
-cc-gaps→tot ∷ {X A ∷ U} (sX ∷ is-segalᵣ X) (sA ∷ is-segalᵣ A) (p ∷ X → A) →
+cc-gaps→tot ∷ {X A ∷ U} (sX : is-segalᵣ X) (sA : is-segalᵣ A) (p ∷ X → A) →
   cocart-gaps sX sA p → pb-tot (cc-TH sX sA p) (cc-TA sX sA p) (cc-pc sX sA p) (cc-G sX sA p)
 cc-gaps→tot {X} {A} sX sA p w =
   (fst _ w , ((fst _ (snd _ w) , fst _ (snd _ (snd _ w))) , snd _ (snd _ (snd _ w))))
 
 private
-is-equiv-cc-gaps→tot ∷ {X A ∷ U} (sX ∷ is-segalᵣ X) (sA ∷ is-segalᵣ A) (p ∷ X → A) → is-equiv (cc-gaps→tot sX sA p)
+is-equiv-cc-gaps→tot ∷ {X A ∷ U} (sX : is-segalᵣ X) (sA : is-segalᵣ A) (p ∷ X → A) → is-equiv (cc-gaps→tot sX sA p)
 is-equiv-cc-gaps→tot {X} {A} sX sA p =
   let D : U = cocart-gaps sX sA p in
   let E : U = pb-tot (cc-TH sX sA p) (cc-TA sX sA p) (cc-pc sX sA p) (cc-G sX sA p) in
@@ -134,31 +134,31 @@ is-equiv-cc-gaps→tot {X} {A} sX sA p =
 
 -- composable pairs with a cocartesian first hom, as points of the pulled-back family
 private
-cc-γX ∷ {X A ∷ U} (sX ∷ is-segalᵣ X) (sA ∷ is-segalᵣ A) (p ∷ X → A) →
+cc-γX ∷ {X A ∷ U} (sX : is-segalᵣ X) (sA : is-segalᵣ A) (p ∷ X → A) →
   cocart-pairs sX sA p → pb-tot (cc-TH sX sA p) (cc-TA sX sA p) (cc-pc sX sA p) (cc-G sX sA p)
 cc-γX {X} {A} sX sA p w = cc-gaps→tot sX sA p (cocart-pairs→gaps sX sA p w)
 
 private
-is-equiv-cc-γX ∷ {X A ∷ U} (sX ∷ is-segalᵣ X) (sA ∷ is-segalᵣ A) (p ∷ X → A) → is-equiv (cc-γX sX sA p)
+is-equiv-cc-γX ∷ {X A ∷ U} (sX : is-segalᵣ X) (sA : is-segalᵣ A) (p ∷ X → A) → is-equiv (cc-γX sX sA p)
 is-equiv-cc-γX {X} {A} sX sA p =
   is-equiv-circ (cc-gaps→tot sX sA p) (cocart-pairs→gaps sX sA p) (is-equiv-cc-gaps→tot sX sA p) (is-equiv-cocart-pairs→gaps sX sA p)
 
 -- composable pairs in A, as points of the total space of the factorisations
 private
-cc-γA ∷ {X A ∷ U} (sX ∷ is-segalᵣ X) (sA ∷ is-segalᵣ A) (p ∷ X → A) →
+cc-γA ∷ {X A ∷ U} (sX : is-segalᵣ X) (sA : is-segalᵣ A) (p ∷ X → A) →
   pairs-at (cc-kA sX sA p) → pb-tot' (cc-TA sX sA p) (cc-G sX sA p)
 cc-γA {X} {A} sX sA p w =
   (fst _ w , ((fst _ (snd _ w) , comp-homᵣ sA (arr-hom (cc-kA sX sA p (fst _ w))) (snd _ (snd _ w))) , (snd _ (snd _ w) , refl)))
 
 private
-cc-γA-path ∷ {X A ∷ U} (sX ∷ is-segalᵣ X) (sA ∷ is-segalᵣ A) (p ∷ X → A) (c : cocart-cell sX sA p) (z : A)
+cc-γA-path ∷ {X A ∷ U} (sX : is-segalᵣ X) (sA : is-segalᵣ A) (p ∷ X → A) (c : cocart-cell sX sA p) (z : A)
   (v : hom (tgtᵣ (cc-kA sX sA p c)) z) {h : hom (srcᵣ (cc-kA sX sA p c)) z}
   (π : comp-homᵣ sA (arr-hom (cc-kA sX sA p c)) v ≡ h) →
   ((z , comp-homᵣ sA (arr-hom (cc-kA sX sA p c)) v) , (v , refl)) ≡{Σ (w : cc-TA sX sA p c) . cc-G sX sA p c w} ((z , h) , (v , sym π))
 cc-γA-path {X} {A} sX sA p c z v refl = refl
 
 private
-is-equiv-cc-γA ∷ {X A ∷ U} (sX ∷ is-segalᵣ X) (sA ∷ is-segalᵣ A) (p ∷ X → A) → is-equiv (cc-γA sX sA p)
+is-equiv-cc-γA ∷ {X A ∷ U} (sX : is-segalᵣ X) (sA : is-segalᵣ A) (p ∷ X → A) → is-equiv (cc-γA sX sA p)
 is-equiv-cc-γA {X} {A} sX sA p =
   let D : U = pairs-at (cc-kA sX sA p) in
   let E : U = pb-tot' (cc-TA sX sA p) (cc-G sX sA p) in
@@ -180,12 +180,12 @@ is-equiv-cc-γA {X} {A} sX sA p =
 
 -- the same, fibrewise over the cells
 private
-cc-γX-fib ∷ {X A ∷ U} (sX ∷ is-segalᵣ X) (sA ∷ is-segalᵣ A) (p ∷ X → A) (c : cocart-cell sX sA p) →
+cc-γX-fib ∷ {X A ∷ U} (sX : is-segalᵣ X) (sA : is-segalᵣ A) (p ∷ X → A) (c : cocart-cell sX sA p) →
   (Σ (z : X) . hom (tgtᵣ (cocart-cell-arr sX sA p c)) z) → Σ (w : cc-TH sX sA p c) . cc-G sX sA p c (cc-pc sX sA p c w)
 cc-γX-fib {X} {A} sX sA p c w = snd _ (cc-γX sX sA p (c , w))
 
 private
-is-equiv-tot-cc-γX-fib ∷ {X A ∷ U} (sX ∷ is-segalᵣ X) (sA ∷ is-segalᵣ A) (p ∷ X → A) →
+is-equiv-tot-cc-γX-fib ∷ {X A ∷ U} (sX : is-segalᵣ X) (sA : is-segalᵣ A) (p ∷ X → A) →
   is-equiv (tot {cocart-cell sX sA p} {λ c . Σ (z : X) . hom (tgtᵣ (cocart-cell-arr sX sA p c)) z}
               {λ c . Σ (w : cc-TH sX sA p c) . cc-G sX sA p c (cc-pc sX sA p c w)} (cc-γX-fib sX sA p))
 is-equiv-tot-cc-γX-fib {X} {A} sX sA p =
@@ -196,12 +196,12 @@ is-equiv-tot-cc-γX-fib {X} {A} sX sA p =
     (fun (c , w) → refl) (is-equiv-cc-γX sX sA p)
 
 private
-cc-γA-fib ∷ {X A ∷ U} (sX ∷ is-segalᵣ X) (sA ∷ is-segalᵣ A) (p ∷ X → A) (c : cocart-cell sX sA p) →
+cc-γA-fib ∷ {X A ∷ U} (sX : is-segalᵣ X) (sA : is-segalᵣ A) (p ∷ X → A) (c : cocart-cell sX sA p) →
   (Σ (z : A) . hom (tgtᵣ (cc-kA sX sA p c)) z) → Σ (w : cc-TA sX sA p c) . cc-G sX sA p c w
 cc-γA-fib {X} {A} sX sA p c w = snd _ (cc-γA sX sA p (c , w))
 
 private
-is-equiv-tot-cc-γA-fib ∷ {X A ∷ U} (sX ∷ is-segalᵣ X) (sA ∷ is-segalᵣ A) (p ∷ X → A) →
+is-equiv-tot-cc-γA-fib ∷ {X A ∷ U} (sX : is-segalᵣ X) (sA : is-segalᵣ A) (p ∷ X → A) →
   is-equiv (tot {cocart-cell sX sA p} {λ c . Σ (z : A) . hom (tgtᵣ (cc-kA sX sA p c)) z}
               {λ c . Σ (w : cc-TA sX sA p c) . cc-G sX sA p c w} (cc-γA-fib sX sA p))
 is-equiv-tot-cc-γA-fib {X} {A} sX sA p =

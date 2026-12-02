@@ -60,11 +60,11 @@ cell→cocart-hom-retr {X} {A} sX sA p =
 --
 
 private
-lift-homs-data ∷ {X A ∷ U} (p ∷ X → A) → U
+lift-homs-data ∷ {X A : U} (p : X → A) → U
 lift-homs-data {X} {A} p = Σ (x : X) . Σ (b : A) . hom (p x) b
 
 private
-lift-data→homs ∷ {X A ∷ U} (p ∷ X → A) → pullback {X} {arrᵣ A} {A} p (λ u . srcᵣ u) → lift-homs-data {X} {A} p
+lift-data→homs ∷ {X A : U} (p : X → A) → pullback {X} {arrᵣ A} {A} p (λ u . srcᵣ u) → lift-homs-data {X} {A} p
 lift-data→homs {X} {A} p (x , r) =
   let h : (r : Σ (α : arrᵣ A) . p x ≡ srcᵣ α) → lift-homs-data {X} {A} p = fun (α , e) → (x , tgtᵣ α , (α , sym e , refl)) in
   h r

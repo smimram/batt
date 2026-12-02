@@ -26,27 +26,27 @@ open import Column
 
 -- the squares with bottom side t, and free top, left and right sides
 private
-bot-squares ∷ {A ∷ U} (c d : A) (t : hom c d) → U
+bot-squares ∷ {A : U} (c d : A) (t : hom c d) → U
 bot-squares {A} c d t = Σ (en : Σ (e : A) . hom d e) . col-dom {A} {c} {d} {fst _ en} t (snd _ en)
 
 private
-bot-squares' ∷ {A ∷ U} → Homs.total A → U
+bot-squares' ∷ {A : U} → Homs.total A → U
 bot-squares' {A} T = bot-squares {A} (Homs.src T) (Homs.tgt T) (Homs.to-hom T)
 
 -- the bottom side of a square
 private
-sq-bottom ∷ {A ∷ U} → (Σ (β : boundary A) . squares β) → Homs.total A
+sq-bottom ∷ {A : U} → (Σ (β : boundary A) . squares β) → Homs.total A
 sq-bottom {A} y = bdry-bottom (fst _ y)
 
 -- a square, as a square with its bottom side
 private
-sq→bot ∷ {A ∷ U} (y : Σ (β : boundary A) . squares β) → bot-squares' (sq-bottom y)
+sq→bot ∷ {A : U} (y : Σ (β : boundary A) . squares β) → bot-squares' (sq-bottom y)
 sq→bot {A} y =
   bdry-ind {A} (λ β . squares β → bot-squares' (bdry-bottom β))
     (λ a b c d f1 f2 g h σ . ((d , f2) , (c , (f1 , (h , σ))))) (fst _ y) (snd _ y)
 
 private
-bot→sq ∷ {A ∷ U} → (Σ (T : Homs.total A) . bot-squares' T) → Σ (β : boundary A) . squares β
+bot→sq ∷ {A : U} → (Σ (T : Homs.total A) . bot-squares' T) → Σ (β : boundary A) . squares β
 bot→sq {A} w =
   let T : Homs.total A = fst _ w in
   let q : bot-squares' T = snd _ w in
@@ -58,7 +58,7 @@ bot→sq {A} w =
   ((Homs.src T , Homs.tgt T , x , e , m , n , Homs.to-hom T , h) , snd _ (snd _ (snd _ (snd _ q))))
 
 private
-is-equiv-sq→bot-tot ∷ {A ∷ U} → is-equiv {Σ (β : boundary A) . squares β} {Σ (T : Homs.total A) . bot-squares' T}
+is-equiv-sq→bot-tot ∷ {A : U} → is-equiv {Σ (β : boundary A) . squares β} {Σ (T : Homs.total A) . bot-squares' T}
   (λ y . (sq-bottom y , sq→bot y))
 is-equiv-sq→bot-tot {A} =
   let Sq : U = Σ (β : boundary A) . squares β in
@@ -84,12 +84,12 @@ is-equiv-sq→bot-tot {A} =
 
 -- squares with bottom side t on the nose, as squares whose bottom side is t up to a path
 private
-bot→sq-over ∷ {A ∷ U} (c d : A) (t : hom c d) → bot-squares c d t →
+bot→sq-over ∷ {A : U} (c d : A) (t : hom c d) → bot-squares c d t →
   Σ (y : Σ (β : boundary A) . squares β) . (c , d , t) ≡{Homs.total A} bdry-bottom (fst _ y)
 bot→sq-over {A} c d t q = (bot→sq ((c , d , t) , q) , refl)
 
 private
-is-equiv-bot→sq-over ∷ {A ∷ U} (c d : A) (t : hom c d) → is-equiv (bot→sq-over c d t)
+is-equiv-bot→sq-over ∷ {A : U} (c d : A) (t : hom c d) → is-equiv (bot→sq-over c d t)
 is-equiv-bot→sq-over {A} c d t =
   let Sq : U = Σ (β : boundary A) . squares β in
   let T : Homs.total A = (c , d , t) in
@@ -121,39 +121,39 @@ is-equiv-bot→sq-over {A} c d t =
 --
 
 -- the families of B together with a hom out of the image of the end of the family
-ends ∷ {A B ∷ U} (r ∷ B → A) → U
+ends ∷ {A B : U} (r : B → A) → U
 ends {A} {B} r = Σ (lc : 𝕀 →ᵣ B) . Σ (z : A) . hom (r (lc 𝕀1)) z
 
 -- the family of B and the end of a family of homs out of the points r b
-fam-ends ∷ {A B ∷ U} (r ∷ B → A) → (𝕀 →ᵣ homs-from r) → ends r
+fam-ends ∷ {A B : U} (r : B → A) → (𝕀 →ᵣ homs-from r) → ends r
 fam-ends {A} {B} r Ψ =
   (postᵣ (fst {B} (λ b . Σ (z : A) . hom (r b) z)) Ψ , snd _ (Ψ 𝕀1))
 
 -- the bottom side of the column of a family
 private
-fam-bottom ∷ {A B ∷ U} (r ∷ B → A) (lc : 𝕀 →ᵣ B) → hom (r (lc 𝕀0)) (r (lc 𝕀1))
+fam-bottom ∷ {A B : U} (r : B → A) (lc : 𝕀 →ᵣ B) → hom (r (lc 𝕀0)) (r (lc 𝕀1))
 fam-bottom {A} {B} r lc = arr-hom (postᵣ r lc)
 
 -- the squares with bottom side the image of the family and the right side at the end
 private
-col-at ∷ {A B ∷ U} (r ∷ B → A) → ends r → U
+col-at ∷ {A B : U} (r : B → A) → ends r → U
 col-at {A} {B} r e =
   col-dom {A} {r (fst _ e 𝕀0)} {r (fst _ e 𝕀1)} {fst _ (snd _ e)} (fam-bottom r (fst _ e)) (snd _ (snd _ e))
 
 -- the square of a family of homs
 private
-fam-col ∷ {A B ∷ U} (r ∷ B → A) (Ψ : 𝕀 →ᵣ homs-from r) → col-at r (fam-ends r Ψ)
+fam-col ∷ {A B : U} (r : B → A) (Ψ : 𝕀 →ᵣ homs-from r) → col-at r (fam-ends r Ψ)
 fam-col {A} {B} r Ψ =
   let G : 𝕀 →ᵣ Homs.total A = postᵣ (homs-from→homs r) Ψ in
   (Homs.tgt (G 𝕀0) , (Homs.to-hom (G 𝕀0) , (arr-hom (postᵣ (Homs.tgt {A}) G) , fam-sq G)))
 
 -- on total spaces, this is an equivalence
 private
-fam-col-tot ∷ {A B ∷ U} (r ∷ B → A) → (𝕀 →ᵣ homs-from r) → Σ (e : ends r) . col-at r e
+fam-col-tot ∷ {A B : U} (r : B → A) → (𝕀 →ᵣ homs-from r) → Σ (e : ends r) . col-at r e
 fam-col-tot {A} {B} r Ψ = (fam-ends r Ψ , fam-col r Ψ)
 
 private
-fam-bot-tot ∷ {A B ∷ U} (r ∷ B → A) → (𝕀 →ᵣ homs-from r) →
+fam-bot-tot ∷ {A B : U} (r : B → A) → (𝕀 →ᵣ homs-from r) →
   Σ (lc : 𝕀 →ᵣ B) . bot-squares (r (lc 𝕀0)) (r (lc 𝕀1)) (fam-bottom r lc)
 fam-bot-tot {A} {B} r Ψ =
   let G : 𝕀 →ᵣ Homs.total A = postᵣ (homs-from→homs r) Ψ in
@@ -191,7 +191,7 @@ is-equiv-fam-col-tot {A} {B} r =
 
 -- the families ending at a given point are the squares with that right side
 private
-col-fib ∷ {A B ∷ U} (r ∷ B → A) (e : ends r) → fib (fam-ends r) e → col-at r e
+col-fib ∷ {A B : U} (r : B → A) (e : ends r) → fib (fam-ends r) e → col-at r e
 col-fib {A} {B} r e = fib-over-map {𝕀 →ᵣ homs-from r} {ends r} {col-at r} (fam-ends r) (fam-col r) e
 
 private
@@ -221,7 +221,7 @@ pairs-fib-comp {A} {B} sA k e =
     (postᵣ (pairs-at-comp sA k)) (fam-ends (λ b . tgtᵣ (k b))) (fam-ends (λ b . srcᵣ (k b))) (ends-comp sA k) (λ Ψ . refl) e
 
 -- the square of the family of arrows
-fam-arr-sq ∷ {A B ∷ U} (k ∷ B → arrᵣ A) (lc : 𝕀 →ᵣ B) →
+fam-arr-sq ∷ {A B : U} (k : B → arrᵣ A) (lc : 𝕀 →ᵣ B) →
   square (arr-hom (k (lc 𝕀0))) (arr-hom (k (lc 𝕀1))) (fam-bottom (λ b . srcᵣ (k b)) lc) (fam-bottom (λ b . tgtᵣ (k b)) lc)
 fam-arr-sq {A} {B} k lc = fam-sq (postᵣ (λ b . Homs.of-arr {A} (k b)) lc)
 
