@@ -50,7 +50,11 @@ module Env = struct
   (** Lookup the entry at given level. *)
   let lookup (env:t) (l:level) = List.nth env (index_of_level env l)
 
+  (** Name of the variable at given level. *)
   let name env l = fst @@ lookup env l
+
+  (** Value of the variable at given level. *)
+  let value env l = snd @@ lookup env l
 end
 
 (** Operations on bunched contexts. *)
@@ -1113,20 +1117,14 @@ and infer k env ctx (t:term) : term * value =
       )
     )
   | Var x ->
-    let rec aux n = function
-      | (y, _)::_ when x = y -> n
-      | _::l -> aux (n+1) l
-      | [] -> error ~t "undefined variable %s" x
-    in
-    (* The de Bruijn index of x in env (not a level!). *)
-    let k = aux 0 env in
-    let a = match Context.assoc_opt (Env.level_of_index env k) ctx with Some a -> a | None -> error ~t "variable %s is not crisp and cannot be used here (e.g. in a crisp definition, such as one without a type)" x in
+    let l = match Env.find_opt env x with Some l -> l | None -> error ~t "undefined variable %s" x in
+    let a = match Context.assoc_opt l ctx with Some a -> a | None -> error ~t "variable %s is not crisp and cannot be used here (e.g. in a crisp definition, such as one without a type)" x in
     (
       (* Global definitions and opaque constants are referred to directly, which avoids looking them up in the environment during evaluation (and makes toplevel definitions closed terms). *)
-      match snd (List.nth env k) with
+      match Env.value env l with
       | Def (g, [], _) -> Global (g.name, g.id)
       | Opaque (o, []) -> Opaque (Some o)
-      | _ -> Var' k
+      | _ -> Var' (Env.index_of_level env l)
     ), a
   | Meta (`Fresh pos) ->
     let a = V.eval env @@ fresh_meta env in
