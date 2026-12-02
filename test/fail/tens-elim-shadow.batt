@@ -1,0 +1,18 @@
+-- A component of a tensor cannot be eliminated by generalizing over it with a cartesian binder: in
+-- the motive λ b . F (b ⊗ a) ≡ b ⊗ a, the cartesian b is not separated from a by a tensor. This used
+-- to be accepted because the b of the motive was confused with the tensor component b, which has the
+-- same name. See test/tens-elim-curry.batt for how to prove this by currying.
+
+not ∷ bool → bool
+not false = true
+not true = false
+
+ind ∷ (P : bool → U) → P false → P true → (b : bool) → P b
+ind P f t false = f
+ind P f t true = t
+
+F ∷ {A ∷ U} → bool ⨂ A → bool ⨂ A
+F (b ⊗ a) = not (not b) ⊗ a
+
+F-id ∷ {A ∷ U} (x : bool ⨂ A) → F x ≡ x
+F-id {A} = fun (b ⊗ a) → ind (λ b . F (b ⊗ a) ≡ b ⊗ a) refl refl b

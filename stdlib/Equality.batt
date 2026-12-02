@@ -6,6 +6,7 @@
 --
 
 open import Function
+open import Arrow
 
 ---
 --- Identity types
@@ -26,14 +27,24 @@ J' P r {x} refl = r x
   -- let R : (x : A) → D x x refl = fun x P r → r in
   -- J' D R p P r
 
+-- Path induction with a motive in TYPE
+J-TYPE ∷ {X : Type} (x : X) (P : (y : X) → x ≡ y → TYPE) → P x refl → {y : X} (p : x ≡ y) → P y p
+J-TYPE x P r refl = r
+
 sym ∷ {A : Type} {x y : A} → x ≡ y → y ≡ x
 sym {A} {x} refl = refl
 
 trans ∷ {A : Type} {x y : A} → x ≡ y → {z : A} → y ≡ z → x ≡ z
 trans p refl = p
 
+comp = trans
+
 cong ∷ {A B : Type} (f : A → B) {x y : A} → x ≡ y → f x ≡ f y
 cong f {x} refl = refl
+
+-- a function defined on crisp arguments only sends crisp paths to paths
+crisp-cong ∷ {X ∷ U} {Y : U} (Φ : (x ∷ X) → Y) {x y ∷ X} (p : x ≡ y) → Φ x ≡ Φ y
+crisp-cong {X} {Y} Φ {x} refl = refl
 
 cong2 ∷ {A B C : Type} (f : A → B → C) {x x' : A} → x ≡ x' → {y y' : B} → y ≡ y' → f x y ≡ f x' y'
 cong2 f {x} refl {y} refl = refl
@@ -64,7 +75,7 @@ cong-id {A} {x} refl = refl
 cong-sym ∷ {A B : Type} (f : A → B) {x y : A} (p : x ≡ y) → cong f (sym p) ≡ sym (cong f p)
 cong-sym f {x} refl = refl
 
-assoc ∷ {A : Type} {x y : A} (p : x ≡ y) {z : A} (q : y ≡ z) {w : A} (r : z ≡ w) → trans (trans p q) r ≡ trans p (trans q r)
+assoc ∷ {A : Type} {x y : A} (p : x ≡ y) {z : A} (q : y ≡ z) {w : A} (r : z ≡ w) → (p · q) · r ≡ p · (q · r)
 assoc p refl refl = refl
 
 ---
@@ -78,11 +89,11 @@ depho ∷ {A : U} {B : A → U} (f g : (x : A) → B x) → U
 depho {A} f g = (x : A) → f x ≡ g x
 
 -- a path left composed with its inverse is refl
-trans-sym-l ∷ {A : Type} {x y : A} (p : x ≡ y) → trans (sym p) p ≡ refl
+trans-sym-l ∷ {A : Type} {x y : A} (p : x ≡ y) → (sym p) · p ≡ refl
 trans-sym-l {A} {x} refl = refl
 
 -- a path right composed with its inverse is refl
-trans-sym-r ∷ {A : Type} {x y : A} (p : x ≡ y) → trans p (sym p) ≡ refl
+trans-sym-r ∷ {A : Type} {x y : A} (p : x ≡ y) → p · (sym p) ≡ refl
 trans-sym-r {A} {x} refl = refl
 
 ---
@@ -90,19 +101,19 @@ trans-sym-r {A} {x} refl = refl
 ---
 
 -- A lax map sends a crisp path between crisp points to a path (crisp path induction)
-congₗ ∷ {A B ∷ U} (f : A →ₗ B) {x y ∷ A} (p ∷ x ≡ y) → f x ≡ f y
+congₗ ∷ {A ∷ U} {B : U} (f : A →ₗ B) {x y ∷ A} (p ∷ x ≡ y) → f x ≡ f y
 congₗ f {x} refl = refl
 
 -- An oplax map sends a crisp path between crisp points to a path (crisp path induction)
-congᵣ ∷ {A B ∷ U} (f : A →ᵣ B) {x y ∷ A} (p ∷ x ≡ y) → f x ≡ f y
+congᵣ ∷ {A ∷ U} {B : U} (f : A →ᵣ B) {x y ∷ A} (p ∷ x ≡ y) → f x ≡ f y
 congᵣ f {x} refl = refl
 
 -- Evaluation of a path between lax maps at a crisp point
-happlyₗ ∷ {A B ∷ U} {f g : A →ₗ B} (p : f ≡ g) (x ∷ A) → f x ≡ g x
+happlyₗ ∷ {A ∷ U} {B : U} {f g : A →ₗ B} (p : f ≡ g) (x ∷ A) → f x ≡ g x
 happlyₗ {A} {B} p x = cong {A →ₗ B} (λ f . f x) p
 
 -- Evaluation of a path between oplax maps at a crisp point
-happlyᵣ ∷ {A B ∷ U} {f g : A →ᵣ B} (p : f ≡ g) (x ∷ A) → f x ≡ g x
+happlyᵣ ∷ {A ∷ U} {B : U} {f g : A →ᵣ B} (p : f ≡ g) (x ∷ A) → f x ≡ g x
 happlyᵣ {A} {B} p x = cong {A →ᵣ B} {B} (λ f . f x) p
 
 ---
@@ -168,10 +179,10 @@ familyᵣ-path ∷ {A B C ∷ U} {f g ∷ A → (B →ₗ C)} (p ∷ f ≡ g) (x
 familyᵣ-path {A} {B} {C} {f} refl x = refl
 
 -- the cartesian map "evaluate at x" and its action on crisp paths
-evᵣ-path ∷ {A B ∷ U} {x y ∷ A} (p ∷ x ≡ y) → (λ f . f x) ≡{(A →ᵣ B) → B} (λ f . f y)
+evᵣ-path ∷ {A ∷ U} {B : U} {x y ∷ A} (p ∷ x ≡ y) → (λ f . f x) ≡{(A →ᵣ B) → B} (λ f . f y)
 evᵣ-path {A} {B} {x} refl = refl
 
-happly-evᵣ-path ∷ {A B ∷ U} {x y ∷ A} (p ∷ x ≡ y) →
+happly-evᵣ-path ∷ {A ∷ U} {B : U} {x y ∷ A} (p ∷ x ≡ y) →
   happly {A →ᵣ B} {λ _ . B} {λ f . f x} {λ f . f y} (evᵣ-path {A} {B} p) ≡ (λ f . congᵣ {A} {B} f {x} {y} p)
 happly-evᵣ-path {A} {B} {x} refl = refl
 
@@ -181,34 +192,34 @@ cong-evᵣ-path ∷ {A B ∷ U} {x y ∷ A} (p ∷ x ≡ y) →
 cong-evᵣ-path {A} {B} {x} refl = refl
 
 -- evaluating the path between two constant oplax maps induced by a path of values
-happlyᵣ-const ∷ {A B ∷ U} (x ∷ A) {y y' : B} (p : y ≡ y') →
+happlyᵣ-const ∷ {A ∷ U} {B : U} (x ∷ A) {y y' : B} (p : y ≡ y') →
   happlyᵣ {A} {B} {λ _ . y} {λ _ . y'} (cong {B} {A →ᵣ B} (λ b . λ _ . b) p) x ≡ p
 happlyᵣ-const {A} {B} x {y} refl = refl
 
 -- a crisp path of maps f ≡ g gives a path between the precompositions of an oplax (lax) map
-preᵣ-path ∷ (A ∷ U) {B C ∷ U} {f g ∷ A → B} (p ∷ f ≡ g) (h : B →ᵣ C) → preᵣ {A} {B} {C} h f ≡ preᵣ {A} {B} {C} h g
+preᵣ-path ∷ (A ∷ U) {B ∷ U} {C : U} {f g ∷ A → B} (p ∷ f ≡ g) (h : B →ᵣ C) → preᵣ {A} {B} {C} h f ≡ preᵣ {A} {B} {C} h g
 preᵣ-path A {B} {C} {f} refl h = refl
 
-preₗ-path ∷ (A ∷ U) {B C ∷ U} {f g ∷ A → B} (p ∷ f ≡ g) (h : B →ₗ C) → preₗ {A} {B} {C} h f ≡ preₗ {A} {B} {C} h g
+preₗ-path ∷ (A ∷ U) {B ∷ U} {C : U} {f g ∷ A → B} (p ∷ f ≡ g) (h : B →ₗ C) → preₗ {A} {B} {C} h f ≡ preₗ {A} {B} {C} h g
 preₗ-path A {B} {C} {f} refl h = refl
 
 -- evaluated at a crisp point, it is the image of the pointwise path
-happlyᵣ-preᵣ-path ∷ (A ∷ U) {B C ∷ U} {f g ∷ A → B} (p ∷ f ≡ g) (x ∷ A) (h : B →ᵣ C) →
+happlyᵣ-preᵣ-path ∷ (A ∷ U) {B ∷ U} {C : U} {f g ∷ A → B} (p ∷ f ≡ g) (x ∷ A) (h : B →ᵣ C) →
   happlyᵣ {A} {C} {preᵣ {A} {B} {C} h f} {preᵣ {A} {B} {C} h g} (preᵣ-path A {B} {C} {f} {g} p h) x
     ≡ congᵣ {B} {C} h {f x} {g x} (happly {A} {λ _ . B} {f} {g} p x)
 happlyᵣ-preᵣ-path A {B} {C} {f} refl x h = refl
 
--- congᵣ only depends on its crisp path up to a crisp path
-congᵣ-path ∷ {A B ∷ U} {x y ∷ A} {p q ∷ x ≡ y} (r ∷ p ≡ q) (f : A →ᵣ B) → congᵣ {A} {B} f {x} {y} p ≡ congᵣ {A} {B} f {x} {y} q
+-- congᵣ only depends on its crisp path up to a path
+congᵣ-path ∷ {A ∷ U} {B : U} {x y ∷ A} {p q ∷ x ≡ y} (r : p ≡ q) (f : A →ᵣ B) → congᵣ {A} {B} f {x} {y} p ≡ congᵣ {A} {B} f {x} {y} q
 congᵣ-path {A} {B} {x} {y} {p} refl f = refl
 
 -- congᵣ of a concatenation of crisp paths
-congᵣ-trans ∷ {A B ∷ U} {x y ∷ A} (p ∷ x ≡ y) {z ∷ A} (q ∷ y ≡ z) (f : A →ᵣ B) →
+congᵣ-trans ∷ {A ∷ U} {B : U} {x y ∷ A} (p ∷ x ≡ y) {z ∷ A} (q ∷ y ≡ z) (f : A →ᵣ B) →
   congᵣ {A} {B} f {x} {z} (trans p q) ≡ trans (congᵣ {A} {B} f {x} {y} p) (congᵣ {A} {B} f {y} {z} q)
 congᵣ-trans {A} {B} {x} {y} p refl f = refl
 
 -- congᵣ of a precomposition is congᵣ of the image path
-congᵣ-preᵣ ∷ (A ∷ U) {B C ∷ U} {x y ∷ A} (p ∷ x ≡ y) (f ∷ A → B) (h : B →ᵣ C) →
+congᵣ-preᵣ ∷ (A ∷ U) {B ∷ U} {C : U} {x y ∷ A} (p ∷ x ≡ y) (f ∷ A → B) (h : B →ᵣ C) →
   congᵣ {A} {C} (preᵣ {A} {B} {C} h f) {x} {y} p ≡ congᵣ {B} {C} h {f x} {f y} (cong f p)
 congᵣ-preᵣ A {B} {C} {x} refl f h = refl
 
@@ -220,10 +231,10 @@ congₗ-family {A} {B} {C} {x} refl f z = refl
 familyₗ-path ∷ {A B C ∷ U} {f g ∷ A → (B →ᵣ C)} (p ∷ f ≡ g) (x : B) → (λ a . f a x) ≡{A →ₗ C} (λ a . g a x)
 familyₗ-path {A} {B} {C} {f} refl x = refl
 
-evₗ-path ∷ {A B ∷ U} {x y ∷ A} (p ∷ x ≡ y) → (λ f . f x) ≡{(A →ₗ B) → B} (λ f . f y)
+evₗ-path ∷ {A ∷ U} {B : U} {x y ∷ A} (p ∷ x ≡ y) → (λ f . f x) ≡{(A →ₗ B) → B} (λ f . f y)
 evₗ-path {A} {B} {x} refl = refl
 
-happly-evₗ-path ∷ {A B ∷ U} {x y ∷ A} (p ∷ x ≡ y) →
+happly-evₗ-path ∷ {A ∷ U} {B : U} {x y ∷ A} (p ∷ x ≡ y) →
   happly {A →ₗ B} {λ _ . B} {λ f . f x} {λ f . f y} (evₗ-path {A} {B} p) ≡ (λ f . congₗ {A} {B} f {x} {y} p)
 happly-evₗ-path {A} {B} {x} refl = refl
 
@@ -236,3 +247,57 @@ happly-cong-pre ∷ {A B C : U} (h : A → B) {f g : B → C} (p : f ≡ g) →
   happly {A} {λ _ . C} {λ a . f (h a)} {λ a . g (h a)} (cong {B → C} {A → C} (λ k . λ a . k (h a)) p)
     ≡ (λ a . happly {B} {λ _ . C} {f} {g} p (h a))
 happly-cong-pre {A} {B} {C} h {f} refl = refl
+
+---
+--- More path algebra
+---
+
+-- naturality of a family of paths to a fixed point
+nat-to-point ∷ {H T : Type} (P : H → T) {t : T} (k : (h : H) → P h ≡ t) {h h' : H} (α : h ≡ h') → k h ≡ trans (cong P α) (k h')
+nat-to-point {H} {T} P {t} k {h} refl = sym (trans-refl-l (k h))
+
+trans-sym-refl-cancel ∷ {T : Type} {x y z : T} (a : x ≡ y) (c : z ≡ y) → a ≡ trans (trans a (sym c)) (trans refl c)
+trans-sym-refl-cancel {T} {x} {y} {z} a c =
+  J' (λ z' y' c' . (a' : x ≡ y') → a' ≡ trans (trans a' (sym c')) (trans refl c')) (λ y' a' . refl) c a
+
+trans-trans-sym-cancel ∷ {A : Type} {x y z : A} (p : x ≡ y) (q : x ≡ z) → trans p (trans (sym p) q) ≡ q
+trans-trans-sym-cancel {A} {x} {y} {z} p q = J x (λ y' p' . trans p' (trans (sym p') q) ≡ q) (trans (trans-refl-l (trans refl q)) (trans-refl-l q)) p
+
+subst-path-l ∷ {M T : Type} (P : M → T) {t : T} {m m' : M} (e : m ≡ m') (c : P m ≡ t) →
+  subst (λ n . P n ≡ t) e c ≡ trans (cong P (sym e)) c
+subst-path-l {M} {T} P {t} {m} refl c = sym (trans-refl-l c)
+
+cong2-split ∷ {P1 P2 T : Type} (F : P1 → P2 → T) {a a' : P1} (p : a ≡ a') {c c' : P2} (q : c ≡ c') →
+  cong2 F p q ≡ trans (cong (λ x . F x c) p) (cong (F a') q)
+cong2-split {P1} {P2} {T} F {a} refl {c} refl = refl
+
+-- going back and forth along a path
+trans-sym-trans-cancel ∷ {A : Type} {x y z : A} (p : x ≡ y) (q : z ≡ y) → trans (trans p (sym q)) q ≡ p
+trans-sym-trans-cancel {A} {x} {y} {z} p q =
+  J' (λ z' y' q' . (p' : x ≡ y') → trans (trans p' (sym q')) q' ≡ p') (λ y' p' . refl) q p
+
+-- a fibrewise map commutes with transport
+subst-fibrewise ∷
+  {A : Type} (F G : A → Type) (f : (x : A) → F x → G x) {x y : A} (p : x ≡ y) (x' : F x) →
+  f y (subst F p x') ≡ subst G p (f x x')
+subst-fibrewise {A} F G f {x} refl x' = refl
+
+-- cancelling the second argument of cong2 f d e against cong (f x) e
+trans-cong2-cancel-r ∷ {T S1 S2 : U} (f : S1 → S2 → T) {t0 t1 t2 : T} (a : t0 ≡ t1) (b : t1 ≡ t2)
+  {x x' : S1} (d : x ≡ x') {y y' : S2} (e : y ≡ y') (c : t2 ≡ f x' y') →
+  trans (trans a (trans b (trans c (sym (cong2 f d e))))) (cong (f x) e)
+    ≡ trans a (trans (trans b c) (cong (λ m . f m y') (sym d)))
+trans-cong2-cancel-r {T} {S1} {S2} f a b {x} refl {y} refl c = refl
+
+-- cancelling the first argument of cong2 f d e against cong (λ z . f z y) d, under a
+-- conjugation by p and a transport along q
+private
+trans-cong2-cancel-l-core ∷ {A : U} {x y : A} (p : x ≡ y) {z : A} (q : y ≡ z) → refl · q ≡ sym p · (p · (refl · q))
+trans-cong2-cancel-l-core {A} {x} {y} p refl = sym (trans-sym-l p)
+
+trans-cong2-cancel-l ∷
+  {A X B C : U} (g : A → X) (f : B → C → X) {t : X} {a : A} (p : t ≡ g a) {a' : A} (q : a ≡ a')
+  {x x' : B} (d : x ≡ x') {y y' : C} (e : y ≡ y') (r : g a' ≡ f x' y') →
+  sym (cong g (sym q)) · (r · cong (f x') (sym e))
+    ≡ sym p · ((p · (cong g q · (r · sym (cong2 f d e)))) · cong (λ z . f z y) d)
+trans-cong2-cancel-l {A} {X} {B} {C} g f {t} {a} p refl {x} refl {y} refl r = trans-cong2-cancel-l-core p r

@@ -30,7 +30,7 @@ tens-elim ∷ (A B ∷ U) (C ∷ A ⨂ B → U) (f ∷ (a : A) →ᵣ (b : B) �
 tens-elim A B C f (a ⊗ b) = f a b
 
 -- eliminating a boolean against a dependent lax arrow
-bool-elim ∷ (C ∷ Bool → U) (cf ∷ C false) (ct ∷ C true) → (b : Bool) →ₗ C b
+bool-elim ∷ (C ∷ bool → U) (cf ∷ C false) (ct ∷ C true) → (b : bool) →ₗ C b
 bool-elim C cf ct false = cf
 bool-elim C cf ct true = ct
 

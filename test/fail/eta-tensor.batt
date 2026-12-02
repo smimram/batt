@@ -1,0 +1,8 @@
+-- Functions out of a tensor have no η-rule (as in the paper): f is not judgmentally equal to the
+-- eliminator λ(a ⊗ b).f (a ⊗ b). It holds with --unsafe-eta (see test/unsafe-eta/eta-tensor.batt).
+
+eta ∷ {A B C ∷ U} → ((A ⨂ B) → C) → ((A ⨂ B) → C)
+eta f (a ⊗ b) = f (a ⊗ b)
+
+r ∷ {A B C ∷ U} (f : (A ⨂ B) → C) → f ≡ eta f
+r f = refl

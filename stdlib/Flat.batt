@@ -6,7 +6,7 @@
 -- and with cartesian, oplax and lax function types.
 --
 
-open import Tensor
+import Tensor
 open import Empty
 open import Unit
 open import Bool
@@ -63,11 +63,11 @@ crispify-unit tt = 𝄫tt
 is-section-crispify-unit ∷ (t : ⊤) → unflatten (crispify-unit t) ≡ t
 is-section-crispify-unit tt = refl
 
-crispify-bool ∷ Bool → ♭Bool
+crispify-bool ∷ bool → ♭bool
 crispify-bool false = 𝄫false
 crispify-bool true  = 𝄫true
 
-is-section-crispify-bool ∷ (b : Bool) → unflatten (crispify-bool b) ≡ b
+is-section-crispify-bool ∷ (b : bool) → unflatten (crispify-bool b) ≡ b
 is-section-crispify-bool = Bool.ind (λb. unflatten (crispify-bool b) ≡ b) refl refl
 
 ---
@@ -77,27 +77,33 @@ is-section-crispify-bool = Bool.ind (λb. unflatten (crispify-bool b) ≡ b) ref
 open import Funext
 
 -- Theorem 6.1
+private
 flat-code ∷ {A ∷ U} → ♭A → ♭A → U
 flat-code {A} = fun 𝄫x → fun 𝄫y → ♭(x ≡ y)
 
+private
 flat-refl ∷ {A ∷ U} (u : ♭A) → flat-code u u
 flat-refl {A} = fun 𝄫x → 𝄫refl
 
 -- transporting flat-refl along the path
+private
 flat-encode ∷ {A ∷ U} (u v : ♭A) → u ≡ v → flat-code u v
 flat-encode {A} u v p = subst (flat-code u) p (flat-refl u)
 
 -- crisp path induction, after matching on everybody
+private
 flat-decode ∷ {A ∷ U} (u v : ♭A) → flat-code u v → u ≡ v
 flat-decode {A} = fun 𝄫x → fun 𝄫y → fun 𝄫p →
-  let h : (y ∷ A) (p ∷ x ≡ y) → 𝄫x ≡ 𝄫y = fun refl → refl in
+  let h : (y ∷ A) (p : x ≡ y) → 𝄫x ≡ 𝄫y = fun refl → refl in
   h y p
 
+private
 flat-encode-decode ∷ {A ∷ U} (u v : ♭A) (c : flat-code u v) → flat-encode u v (flat-decode u v c) ≡ c
 flat-encode-decode {A} = fun 𝄫x → fun 𝄫y → fun 𝄫p →
   let h : (y ∷ A) (p ∷ x ≡ y) → flat-encode 𝄫x 𝄫y (flat-decode 𝄫x 𝄫y 𝄫p) ≡ 𝄫p = fun refl → refl in
   h y p
 
+private
 flat-decode-encode ∷ {A ∷ U} (u v : ♭A) (p : u ≡ v) → flat-decode u v (flat-encode u v p) ≡ p
 flat-decode-encode {A} =
   let lem : (u : ♭A) → flat-decode {A} u u (flat-encode {A} u u refl) ≡ refl = fun 𝄫x → refl in
@@ -122,9 +128,9 @@ flat-id' {A} {u} {v} =
   h u v
 
 -- Corollary 6.3
-flat-≡ ∷ {A ∷ U} {u v ∷ A} (p ∷ u ≡ v) → 𝄫u ≡ 𝄫v
+flat-≡ ∷ {A ∷ U} {u v ∷ A} (p : u ≡ v) → 𝄫u ≡ 𝄫v
 flat-≡ {A} {u} {v} p =
-  let f : (v ∷ A) (p ∷ u ≡ v) → 𝄫u ≡ 𝄫v = fun refl → refl in
+  let f : (v ∷ A) (p : u ≡ v) → 𝄫u ≡ 𝄫v = fun refl → refl in
   f v p
 
 -- Lemma 6.8
@@ -143,6 +149,7 @@ flat-sigma-unsplit {A} {B} (u , v) =
   let h : (u : ♭A) → flat-fam B u → ♭(Σ (x : A) . B x) = fun 𝄫a → fun 𝄫b → 𝄫(a , b) in
   h u v
 
+private
 flat-sigma-split-unsplit ∷ {A ∷ U} {B ∷ A → U} (y : Σ (u : ♭A) . flat-fam B u) →
   flat-sigma-split {A} {B} (flat-sigma-unsplit {A} {B} y) ≡ y
 flat-sigma-split-unsplit {A} {B} (u , v) =
@@ -152,6 +159,7 @@ flat-sigma-split-unsplit {A} {B} (u , v) =
   in
   h u v
 
+private
 flat-sigma-unsplit-split ∷ {A ∷ U} {B ∷ A → U} (x : ♭(Σ (x : A) . B x)) →
   flat-sigma-unsplit {A} {B} (flat-sigma-split {A} {B} x) ≡ x
 flat-sigma-unsplit-split {A} {B} 𝄫p =
@@ -176,6 +184,7 @@ flat-unsplit {A} {B} (u , v) =
   let h : (u : ♭A) (v : ♭B) → ♭(A × B) = fun 𝄫a → fun 𝄫b → 𝄫(a , b) in
   h u v
 
+private
 flat-split-unsplit ∷ {A B ∷ U} (y : ♭A × ♭B) → flat-split (flat-unsplit y) ≡ y
 flat-split-unsplit {A} {B} (u , v) =
   let h : (u : ♭A) (v : ♭B) → flat-split (flat-unsplit (u , v)) ≡ (u , v) =
@@ -183,6 +192,7 @@ flat-split-unsplit {A} {B} (u , v) =
   in
   h u v
 
+private
 flat-unsplit-split ∷ {A B ∷ U} (x : ♭(A × B)) → flat-unsplit (flat-split x) ≡ x
 flat-unsplit-split {A} {B} 𝄫x =
   let h : (x ∷ A × B) → flat-unsplit (flat-split 𝄫x) ≡ 𝄫x = fun (a , b) → refl in
@@ -212,7 +222,7 @@ flat-flatten-target 𝄫f = 𝄫(λ𝄫b.𝄫(f(𝄫b)))
 is-discrete ∷ (A ∷ U) → Type
 is-discrete A = is-equiv {♭ A} {A} unflatten
 
-unflatten-postcomp ∷ {A B ∷ Type} → (B → ♭A) → (B → A)
+unflatten-postcomp ∷ {A ∷ Type} {B : Type} → (B → ♭A) → (B → A)
 unflatten-postcomp f = unflatten ∘ f
 
 -- Corollary 6.15
@@ -239,7 +249,7 @@ is-discrete-flat A =
   let g : ♭ A → ♭ ♭ A = λ 𝄫 a . 𝄫 𝄫 a in
   let fg : (x : ♭ A) → f (g x) ≡ x = fun 𝄫a → refl in
   let gf : (x : ♭ ♭ A) → g (f x) ≡ x = fun 𝄫 x →
-    let h : (x ∷ ♭ A) → g (f (𝄫 x)) ≡ 𝄫 x = fun 𝄫 x → refl in
+    let h : (x ∷ ♭ A) → g (f (𝄫 x)) ≡ 𝄫 x = fun 𝄫 x → refl in -- here crisp ♭-induction is prformed, it seems crucial
     h x
   in
   -- is-iso→is-equiv (g , fg , gf)
@@ -249,6 +259,7 @@ is-discrete-flat A =
 flat-pair ∷ {A B ∷ U} → ♭A → ♭B → ♭(A × B)
 flat-pair 𝄫a 𝄫b = 𝄫(a , b)
 
+private
 unflatten-flat-pair ∷ {A B ∷ U} (x : ♭A) (y : ♭B) → unflatten (flat-pair x y) ≡ (unflatten x , unflatten y)
 unflatten-flat-pair 𝄫a 𝄫b = refl
 
@@ -283,6 +294,7 @@ is-discrete-unit =
 open import Univalence
 
 -- unflatten on ♭(x ≡ y) is the action of unflatten on paths
+private
 unflatten-flat-decode ∷ {A ∷ U} {x y ∷ A} (c : ♭(x ≡ y)) → cong (unflatten {A}) (flat-decode 𝄫x 𝄫y c) ≡ unflatten c
 unflatten-flat-decode {A} {x} {y} 𝄫p =
   let h : (y ∷ A) (p ∷ x ≡ y) → cong (unflatten {A}) (flat-decode 𝄫x 𝄫y 𝄫p) ≡ unflatten 𝄫p = fun refl → refl in
@@ -302,7 +314,7 @@ is-discrete-id {A} {x} {y} d =
 ---
 
 flat-tens-to-prod ∷ {A B ∷ U} → ♭(A ⨂ B) → ♭(A × B)
-flat-tens-to-prod = flat-map tens-to-prod
+flat-tens-to-prod = flat-map Tensor.tens→prod
 -- flat-tens-to-prod A B 𝄫ab =
 --   let f : (ab ∷ A ⨂ B) → ♭(A × B) = fun (a ⊗ b) → 𝄫 (a , b) in
 --   f ab
@@ -312,14 +324,16 @@ flat-prod-to-tens {A} {B} 𝄫ab =
   let f : (ab ∷ A × B) → ♭(A ⨂ B) = fun (a , b) → 𝄫(a ⊗ b) in
   f ab
 
+private
 flat-prod-to-tens-to-prod ∷ {A B ∷ U} (x : ♭(A × B)) → flat-tens-to-prod (flat-prod-to-tens x) ≡ x
 flat-prod-to-tens-to-prod {A} {B} 𝄫x =
-  let f : (x : A × B) → flat-tens-to-prod (flat-prod-to-tens 𝄫x) ≡ 𝄫x = fun (a , b) → refl in
+  let f : (x ∷ A × B) → flat-tens-to-prod (flat-prod-to-tens 𝄫x) ≡ 𝄫x = fun (a , b) → refl in
   f x
 
+private
 flat-tens-to-prod-to-tens ∷ {A B ∷ U} (x : ♭(A ⨂ B)) → flat-prod-to-tens (flat-tens-to-prod x) ≡ x
 flat-tens-to-prod-to-tens {A} {B} 𝄫x =
-  let f : (x : A ⨂ B) → flat-prod-to-tens (flat-tens-to-prod 𝄫x) ≡ 𝄫x = fun (a ⊗ b) → refl in
+  let f : (x ∷ A ⨂ B) → flat-prod-to-tens (flat-tens-to-prod 𝄫x) ≡ 𝄫x = fun (a ⊗ b) → refl in
   f x
 
 flat-tens≃prod ∷ {A B ∷ U} → ♭(A ⨂ B) ≃ ♭(A × B)
@@ -329,38 +343,55 @@ flat-tens≃prod {A} {B} =
     , (flat-prod-to-tens {A} {B} , flat-tens-to-prod-to-tens {A} {B}) ) )
 
 -- a crisp left factor makes the tensor cartesian
+
+flat-prod-to-tens-l ∷ {A B ∷ U} → ♭A × B → ♭A ⨂ B
+flat-prod-to-tens-l {A} {B} = fun (u , b) →
+  let h : (u : ♭A) → B → ♭A ⨂ B = fun 𝄫a → fun b → 𝄫a ⊗ b in
+  h u b
+
+-- We curry so that u is a cartesian argument, which can then be eliminated (see Tensor.tens-extᵣ).
+-- NOTE: this could be simplified with dependent lax arrows (with non-crisp codomains), by
+-- generalizing over u with a lax binder after matching u ⊗ b.
+flat-tens-to-prod-to-tens-l ∷ {A B ∷ U} (x : ♭A ⨂ B) → flat-prod-to-tens-l (Tensor.tens→prod x) ≡ x
+flat-tens-to-prod-to-tens-l {A} {B} x =
+  let F ∷ ♭A ⨂ B → ♭A ⨂ B = λ z . flat-prod-to-tens-l (Tensor.tens→prod z) in
+  let G ∷ ♭A ⨂ B → ♭A ⨂ B = λ z . z in
+  let p ∷ (u : ♭A) → Tensor.curry-right' {♭A} {B} {♭A ⨂ B} F u ≡ Tensor.curry-right' {♭A} {B} {♭A ⨂ B} G u = fun 𝄫a → refl in
+  happly (Tensor.tens-extᵣ {♭A} {B} {♭A ⨂ B} F G (funext-htpy {♭A} {λ _ . B →ᵣ ♭A ⨂ B} _ _ p)) x
+
 flat-tens-prod-l ∷ {A B ∷ U} → ♭A ⨂ B ≃ ♭A × B
 flat-tens-prod-l {A} {B} =
-  let f ∷ ♭A ⨂ B → ♭A × B = tens-to-prod in
-  let g ∷ ♭A × B → ♭A ⨂ B = fun (u , b) →
-    let h : (u : ♭A) → B → ♭A ⨂ B = fun 𝄫a → fun b → 𝄫a ⊗ b in
-    h u b
-  in
+  let f ∷ ♭A ⨂ B → ♭A × B = Tensor.tens→prod in
+  let g ∷ ♭A × B → ♭A ⨂ B = flat-prod-to-tens-l in
   let fg ∷ (y : ♭A × B) → f (g y) ≡ y = fun (u , b) →
     let h : (u : ♭A) → f (g (u , b)) ≡ (u , b) = fun 𝄫a → refl in
     h u
   in
-  let gf ∷ (x : ♭A ⨂ B) → g (f x) ≡ x = fun (u ⊗ b) →
-    let h : (u : ♭A) → g (f (u ⊗ b)) ≡ (u ⊗ b) = fun 𝄫a → refl in
-    h u
-  in
+  let gf ∷ (x : ♭A ⨂ B) → g (f x) ≡ x = flat-tens-to-prod-to-tens-l in
   (f , (g , fg) , (g , gf))
+
+flat-prod-to-tens-r ∷ {A B ∷ U} → A × ♭B → A ⨂ ♭B
+flat-prod-to-tens-r {A} {B} = fun (a , v) →
+  let h : (v : ♭B) → A → A ⨂ ♭B = fun 𝄫b → fun a → a ⊗ 𝄫b in
+  h v a
+
+-- See flat-tens-to-prod-to-tens-l.
+flat-tens-to-prod-to-tens-r ∷ {A B ∷ U} (x : A ⨂ ♭B) → flat-prod-to-tens-r (Tensor.tens→prod x) ≡ x
+flat-tens-to-prod-to-tens-r {A} {B} x =
+  let F ∷ A ⨂ ♭B → A ⨂ ♭B = λ z . flat-prod-to-tens-r (Tensor.tens→prod z) in
+  let G ∷ A ⨂ ♭B → A ⨂ ♭B = λ z . z in
+  let p ∷ (v : ♭B) → Tensor.curry-left' {A} {♭B} {A ⨂ ♭B} F v ≡ Tensor.curry-left' {A} {♭B} {A ⨂ ♭B} G v = fun 𝄫b → refl in
+  happly (Tensor.tens-extₗ {A} {♭B} {A ⨂ ♭B} F G (funext-htpy {♭B} {λ _ . A →ₗ A ⨂ ♭B} _ _ p)) x
 
 flat-tens-prod-r ∷ {A B ∷ U} → A ⨂ ♭B ≃ A × ♭B
 flat-tens-prod-r {A} {B} =
-  let f ∷ A ⨂ ♭B → A × ♭B = tens-to-prod in
-  let g ∷ A × ♭B → A ⨂ ♭B = fun (a , v) →
-    let h : (v : ♭B) → A → A ⨂ ♭B = fun 𝄫b → fun a → a ⊗ 𝄫b in
-    h v a
-  in
+  let f ∷ A ⨂ ♭B → A × ♭B = Tensor.tens→prod in
+  let g ∷ A × ♭B → A ⨂ ♭B = flat-prod-to-tens-r in
   let fg ∷ (y : A × ♭B) → f (g y) ≡ y = fun (a , v) →
     let h : (v : ♭B) → f (g (a , v)) ≡ (a , v) = fun 𝄫b → refl in
     h v
   in
-  let gf ∷ (x : A ⨂ ♭B) → g (f x) ≡ x = fun (a ⊗ v) →
-    let h : (v : ♭B) → g (f (a ⊗ v)) ≡ (a ⊗ v) = fun 𝄫b → refl in
-    h v
-  in
+  let gf ∷ (x : A ⨂ ♭B) → g (f x) ≡ x = flat-tens-to-prod-to-tens-r in
   (f , (g , fg) , (g , gf))
 
 ---
@@ -373,9 +404,11 @@ flat-pi-to-arrᵣ {A} {B} 𝄫f = 𝄫(λ a . f a)
 flat-arrᵣ-to-pi ∷ {A B ∷ U} → ♭(A →ᵣ B) → ♭(A → B)
 flat-arrᵣ-to-pi {A} {B} 𝄫f = 𝄫(λ a . f a)
 
+private
 flat-pi-arrᵣ-pi ∷ {A B ∷ U} (x : ♭(A → B)) → flat-arrᵣ-to-pi {A} {B} (flat-pi-to-arrᵣ {A} {B} x) ≡ x
 flat-pi-arrᵣ-pi {A} {B} 𝄫f = refl
 
+private
 flat-arrᵣ-pi-arrᵣ ∷ {A B ∷ U} (x : ♭(A →ᵣ B)) → flat-pi-to-arrᵣ {A} {B} (flat-arrᵣ-to-pi {A} {B} x) ≡ x
 flat-arrᵣ-pi-arrᵣ {A} {B} 𝄫f = refl
 
@@ -391,9 +424,11 @@ flat-pi-to-arrₗ {A} {B} 𝄫f = 𝄫(λ a . f a)
 flat-arrₗ-to-pi ∷ {A B ∷ U} → ♭(A →ₗ B) → ♭(A → B)
 flat-arrₗ-to-pi {A} {B} 𝄫f = 𝄫(λ a . f a)
 
+private
 flat-pi-arrₗ-pi ∷ {A B ∷ U} (x : ♭(A → B)) → flat-arrₗ-to-pi {A} {B} (flat-pi-to-arrₗ {A} {B} x) ≡ x
 flat-pi-arrₗ-pi {A} {B} 𝄫f = refl
 
+private
 flat-arrₗ-pi-arrₗ ∷ {A B ∷ U} (x : ♭(A →ₗ B)) → flat-pi-to-arrₗ {A} {B} (flat-arrₗ-to-pi {A} {B} x) ≡ x
 flat-arrₗ-pi-arrₗ {A} {B} 𝄫f = refl
 
@@ -402,3 +437,118 @@ flat-pi≃arrₗ {A} {B} =
   ( flat-pi-to-arrₗ {A} {B}
   , ( (flat-arrₗ-to-pi {A} {B} , flat-arrₗ-pi-arrₗ {A} {B})
     , (flat-arrₗ-to-pi {A} {B} , flat-pi-arrₗ-pi {A} {B}) ) )
+
+---
+--- Crisp currying on global points (crisp currying itself is in Tensor.batt)
+---
+
+-- on global points, currying is an equivalence
+flat-tens-curryᵣ ∷ {T K W ∷ U} → ♭(T → K →ᵣ W) → ♭(T ⨂ K → W)
+flat-tens-curryᵣ {T} {K} {W} 𝄫F = 𝄫(Tensor.tens-uncurry-crispᵣ {T} {K} {W} F)
+
+flat-tens-uncurryᵣ ∷ {T K W ∷ U} → ♭(T ⨂ K → W) → ♭(T → K →ᵣ W)
+flat-tens-uncurryᵣ {T} {K} {W} = flat-map {T ⨂ K → W} {T → K →ᵣ W} (Tensor.curry-right' {T} {K} {W})
+
+is-equiv-flat-tens-curryᵣ ∷ {T K W ∷ U} → is-equiv (flat-tens-curryᵣ {T} {K} {W})
+is-equiv-flat-tens-curryᵣ {T} {K} {W} =
+  ((flat-tens-uncurryᵣ {T} {K} {W} , fun 𝄫G → flat-≡ {T ⨂ K → W} (Tensor.tens-uncurry-curry-crispᵣ {T} {K} {W} G)) ,
+   (flat-tens-uncurryᵣ {T} {K} {W} , fun 𝄫F → refl))
+
+---
+--- ♭ and equivalences
+---
+
+-- ♭ preserves crisp equivalences
+flat-map-equiv ∷ {A B ∷ U} (f ∷ A → B) (e ∷ is-equiv f) → is-equiv (flat-map {A} {B} f)
+flat-map-equiv {A} {B} f e =
+  let s ∷ B → A = section-map f (is-equiv-sec f e) in
+  let ss ∷ (y : B) → f (s y) ≡ y = snd (is-section f) (is-equiv-sec f e) in
+  let r ∷ B → A = retraction-map f (is-equiv-ret f e) in
+  let rr ∷ (x : A) → r (f x) ≡ x = snd (is-retraction f) (is-equiv-ret f e) in
+  ((flat-map {B} {A} s , fun 𝄫y → flat-≡ {B} {f (s y)} {y} (ss y)) ,
+   (flat-map {B} {A} r , fun 𝄫x → flat-≡ {A} {r (f x)} {x} (rr x)))
+
+-- the inverse of flat-sigma-split is an equivalence too
+is-equiv-flat-sigma-unsplit ∷ {A ∷ U} {B ∷ A → U} → is-equiv (flat-sigma-unsplit {A} {B})
+is-equiv-flat-sigma-unsplit {A} {B} =
+  ((flat-sigma-split {A} {B} , flat-sigma-unsplit-split {A} {B}) , (flat-sigma-split {A} {B} , flat-sigma-split-unsplit {A} {B}))
+
+-- ♭ of a map of Σ-types is an equivalence when ♭ of the base map and ♭ of the fibre maps (at crisp
+-- points) are
+flat-Σ-map ∷ {X Y : U} {P : X → U} {Q : Y → U} (F : X → Y) (m : (x : X) → P x → Q (F x)) →
+  (Σ (x : X) . P x) → Σ (y : Y) . Q y
+flat-Σ-map {X} {Y} {P} {Q} F m (x , p) = (F x , m x p)
+
+flat-Σ-map-equiv ∷ {X Y ∷ U} {P ∷ X → U} {Q ∷ Y → U} (F ∷ X → Y) (m ∷ (x : X) → P x → Q (F x)) →
+  is-equiv (flat-map {X} {Y} F) → ((x ∷ X) → is-equiv (flat-map {P x} {Q (F x)} (m x))) →
+  is-equiv (flat-map {Σ (x : X) . P x} {Σ (y : Y) . Q y} (flat-Σ-map {X} {Y} {P} {Q} F m))
+flat-Σ-map-equiv {X} {Y} {P} {Q} F m eF em =
+  let m♭ : (u : ♭X) → flat-fam P u → flat-fam Q (flat-map {X} {Y} F u) = fun 𝄫x → flat-map {P x} {Q (F x)} (m x) in
+  let em♭ : (u : ♭X) → is-equiv (m♭ u) = fun 𝄫x → em x in
+  let T : (Σ (u : ♭X) . flat-fam P u) → Σ (u : ♭X) . flat-fam Q (flat-map {X} {Y} F u) =
+    tot {♭X} {flat-fam P} {λ u . flat-fam Q (flat-map {X} {Y} F u)} m♭ in
+  let eT : is-equiv T = is-equiv-tot {♭X} {flat-fam P} {λ u . flat-fam Q (flat-map {X} {Y} F u)} m♭ em♭ in
+  let B : (Σ (u : ♭X) . flat-fam Q (flat-map {X} {Y} F u)) → Σ (v : ♭Y) . flat-fam Q v =
+    Σ-base (flat-map {X} {Y} F) (flat-fam Q) in
+  let eB : is-equiv B = is-equiv-Σ-base (flat-map {X} {Y} F) eF (flat-fam Q) in
+  let S : (Σ (u : ♭X) . flat-fam P u) → Σ (v : ♭Y) . flat-fam Q v = λ w . B (T w) in
+  let eS : is-equiv S = is-equiv-circ B T eB eT in
+  let C : ♭(Σ (x : X) . P x) → ♭(Σ (y : Y) . Q y) = λ w . flat-sigma-unsplit {Y} {Q} (S (flat-sigma-split {X} {P} w)) in
+  let eC : is-equiv C =
+    is-equiv-circ (flat-sigma-unsplit {Y} {Q}) (λ w . S (flat-sigma-split {X} {P} w)) (is-equiv-flat-sigma-unsplit {Y} {Q})
+      (is-equiv-circ S (flat-sigma-split {X} {P}) eS (snd _ (flat-sigma-equiv {X} {P}))) in
+  is-equiv-htpy {♭(Σ (x : X) . P x)} {♭(Σ (y : Y) . Q y)} {C} {flat-map {Σ (x : X) . P x} {Σ (y : Y) . Q y} (flat-Σ-map {X} {Y} {P} {Q} F m)}
+    (fun 𝄫w →
+      let h : (w ∷ Σ (x : X) . P x) → C 𝄫w ≡ flat-map {Σ (x : X) . P x} {Σ (y : Y) . Q y} (flat-Σ-map {X} {Y} {P} {Q} F m) 𝄫w =
+        fun (x , p) → refl in
+      h w)
+    eC
+
+-- ♭ of cong φ, on paths between crisp points, is an equivalence when ♭ of φ is
+private
+flat-cong-htpy ∷ {Z W ∷ U} (φ ∷ Z → W) {z ∷ Z} {z' ∷ Z} (p ∷ z ≡ z') →
+  flat-encode {W} 𝄫(φ z) 𝄫(φ z') (cong (flat-map {Z} {W} φ) (flat-decode {Z} 𝄫z 𝄫z' 𝄫p)) ≡ 𝄫(cong φ p)
+flat-cong-htpy {Z} {W} φ {z} refl = refl
+
+flat-cong-equiv ∷ {Z W ∷ U} (φ ∷ Z → W) → is-equiv (flat-map {Z} {W} φ) → (z z' ∷ Z) →
+  is-equiv (flat-map {z ≡ z'} {φ z ≡ φ z'} (cong φ {z} {z'}))
+flat-cong-equiv {Z} {W} φ eφ z z' =
+  let D : ♭(z ≡ z') → 𝄫z ≡ 𝄫z' = flat-decode {Z} 𝄫z 𝄫z' in
+  let A : 𝄫z ≡ 𝄫z' → 𝄫(φ z) ≡ 𝄫(φ z') = cong (flat-map {Z} {W} φ) {𝄫z} {𝄫z'} in
+  let E : 𝄫(φ z) ≡ 𝄫(φ z') → ♭(φ z ≡ φ z') = flat-encode {W} 𝄫(φ z) 𝄫(φ z') in
+  let eD : is-equiv D = flat-id-inv {Z} {z} {z'} in
+  let eA : is-equiv A = ap-equiv (flat-map {Z} {W} φ) eφ 𝄫z 𝄫z' in
+  let eE : is-equiv E = snd _ (flat-id {W} {φ z} {φ z'}) in
+  is-equiv-htpy {♭(z ≡ z')} {♭(φ z ≡ φ z')} {λ q . E (A (D q))} {flat-map {z ≡ z'} {φ z ≡ φ z'} (cong φ {z} {z'})}
+    (fun 𝄫p → flat-cong-htpy {Z} {W} φ {z} {z'} p)
+    (is-equiv-circ E (λ q . A (D q)) eE (is-equiv-circ A D eA eD))
+
+is-equiv-flat-tens-uncurryᵣ ∷ {T K W ∷ U} → is-equiv (flat-tens-uncurryᵣ {T} {K} {W})
+is-equiv-flat-tens-uncurryᵣ {T} {K} {W} =
+  ((flat-tens-curryᵣ {T} {K} {W} , fun 𝄫F → refl) ,
+   (flat-tens-curryᵣ {T} {K} {W} , fun 𝄫G → flat-≡ {T ⨂ K → W} (Tensor.tens-uncurry-curry-crispᵣ {T} {K} {W} G)))
+
+flat-tens-curryₗ ∷ {A B W ∷ U} → ♭(B → A →ₗ W) → ♭(A ⨂ B → W)
+flat-tens-curryₗ {A} {B} {W} 𝄫F = 𝄫(Tensor.tens-uncurry-crispₗ {A} {B} {W} F)
+
+flat-tens-uncurryₗ ∷ {A B W ∷ U} → ♭(A ⨂ B → W) → ♭(B → A →ₗ W)
+flat-tens-uncurryₗ {A} {B} {W} = flat-map {A ⨂ B → W} {B → A →ₗ W} (Tensor.curry-left' {A} {B} {W})
+
+is-equiv-flat-tens-curryₗ ∷ {A B W ∷ U} → is-equiv (flat-tens-curryₗ {A} {B} {W})
+is-equiv-flat-tens-curryₗ {A} {B} {W} =
+  ((flat-tens-uncurryₗ {A} {B} {W} , fun 𝄫G → flat-≡ {A ⨂ B → W} (Tensor.tens-uncurry-curry-crispₗ {A} {B} {W} G)) ,
+   (flat-tens-uncurryₗ {A} {B} {W} , fun 𝄫F → refl))
+
+is-equiv-flat-tens-uncurryₗ ∷ {A B W ∷ U} → is-equiv (flat-tens-uncurryₗ {A} {B} {W})
+is-equiv-flat-tens-uncurryₗ {A} {B} {W} =
+  ((flat-tens-curryₗ {A} {B} {W} , fun 𝄫F → refl) ,
+   (flat-tens-curryₗ {A} {B} {W} , fun 𝄫G → flat-≡ {A ⨂ B → W} (Tensor.tens-uncurry-curry-crispₗ {A} {B} {W} G)))
+
+-- on crisp paths, oplax currying is lax currying followed by the crisp swap (and conversely)
+cong-curry-swapₗᵣ ∷ {T X Y ∷ U} {φ₀ φ₁ ∷ T ⨂ X → Y} (p ∷ φ₀ ≡ φ₁) →
+  cong (Tensor.curry-right' {T} {X} {Y}) p ≡ crisp-cong {X → T →ₗ Y} {T → X →ᵣ Y} (crisp-swapₗᵣ {X} {T} {Y}) (cong (Tensor.curry-left' {T} {X} {Y}) p)
+cong-curry-swapₗᵣ {T} {X} {Y} {φ₀} refl = refl
+
+cong-curry-swapᵣₗ ∷ {X T Y ∷ U} {φ₀ φ₁ ∷ X ⨂ T → Y} (p ∷ φ₀ ≡ φ₁) →
+  cong (Tensor.curry-left' {X} {T} {Y}) p ≡ crisp-cong {X → T →ᵣ Y} {T → X →ₗ Y} (crisp-swapᵣₗ {X} {T} {Y}) (cong (Tensor.curry-right' {X} {T} {Y}) p)
+cong-curry-swapᵣₗ {X} {T} {Y} {φ₀} refl = refl

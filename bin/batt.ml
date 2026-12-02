@@ -14,10 +14,14 @@ let () =
     (Arg.align
        [
          "-I", Arg.String (fun s -> Common.include_directories_list := s :: !Common.include_directories_list), " Include directory";
+         "--crisp-arrow-target", Arg.Set Common.crisp_arr_target, " Ensure that targets of arrows are crisp";
          "--debug", Arg.Set Common.show_debug, " Show debug messages";
          "--de-bruijn", Arg.Set Common.de_bruijn, " Use de Bruijn indices";
          "--no-colors", Arg.Clear Terminal.enable_colors, " Disable colors";
          "--no-builtins", Arg.Clear Common.builtins, " Disable builtins";
+         "--no-cache", Arg.Clear Common.cache, " Do not use nor write cached modules (.batto files)";
+         "--unsafe-eta", Arg.Set Common.unsafe_eta, " Also use the eta-rule for functions out of tensors, which is not in the paper";
+         "--no-stats", Arg.Clear Common.stats, " Do not display statistics at the end";
        ]
     )
     (fun s -> files := s :: !files) "batt [options] files";
@@ -30,7 +34,8 @@ let () =
          Lang.check_decls_toplevel decls
       ) files;
     Lang.finalize_unify ();
-    Lang.check_meta ()
+    Lang.check_meta ();
+    if !Common.stats then Lang.print_stats ()
   with
   | Failure err ->
     let bt = Printexc.raw_backtrace_to_string @@ Printexc.get_raw_backtrace () in

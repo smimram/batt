@@ -1,0 +1,33 @@
+-- Lax and oplax functions out of Σ-types (rules Σ-Elim/Comp/η^lax and ^oplax).
+
+-- oplax: the body is checked in Γ ⊗ (x : A, y : B x)
+fstᵣ ∷ (A ∷ U) (B ∷ A → U) (C ∷ U) → (k : A →ᵣ C) → (Σ (x : A) . B x) →ᵣ C
+fstᵣ A B C k = λ (x , y) . k x
+
+sndᵣ ∷ (A ∷ U) (B ∷ U) (C ∷ U) → (k : B →ᵣ C) → (A × B) →ᵣ C
+sndᵣ A B C k (x , y) = k y
+
+-- lax: the body is checked in (x : A, y : B x) ⊗ Γ
+fstₗ ∷ (A ∷ U) (B ∷ A → U) (C ∷ U) → (k : A →ₗ C) → (Σ (x : A) . B x) →ₗ C
+fstₗ A B C k = λ (x , y) . k x
+
+sndₗ ∷ (A ∷ U) (B ∷ U) (C ∷ U) → (k : B →ₗ C) → (A × B) →ₗ C
+sndₗ A B C k (x , y) = k y
+
+-- both components may be used by a cartesian function
+both ∷ (A ∷ U) (C ∷ U) → (k : A → A → C) → (A × A) →ᵣ C
+both A C k (x , y) = k x y
+
+-- computation (k is crisp so that it can be used together with the pair)
+fstᵣ-comp ∷ (A ∷ U) (B ∷ A → U) (C ∷ U) (k ∷ A →ᵣ C) (a : A) (b : B a) → fstᵣ A B C k (a , b) ≡ k a
+fstᵣ-comp A B C k a b = refl
+
+fstₗ-comp ∷ (A ∷ U) (B ∷ A → U) (C ∷ U) (k ∷ A →ₗ C) (a : A) (b : B a) → fstₗ A B C k (a , b) ≡ k a
+fstₗ-comp A B C k a b = refl
+
+-- η
+etaᵣ ∷ (A ∷ U) (B ∷ A → U) (C ∷ U) (f : (Σ (x : A) . B x) →ᵣ C) → f ≡ (λ (x , y) . f (x , y))
+etaᵣ A B C f = refl
+
+etaₗ ∷ (A ∷ U) (B ∷ A → U) (C ∷ U) (f : (Σ (x : A) . B x) →ₗ C) → f ≡ (λ (x , y) . f (x , y))
+etaₗ A B C f = refl

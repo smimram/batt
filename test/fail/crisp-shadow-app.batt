@@ -1,0 +1,10 @@
+-- Same as crisp-shadow.batt, for the argument of a crisp function.
+
+g ∷ bool
+g = true
+
+h ∷ (b ∷ bool) → bool
+h b = b
+
+f ∷ (g : ℕ) → bool
+f g = h g

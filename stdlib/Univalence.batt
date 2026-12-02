@@ -10,7 +10,7 @@ open import Equivalence
 equiv-eq ∷ {A B : U} → A ≡ B → equiv A B
 equiv-eq {A} refl = id-equiv A
 
-postulate univalence ∷ (A B : U) → is-equiv equiv-eq
+postulate univalence ∷ (A B : U) → is-equiv (equiv-eq {A} {B})
 
 -- transporting along a path lifts to identity types
 cong-equiv-eq ∷ {A B : U} (P : A ≡ B) (x y : A) → is-equiv (cong (map-equiv (equiv-eq P)) {x} {y})
@@ -37,6 +37,7 @@ post-equiv {A} {B} f e X =
   k (is-equiv-sec equiv-eq (univalence A B))
 
 -- contractibility of postcomposition with the map coming from an equality
+private
 post-contr-eq ∷ {A B : U} (P : A ≡ B) (X : U) → is-contr-map (post {X} (map-equiv (equiv-eq P)))
 post-contr-eq {A} refl X = fun y → is-contr-sing' y
 
@@ -48,50 +49,52 @@ post-contr {A} {B} f e X =
   in
   k (is-equiv-sec equiv-eq (univalence A B))
 
--- r-postcomposition with the map of a crisp path is an equivalence (uses crisp path induction)
-postᵣ-equiv-eq ∷ (A ∷ U) {X Y ∷ U} (P ∷ X ≡ Y) → is-equiv (postᵣ {A} (map-equiv (equiv-eq P)))
+-- r-postcomposition with the map of a path is an equivalence
+postᵣ-equiv-eq ∷ (A ∷ U) {X Y : U} (P : X ≡ Y) → is-equiv (postᵣ {A} (map-equiv (equiv-eq P)))
 postᵣ-equiv-eq A {X} refl = is-equiv-id (A →ᵣ X)
 
--- l-postcomposition with the map of a crisp path is an equivalence (uses crisp path induction)
-postₗ-equiv-eq ∷ (A ∷ U) {X Y ∷ U} (P ∷ X ≡ Y) → is-equiv (postₗ {A} (map-equiv (equiv-eq P)))
+-- l-postcomposition with the map of a path is an equivalence
+postₗ-equiv-eq ∷ (A ∷ U) {X Y : U} (P : X ≡ Y) → is-equiv (postₗ {A} (map-equiv (equiv-eq P)))
 postₗ-equiv-eq A {X} refl = is-equiv-id (A →ₗ X)
 
--- by univalence, r-postcomposition with a crisp equivalence is an equivalence
-postᵣ-equiv ∷ (A ∷ U) {X Y ∷ U} (f ∷ X → Y) (e ∷ is-equiv f) → is-equiv (postᵣ {A} f)
+-- by univalence, r-postcomposition with an equivalence is an equivalence
+postᵣ-equiv ∷ (A ∷ U) {X Y : U} (f : X → Y) (e : is-equiv f) → is-equiv (postᵣ {A} f)
 postᵣ-equiv A {X} {Y} f e =
-  let k : (s ∷ section (equiv-eq {X} {Y})) → is-equiv (postᵣ {A} f) = fun (ua , uae) →
+  let k : section (equiv-eq {X} {Y}) → is-equiv (postᵣ {A} f) = fun (ua , uae) →
     subst {X → Y} (fun g → is-equiv (postᵣ {A} g)) (cong map-equiv (uae (f , e))) (postᵣ-equiv-eq A (ua (f , e)))
   in
   k (is-equiv-sec equiv-eq (univalence X Y))
 
--- r-postcomposition with the map of a crisp path has contractible fibers (crisp path induction)
-postᵣ-contr-eq ∷ (A ∷ U) {X Y ∷ U} (P ∷ X ≡ Y) → is-contr-map (postᵣ {A} (map-equiv (equiv-eq P)))
+-- r-postcomposition with the map of a path has contractible fibers
+private
+postᵣ-contr-eq ∷ (A ∷ U) {X Y : U} (P : X ≡ Y) → is-contr-map (postᵣ {A} (map-equiv (equiv-eq P)))
 postᵣ-contr-eq A {X} refl = fun y → is-contr-sing' y
 
--- by univalence, r-postcomposition with a crisp equivalence has contractible fibers
-postᵣ-contr ∷ (A ∷ U) {X Y ∷ U} (f ∷ X → Y) (e ∷ is-equiv f) → is-contr-map (postᵣ {A} f)
+-- by univalence, r-postcomposition with an equivalence has contractible fibers
+postᵣ-contr ∷ (A ∷ U) {X Y : U} (f : X → Y) (e : is-equiv f) → is-contr-map (postᵣ {A} f)
 postᵣ-contr A {X} {Y} f e =
-  let k : (s ∷ section (equiv-eq {X} {Y})) → is-contr-map (postᵣ {A} f) = fun (ua , uae) →
+  let k : section (equiv-eq {X} {Y}) → is-contr-map (postᵣ {A} f) = fun (ua , uae) →
     subst {X → Y} (fun g → is-contr-map (postᵣ {A} g)) (cong map-equiv (uae (f , e))) (postᵣ-contr-eq A (ua (f , e)))
   in
   k (is-equiv-sec equiv-eq (univalence X Y))
 
--- by univalence, l-postcomposition with a crisp equivalence is an equivalence
-postₗ-equiv ∷ (A ∷ U) {X Y ∷ U} (f ∷ X → Y) (e ∷ is-equiv f) → is-equiv (postₗ {A} f)
+-- by univalence, l-postcomposition with an equivalence is an equivalence
+postₗ-equiv ∷ (A ∷ U) {X Y : U} (f : X → Y) (e : is-equiv f) → is-equiv (postₗ {A} f)
 postₗ-equiv A {X} {Y} f e =
-  let k : (s ∷ section (equiv-eq {X} {Y})) → is-equiv (postₗ {A} f) = fun (ua , uae) →
+  let k : section (equiv-eq {X} {Y}) → is-equiv (postₗ {A} f) = fun (ua , uae) →
     subst {X → Y} (fun g → is-equiv (postₗ {A} g)) (cong map-equiv (uae (f , e))) (postₗ-equiv-eq A (ua (f , e)))
   in
   k (is-equiv-sec equiv-eq (univalence X Y))
 
--- l-postcomposition with the map of a crisp path has contractible fibers (crisp path induction)
-postₗ-contr-eq ∷ (A ∷ U) {X Y ∷ U} (P ∷ X ≡ Y) → is-contr-map (postₗ {A} (map-equiv (equiv-eq P)))
+-- l-postcomposition with the map of a path has contractible fibers
+private
+postₗ-contr-eq ∷ (A ∷ U) {X Y : U} (P : X ≡ Y) → is-contr-map (postₗ {A} (map-equiv (equiv-eq P)))
 postₗ-contr-eq A {X} refl = fun y → is-contr-sing' y
 
--- by univalence, l-postcomposition with a crisp equivalence has contractible fibers
-postₗ-contr ∷ (A ∷ U) {X Y ∷ U} (f ∷ X → Y) (e ∷ is-equiv f) → is-contr-map (postₗ {A} f)
+-- by univalence, l-postcomposition with an equivalence has contractible fibers
+postₗ-contr ∷ (A ∷ U) {X Y : U} (f : X → Y) (e : is-equiv f) → is-contr-map (postₗ {A} f)
 postₗ-contr A {X} {Y} f e =
-  let k : (s ∷ section (equiv-eq {X} {Y})) → is-contr-map (postₗ {A} f) = fun (ua , uae) →
+  let k : section (equiv-eq {X} {Y}) → is-contr-map (postₗ {A} f) = fun (ua , uae) →
     subst {X → Y} (fun g → is-contr-map (postₗ {A} g)) (cong map-equiv (uae (f , e))) (postₗ-contr-eq A (ua (f , e)))
   in
   k (is-equiv-sec equiv-eq (univalence X Y))

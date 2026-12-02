@@ -8,8 +8,8 @@
 --
 --   internal : (Δⁿ_{𝐚,𝐛} → X)  → (Sp_{n,𝐚,𝐛} → X)       any X
 --   flat     : ♭(Δⁿ_{𝐚,𝐛} → X) → ♭(Sp_{n,𝐚,𝐛} → X)     crisp X (global locality)
---   oplax    : (Δⁿ_{𝐚,𝐛} →ᵣ X) → (Sp_{n,𝐚,𝐛} →ᵣ X)     crisp X
---   lax      : (Δⁿ_{𝐚,𝐛} →ₗ X) → (Sp_{n,𝐚,𝐛} →ₗ X)     crisp X
+--   oplax    : (Δⁿ_{𝐚,𝐛} →ᵣ X) → (Sp_{n,𝐚,𝐛} →ᵣ X)     any X
+--   lax      : (Δⁿ_{𝐚,𝐛} →ₗ X) → (Sp_{n,𝐚,𝐛} →ₗ X)     any X
 --
 -- Expected relations: internal ⇒ flat, flat ⇔ lax and oplax;
 -- flat ⇒ internal should follow from an axiom characterizing → maps as a subtype of →ᵣ/→ₗ maps.
@@ -19,26 +19,26 @@ open import Stdlib
 open import Spine
 
 -- the thickened spine inclusion ι_{𝐚,𝐛} : Sp_{n,𝐚,𝐛} → Δⁿ_{𝐚,𝐛}
-thick-incl ∷ (a ∷ List ℕ) (n ∷ ℕ) (b ∷ List ℕ) → thick-spine a n b → thick-simplex a n b
+thick-incl ∷ (a ∷ list ℕ) (n ∷ ℕ) (b ∷ list ℕ) → thick-spine a n b → thick-simplex a n b
 thick-incl = thick-spine→thick-simplex
 
 --
 -- Restriction along ι, for each kind of arrow
 --
 
-segal-restr ∷ (a ∷ List ℕ) (n ∷ ℕ) (b ∷ List ℕ) (X : U) → (thick-simplex a n b → X) → (thick-spine a n b → X)
+segal-restr ∷ (a ∷ list ℕ) (n ∷ ℕ) (b ∷ list ℕ) (X : U) → (thick-simplex a n b → X) → (thick-spine a n b → X)
 segal-restr a n b X g = pre (thick-spine a n b) g (thick-incl a n b)
 
-segal-restr-flat ∷ (a ∷ List ℕ) (n ∷ ℕ) (b ∷ List ℕ) (X ∷ U) → ♭(thick-simplex a n b → X) → ♭(thick-spine a n b → X)
-segal-restr-flat a n b X = flat-map (segal-restr a n b X)
+segal-restr♭ ∷ (a ∷ list ℕ) (n ∷ ℕ) (b ∷ list ℕ) (X ∷ U) → ♭(thick-simplex a n b → X) → ♭(thick-spine a n b → X)
+segal-restr♭ a n b X = flat-map (segal-restr a n b X)
 
-segal-restrᵣ ∷ (a ∷ List ℕ) (n ∷ ℕ) (b ∷ List ℕ) (X ∷ U) → (thick-simplex a n b →ᵣ X) → (thick-spine a n b →ᵣ X)
+segal-restrᵣ ∷ (a ∷ list ℕ) (n ∷ ℕ) (b ∷ list ℕ) (X : U) → (thick-simplex a n b →ᵣ X) → (thick-spine a n b →ᵣ X)
 segal-restrᵣ a n b X g =
   -- a crisp name for ι, so that the oplax application shares no free variable with its function
   let ι ∷ thick-spine a n b → thick-simplex a n b = thick-incl a n b in
   preᵣ {thick-spine a n b} g ι
 
-segal-restrₗ ∷ (a ∷ List ℕ) (n ∷ ℕ) (b ∷ List ℕ) (X ∷ U) → (thick-simplex a n b →ₗ X) → (thick-spine a n b →ₗ X)
+segal-restrₗ ∷ (a ∷ list ℕ) (n ∷ ℕ) (b ∷ list ℕ) (X : U) → (thick-simplex a n b →ₗ X) → (thick-spine a n b →ₗ X)
 segal-restrₗ a n b X g =
   -- a crisp name for ι, so that the lax application shares no free variable with its function
   let ι ∷ thick-spine a n b → thick-simplex a n b = thick-incl a n b in
@@ -50,22 +50,22 @@ segal-restrₗ a n b X g =
 
 -- internal Segalness: X is local, as a type, against every thickened spine inclusion
 is-segal ∷ (X : U) → U
-is-segal X = (a ∷ List ℕ) (n ∷ ℕ) (b ∷ List ℕ) →
+is-segal X = (a ∷ list ℕ) (n ∷ ℕ) (b ∷ list ℕ) →
   is-equiv {thick-simplex a n b → X} {thick-spine a n b → X} (segal-restr a n b X)
 
 -- ♭-Segalness (global locality): only the global maps out of the shapes are tested
-is-segal-flat ∷ (X ∷ U) → U
-is-segal-flat X = (a ∷ List ℕ) (n ∷ ℕ) (b ∷ List ℕ) →
-  is-equiv {♭(thick-simplex a n b → X)} {♭(thick-spine a n b → X)} (segal-restr-flat a n b X)
+is-segal♭ ∷ (X ∷ U) → U
+is-segal♭ X = (a ∷ list ℕ) (n ∷ ℕ) (b ∷ list ℕ) →
+  is-equiv {♭(thick-simplex a n b → X)} {♭(thick-spine a n b → X)} (segal-restr♭ a n b X)
 
 -- oplax Segalness: restriction of oplax maps out of the shapes is an equivalence
-is-segalᵣ ∷ (X ∷ U) → U
-is-segalᵣ X = (a ∷ List ℕ) (n ∷ ℕ) (b ∷ List ℕ) →
+is-segalᵣ ∷ (X : U) → U
+is-segalᵣ X = (a ∷ list ℕ) (n ∷ ℕ) (b ∷ list ℕ) →
   is-equiv {thick-simplex a n b →ᵣ X} {thick-spine a n b →ᵣ X} (segal-restrᵣ a n b X)
 
 -- lax Segalness: restriction of lax maps out of the shapes is an equivalence
-is-segalₗ ∷ (X ∷ U) → U
-is-segalₗ X = (a ∷ List ℕ) (n ∷ ℕ) (b ∷ List ℕ) →
+is-segalₗ ∷ (X : U) → U
+is-segalₗ X = (a ∷ list ℕ) (n ∷ ℕ) (b ∷ list ℕ) →
   is-equiv {thick-simplex a n b →ₗ X} {thick-spine a n b →ₗ X} (segal-restrₗ a n b X)
 
 --
@@ -74,12 +74,12 @@ is-segalₗ X = (a ∷ List ℕ) (n ∷ ℕ) (b ∷ List ℕ) →
 -- the unit laws ⊤ ⊗ (− ⊗ ⊤) ≃ −, along which precomposition is an equivalence (preᵣ-equiv).
 --
 
-spine-restrᵣ ∷ (n ∷ ℕ) (X ∷ U) → (simplex n →ᵣ X) → (spine n →ᵣ X)
+spine-restrᵣ ∷ (n ∷ ℕ) (X : U) → (simplex n →ᵣ X) → (spine n →ᵣ X)
 spine-restrᵣ n X Ψ =
   let ι ∷ spine n → simplex n = spine→simplex n in
   preᵣ {spine n} {simplex n} {X} Ψ ι
 
-is-segalᵣ-unthick ∷ (X ∷ U) → is-segalᵣ X → (n ∷ ℕ) → is-equiv (spine-restrᵣ n X)
+is-segalᵣ-unthick ∷ (X : U) → is-segalᵣ X → (n ∷ ℕ) → is-equiv (spine-restrᵣ n X)
 is-segalᵣ-unthick X s n =
   let u ∷ thick-simplex nil n nil → simplex n = thicken-unit {simplex n} in
   let c ∷ spine n → thick-spine nil n nil = thicken-counit {spine n} in
@@ -107,26 +107,29 @@ is-segalᵣ-unthick X s n =
 -- currying thickened shapes
 --
 
-cur2 ∷ {Q S G T ∷ U} → (Q ⨂ (S ⨂ G) →ᵣ T) → (Q →ᵣ S →ᵣ G →ᵣ T)
-cur2 {Q} {S} {G} {T} f = postᵣ {Q} {S ⨂ G →ᵣ T} {S →ᵣ G →ᵣ T} (tens-curry-right {S} {G} {T}) (tens-curry-right {Q} {S ⨂ G} {T} f)
+cur2 ∷ {Q S G ∷ U} {T : U} → (Q ⨂ (S ⨂ G) →ᵣ T) → (Q →ᵣ S →ᵣ G →ᵣ T)
+cur2 {Q} {S} {G} {T} f = postᵣ {Q} {S ⨂ G →ᵣ T} {S →ᵣ G →ᵣ T} (Tensor.curry-right {S} {G} {T}) (Tensor.curry-right {Q} {S ⨂ G} {T} f)
 
 is-equiv-cur2 ∷ {Q S G T ∷ U} → is-equiv (cur2 {Q} {S} {G} {T})
 is-equiv-cur2 {Q} {S} {G} {T} =
-  is-equiv-circ (postᵣ {Q} {S ⨂ G →ᵣ T} {S →ᵣ G →ᵣ T} (tens-curry-right {S} {G} {T})) (tens-curry-right {Q} {S ⨂ G} {T})
-    (postᵣ-equiv Q {S ⨂ G →ᵣ T} {S →ᵣ G →ᵣ T} (tens-curry-right {S} {G} {T}) (snd _ (tens-curry-equiv-right {S} {G} {T})))
-    (snd _ (tens-curry-equiv-right {Q} {S ⨂ G} {T}))
+  is-equiv-circ (postᵣ {Q} {S ⨂ G →ᵣ T} {S →ᵣ G →ᵣ T} (Tensor.curry-right {S} {G} {T})) (Tensor.curry-right {Q} {S ⨂ G} {T})
+    (postᵣ-equiv Q {S ⨂ G →ᵣ T} {S →ᵣ G →ᵣ T} (Tensor.curry-right {S} {G} {T}) (snd _ (Tensor.curry-equiv-right {S} {G} {T})))
+    (snd _ (Tensor.curry-equiv-right {Q} {S ⨂ G} {T}))
 
 -- the restriction along a map of the middle factor, curried
-cur-restr ∷ {Q S S' T ∷ U} (ι ∷ S' → S) → (Q →ᵣ S →ᵣ T) → (Q →ᵣ S' →ᵣ T)
+private
+cur-restr ∷ {Q S S' ∷ U} {T : U} (ι ∷ S' → S) → (Q →ᵣ S →ᵣ T) → (Q →ᵣ S' →ᵣ T)
 cur-restr {Q} {S} {S'} {T} ι k q s = k q (ι s)
 
-cur-segal-restr ∷ (a ∷ List ℕ) (n ∷ ℕ) (b ∷ List ℕ) (X ∷ U) (f : thick-simplex a n b →ᵣ X) →
+private
+cur-segal-restr ∷ (a ∷ list ℕ) (n ∷ ℕ) (b ∷ list ℕ) (X : U) (f : thick-simplex a n b →ᵣ X) →
   cur2 {grid a} {spine n} {grid b} {X} (segal-restrᵣ a n b X f)
     ≡ cur-restr {grid a} {simplex n} {spine n} {grid b →ᵣ X} (spine→simplex n) (cur2 {grid a} {simplex n} {grid b} {X} f)
 cur-segal-restr a n b X f = refl
 
--- postcomposition with a crisp equivalence of the target
-cur-restr-equiv ∷ {Q S S' ∷ U} (ι ∷ S' → S) {T T' ∷ U} (h ∷ T → T') (eh ∷ is-equiv h) →
+-- postcomposition with an equivalence of the target
+private
+cur-restr-equiv ∷ {Q S S' ∷ U} (ι ∷ S' → S) {T T' : U} (h : T → T') (eh : is-equiv h) →
   is-equiv (cur-restr {Q} {S} {S'} {T} ι) → is-equiv (cur-restr {Q} {S} {S'} {T'} ι)
 cur-restr-equiv {Q} {S} {S'} ι {T} {T'} h eh e =
   is-equiv-conj (cur-restr {Q} {S} {S'} {T} ι) (cur-restr {Q} {S} {S'} {T'} ι)
@@ -137,34 +140,12 @@ cur-restr-equiv {Q} {S} {S'} ι {T} {T'} h eh e =
     e
 
 --
--- The interval as the 1-simplex
---
-
-𝕀→simplex-1 ∷ 𝕀 → simplex 1
-𝕀→simplex-1 t = ((t , tt) , tt)
-
-simplex-1→𝕀 ∷ simplex 1 → 𝕀
-simplex-1→𝕀 x = Product.fst {𝕀} {⊤} (fst (is-sorted 0) x)
-
-simplex-1-eta-aux ∷ (t : 𝕀) (u v : ⊤) → ((t , tt) , tt) ≡{simplex 1} ((t , u) , v)
-simplex-1-eta-aux t = λ tt . λ tt . refl
-
-simplex-1-eta' ∷ (c : 𝕀 × ⊤) (v : ⊤) → 𝕀→simplex-1 (simplex-1→𝕀 (c , v)) ≡ (c , v)
-simplex-1-eta' (t , u) v = simplex-1-eta-aux t u v
-
-simplex-1-eta ∷ (x : simplex 1) → 𝕀→simplex-1 (simplex-1→𝕀 x) ≡ x
-simplex-1-eta (c , v) = simplex-1-eta' c v
-
-is-equiv-𝕀→simplex-1 ∷ is-equiv 𝕀→simplex-1
-is-equiv-𝕀→simplex-1 = ((simplex-1→𝕀 , simplex-1-eta) , (simplex-1→𝕀 , λ t . refl))
-
---
 -- Arrow types are oplax-Segal
 --
 
 is-segal-arrᵣ ∷ {A ∷ U} → is-segalᵣ A → is-segalᵣ (arrᵣ A)
 is-segal-arrᵣ {A} sA a n b =
-  let c ∷ List ℕ = cons 1 b in
+  let c ∷ list ℕ = cons 1 b in
   let ι ∷ spine n → simplex n = spine→simplex n in
   -- grid c is grid b ⨂ simplex 1, judgmentally
   let e2 : is-equiv (cur-restr {grid a} {simplex n} {spine n} {grid b ⨂ simplex 1 →ᵣ A} ι) =
@@ -174,12 +155,12 @@ is-segal-arrᵣ {A} sA a n b =
       (sA a n c) in
   let e3 : is-equiv (cur-restr {grid a} {simplex n} {spine n} {grid b →ᵣ simplex 1 →ᵣ A} ι) =
     cur-restr-equiv {grid a} {simplex n} {spine n} ι {grid b ⨂ simplex 1 →ᵣ A} {grid b →ᵣ simplex 1 →ᵣ A}
-      (tens-curry-right {grid b} {simplex 1} {A}) (snd _ (tens-curry-equiv-right {grid b} {simplex 1} {A})) e2 in
+      (Tensor.curry-right {grid b} {simplex 1} {A}) (snd _ (Tensor.curry-equiv-right {grid b} {simplex 1} {A})) e2 in
   let e4 : is-equiv (cur-restr {grid a} {simplex n} {spine n} {grid b →ᵣ arrᵣ A} ι) =
     cur-restr-equiv {grid a} {simplex n} {spine n} ι {grid b →ᵣ simplex 1 →ᵣ A} {grid b →ᵣ arrᵣ A}
-      (postᵣ {grid b} {simplex 1 →ᵣ A} {𝕀 →ᵣ A} (λ φ . preᵣ {𝕀} {simplex 1} {A} φ 𝕀→simplex-1))
-      (postᵣ-equiv (grid b) {simplex 1 →ᵣ A} {𝕀 →ᵣ A} (λ φ . preᵣ {𝕀} {simplex 1} {A} φ 𝕀→simplex-1)
-        (preᵣ-equiv 𝕀 (simplex 1) 𝕀→simplex-1 is-equiv-𝕀→simplex-1 A)) e3 in
+      (postᵣ {grid b} {simplex 1 →ᵣ A} {𝕀 →ᵣ A} (λ φ . preᵣ {𝕀} {simplex 1} {A} φ Simplex1.of𝕀))
+      (postᵣ-equiv (grid b) {simplex 1 →ᵣ A} {𝕀 →ᵣ A} (λ φ . preᵣ {𝕀} {simplex 1} {A} φ Simplex1.of𝕀)
+        (preᵣ-equiv 𝕀 (simplex 1) Simplex1.of𝕀 Simplex1.is-equiv-of𝕀 A)) e3 in
   is-equiv-conj' (segal-restrᵣ a n b (arrᵣ A)) (cur-restr {grid a} {simplex n} {spine n} {grid b →ᵣ arrᵣ A} ι)
     (cur2 {grid a} {simplex n} {grid b} {arrᵣ A}) (cur2 {grid a} {spine n} {grid b} {arrᵣ A})
     (λ f . refl) (is-equiv-cur2 {grid a} {simplex n} {grid b} {arrᵣ A}) (is-equiv-cur2 {grid a} {spine n} {grid b} {arrᵣ A})
