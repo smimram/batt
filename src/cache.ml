@@ -52,13 +52,21 @@ let forget m =
 (** Raised when a module cannot be cached. *)
 exception Not_cacheable of string
 
+(** Options which change what is accepted, so that modules checked with other ones cannot be reused. *)
+let options () =
+  String.concat ", " @@ List.filter_map (fun (b, s) -> if b then Some s else None)
+    [
+      !Common.unsafe_eta, "unsafe-eta";
+      !Common.crisp_arr_target, "crisp-arrow-target";
+    ]
+
 let write_header oc h =
   let p fmt = Printf.fprintf oc fmt in
   p "batto: %s\n" version;
   p "batt: %s\n" (Lazy.force binary);
   p "ocaml: %s\n" Sys.ocaml_version;
   p "builtins: %b\n" !Common.builtins;
-  p "options: %s\n" @@ String.concat ", " @@ List.filter (fun s -> s <> "") [if !Common.unsafe_eta then "unsafe-eta" else ""];
+  p "options: %s\n" (options ());
   p "source: %s\n" h.source;
   p "digest: %s\n" h.digest;
   if h.dependencies = [] then p "dependencies: []\n"
@@ -88,7 +96,7 @@ let parse_header s =
       ) ([], []) (String.split_on_char '\n' s)
   in
   let field k = List.assoc k fields in
-  if field "batto" = version && field "batt" = Lazy.force binary && field "ocaml" = Sys.ocaml_version && field "builtins" = string_of_bool !Common.builtins && field "unsafe-eta" = string_of_bool !Common.unsafe_eta then
+  if field "batto" = version && field "batt" = Lazy.force binary && field "ocaml" = Sys.ocaml_version && field "builtins" = string_of_bool !Common.builtins && field "options" = options () then
     let dependencies = List.rev_map (fun item -> List.assoc "module" item, List.assoc "digest" item) items in
     Some { source = field "source"; digest = field "digest"; dependencies }
   else None
