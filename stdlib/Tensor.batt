@@ -5,6 +5,8 @@
 --
 
 open import Equivalence
+import Unit
+import Funext
 
 fst ∷ {A B ∷ U} → A ⨂ B → A
 fst (a ⊗ b) = a
@@ -24,24 +26,6 @@ counit-left a = (tt ⊗ a)
 unit-counit-left ∷ {A ∷ U} (a : A) → unit-left (counit-left a) ≡ a
 unit-counit-left a = refl
 
--- TODO: the proofs of the postulates below (kept in comments) generalized over a component of a
--- tensor with a cartesian binder of the same name (e.g. (t : ⊤) → … (t ⊗ a) after matching t ⊗ a),
--- which is not well-formed since the binder is not separated from the other component by a tensor.
--- They were only accepted because of a shadowing bug in the checker (see PR #46). They could be
--- proved with dependent lax arrows with non-crisp codomains, or with an in-place elimination of
--- tensors.
-
-postulate counit-unit-left ∷ {A ∷ U} (x : ⊤ ⨂ A) → counit-left (unit-left x) ≡ x
--- counit-unit-left (t ⊗ a) =
---   let f : (t : ⊤) → counit-left (unit-left (t ⊗ a)) ≡ (t ⊗ a) = λ tt → refl in
---   f t
-
-unit-left-equiv ∷ {A ∷ U} → ⊤ ⨂ A ≃ A
-unit-left-equiv =
-  (unit-left ,
-   (counit-left , unit-counit-left) ,
-   (counit-left , counit-unit-left))
-
 unit-right ∷ {A ∷ U} → A ⨂ ⊤ → A
 unit-right (a ⊗ x) = a
 
@@ -50,18 +34,6 @@ counit-right a = a ⊗ tt
 
 unit-counit-right ∷ {A ∷ U} (a : A) → unit-right (counit-right a) ≡ a
 unit-counit-right a = refl
-
--- TODO: see counit-unit-left.
-postulate counit-unit-right ∷ {A ∷ U} (x : A ⨂ ⊤) → counit-right (unit-right x) ≡ x
--- counit-unit-right (a ⊗ t) =
---   let f : (t : ⊤) → counit-right (unit-right (a ⊗ t)) ≡ (a ⊗ t) = λ tt → refl in
---   f t
-
-unit-right-equiv ∷ {A ∷ U} → A ⨂ ⊤ ≃ A
-unit-right-equiv =
-  (unit-right ,
-   (counit-right , unit-counit-right) ,
-   (counit-right , counit-unit-right))
 
 assoc ∷ {A B C ∷ U} → (A ⨂ B) ⨂ C → A ⨂ (B ⨂ C)
 assoc {A} {B} {C} (ab ⊗ c) =
@@ -72,26 +44,6 @@ coassoc ∷ {A B C ∷ U} → A ⨂ (B ⨂ C) → (A ⨂ B) ⨂ C
 coassoc {A} {B} {C} (a ⊗ bc) =
   let f ∷ B ⨂ C → A →ₗ (A ⨂ B) ⨂ C = fun (b ⊗ c) a → (a ⊗ b) ⊗ c in
   f bc a
-
--- TODO: see counit-unit-left.
-postulate assoc-coassoc ∷ {A B C ∷ U} (y : A ⨂ (B ⨂ C)) → assoc (coassoc y) ≡ y
--- assoc-coassoc (a ⊗ w) =
---   let h : (w : B ⨂ C) → assoc (coassoc (a ⊗ w)) ≡ (a ⊗ w) = fun (b ⊗ c) → refl in
---   h w
-
--- TODO: see counit-unit-left.
-postulate coassoc-assoc ∷ {A B C ∷ U} (x : (A ⨂ B) ⨂ C) → coassoc (assoc x) ≡ x
--- coassoc-assoc (u ⊗ c) =
---   let h : (u : A ⨂ B) → coassoc (assoc (u ⊗ c)) ≡ (u ⊗ c) = fun (a ⊗ b) → refl in
---   h u
-
-assoc-equiv ∷ {A B C ∷ U} → (A ⨂ B) ⨂ C ≃ A ⨂ (B ⨂ C)
-assoc-equiv {A} {B} {C} =
-  let f ∷ (A ⨂ B) ⨂ C → A ⨂ (B ⨂ C) = assoc in
-  let g ∷ A ⨂ (B ⨂ C) → (A ⨂ B) ⨂ C = coassoc in
-  let fg ∷ (y : A ⨂ (B ⨂ C)) → f (g y) ≡ y = assoc-coassoc in
-  let gf ∷ (x : (A ⨂ B) ⨂ C) → g (f x) ≡ x = coassoc-assoc in
-  (f , (g , fg) , (g , gf))
 
 map ∷ {A B C D ∷ U} (f ∷ A → B) (g ∷ C → D) → A ⨂ C → B ⨂ D
 map f g (a ⊗ c) = (f(a) ⊗ g(c))
@@ -156,6 +108,106 @@ curry-right' f a b = f (a ⊗ b)
 
 -- uncurry-right ∷ {A B C ∷ U} → (A → B →ᵣ C) → (A ⨂ B → C)
 -- uncurry-right f (a ⊗ b) = f a b
+
+--- Crisp currying
+
+-- oplax crisp currying: a crisp T → (K →ᵣ W) is a cartesian map T ⨂ K → W (only for a crisp F: F is used across ⊗)
+tens-uncurry-crispᵣ ∷ {T K W ∷ U} (F ∷ T → K →ᵣ W) → T ⨂ K → W
+tens-uncurry-crispᵣ {T} {K} {W} F (t ⊗ k) = F t k
+
+-- the two round trips
+tens-curry-uncurry-crispᵣ ∷ {T K W ∷ U} (F ∷ T → K →ᵣ W) → curry-right' {T} {K} {W} (tens-uncurry-crispᵣ {T} {K} {W} F) ≡ F
+tens-curry-uncurry-crispᵣ {T} {K} {W} F = refl
+
+tens-uncurry-curry-crispᵣ ∷ {T K W ∷ U} (G ∷ T ⨂ K → W) → tens-uncurry-crispᵣ {T} {K} {W} (curry-right' {T} {K} {W} G) ≡ G
+tens-uncurry-curry-crispᵣ {T} {K} {W} G =
+  Funext.funext-htpy {T ⨂ K} {λ _ . W} (tens-uncurry-crispᵣ {T} {K} {W} (curry-right' {T} {K} {W} G)) G
+    (λ z . let h : (z : T ⨂ K) → tens-uncurry-crispᵣ {T} {K} {W} (curry-right' {T} {K} {W} G) z ≡ G z = fun (t ⊗ k) → refl in h z)
+
+-- lax crisp currying: a crisp B → (A →ₗ W) is a cartesian map A ⨂ B → W
+tens-uncurry-crispₗ ∷ {A B W ∷ U} (F ∷ B → A →ₗ W) → A ⨂ B → W
+tens-uncurry-crispₗ {A} {B} {W} F (a ⊗ b) = F b a
+
+tens-curry-uncurry-crispₗ ∷ {A B W ∷ U} (F ∷ B → A →ₗ W) → curry-left' {A} {B} {W} (tens-uncurry-crispₗ {A} {B} {W} F) ≡ F
+tens-curry-uncurry-crispₗ {A} {B} {W} F = refl
+
+tens-uncurry-curry-crispₗ ∷ {A B W ∷ U} (G ∷ A ⨂ B → W) → tens-uncurry-crispₗ {A} {B} {W} (curry-left' {A} {B} {W} G) ≡ G
+tens-uncurry-curry-crispₗ {A} {B} {W} G =
+  Funext.funext-htpy {A ⨂ B} {λ _ . W} (tens-uncurry-crispₗ {A} {B} {W} (curry-left' {A} {B} {W} G)) G
+    (λ z . let h : (z : A ⨂ B) → tens-uncurry-crispₗ {A} {B} {W} (curry-left' {A} {B} {W} G) z ≡ G z = fun (a ⊗ b) → refl in h z)
+
+-- Two crisp maps out of a tensor are equal as soon as their curried versions are. The point is that,
+-- in a curried version, one of the components is a cartesian argument, which can be eliminated with
+-- an arbitrary motive: in a map T ⨂ K → W, a component cannot be eliminated (e.g. by matching
+-- (t ⊗ k) and then generalizing over t with (t : T) → …) since the motive would have to mention
+-- t ⊗ k for a cartesian t, which is not separated from k by a tensor.
+-- NOTE: this could be simplified with dependent lax arrows (with non-crisp codomains): the component
+-- could then be generalized over with a lax binder, e.g. (t : T) →ₗ P (t ⊗ k), and eliminated
+-- directly, without going through currying and function extensionality.
+
+tens-extᵣ ∷ {T K W ∷ U} (F G ∷ T ⨂ K → W) (p ∷ curry-right' {T} {K} {W} F ≡ curry-right' {T} {K} {W} G) → F ≡ G
+tens-extᵣ {T} {K} {W} F G p =
+  trans (sym (tens-uncurry-curry-crispᵣ {T} {K} {W} F))
+    (trans (crisp-cong {T → K →ᵣ W} {T ⨂ K → W} (tens-uncurry-crispᵣ {T} {K} {W}) p) (tens-uncurry-curry-crispᵣ {T} {K} {W} G))
+
+tens-extₗ ∷ {A B W ∷ U} (F G ∷ A ⨂ B → W) (p ∷ curry-left' {A} {B} {W} F ≡ curry-left' {A} {B} {W} G) → F ≡ G
+tens-extₗ {A} {B} {W} F G p =
+  trans (sym (tens-uncurry-curry-crispₗ {A} {B} {W} F))
+    (trans (crisp-cong {B → A →ₗ W} {A ⨂ B → W} (tens-uncurry-crispₗ {A} {B} {W}) p) (tens-uncurry-curry-crispₗ {A} {B} {W} G))
+
+--- Unit and associativity
+
+-- The round trips below are proved with tens-extᵣ/ₗ (see above): we curry so that the component to
+-- eliminate (the unit, or the inner tensor) is a cartesian argument.
+
+counit-unit-left ∷ {A ∷ U} (x : ⊤ ⨂ A) → counit-left (unit-left x) ≡ x
+counit-unit-left {A} x =
+  let F ∷ ⊤ ⨂ A → ⊤ ⨂ A = λ y . counit-left (unit-left y) in
+  let G ∷ ⊤ ⨂ A → ⊤ ⨂ A = λ y . y in
+  let p ∷ (t : ⊤) → curry-right' {⊤} {A} {⊤ ⨂ A} F t ≡ curry-right' {⊤} {A} {⊤ ⨂ A} G t =
+    Unit.ind (λ t . curry-right' {⊤} {A} {⊤ ⨂ A} F t ≡ curry-right' {⊤} {A} {⊤ ⨂ A} G t) refl
+  in
+  happly (tens-extᵣ {⊤} {A} {⊤ ⨂ A} F G (Funext.funext-htpy {⊤} {λ _ . A →ᵣ ⊤ ⨂ A} _ _ p)) x
+
+unit-left-equiv ∷ {A ∷ U} → ⊤ ⨂ A ≃ A
+unit-left-equiv =
+  (unit-left ,
+   (counit-left , unit-counit-left) ,
+   (counit-left , counit-unit-left))
+
+counit-unit-right ∷ {A ∷ U} (x : A ⨂ ⊤) → counit-right (unit-right x) ≡ x
+counit-unit-right {A} x =
+  let F ∷ A ⨂ ⊤ → A ⨂ ⊤ = λ y . counit-right (unit-right y) in
+  let G ∷ A ⨂ ⊤ → A ⨂ ⊤ = λ y . y in
+  let p ∷ (t : ⊤) → curry-left' {A} {⊤} {A ⨂ ⊤} F t ≡ curry-left' {A} {⊤} {A ⨂ ⊤} G t =
+    Unit.ind (λ t . curry-left' {A} {⊤} {A ⨂ ⊤} F t ≡ curry-left' {A} {⊤} {A ⨂ ⊤} G t) refl
+  in
+  happly (tens-extₗ {A} {⊤} {A ⨂ ⊤} F G (Funext.funext-htpy {⊤} {λ _ . A →ₗ A ⨂ ⊤} _ _ p)) x
+
+unit-right-equiv ∷ {A ∷ U} → A ⨂ ⊤ ≃ A
+unit-right-equiv =
+  (unit-right ,
+   (counit-right , unit-counit-right) ,
+   (counit-right , counit-unit-right))
+
+assoc-coassoc ∷ {A B C ∷ U} (y : A ⨂ (B ⨂ C)) → assoc (coassoc y) ≡ y
+assoc-coassoc {A} {B} {C} y =
+  let T ∷ U = A ⨂ (B ⨂ C) in
+  let F ∷ T → T = λ z . assoc (coassoc z) in
+  let G ∷ T → T = λ z . z in
+  let p ∷ (w : B ⨂ C) → curry-left' {A} {B ⨂ C} {T} F w ≡ curry-left' {A} {B ⨂ C} {T} G w = fun (b ⊗ c) → refl in
+  happly (tens-extₗ {A} {B ⨂ C} {T} F G (Funext.funext-htpy {B ⨂ C} {λ _ . A →ₗ T} _ _ p)) y
+
+coassoc-assoc ∷ {A B C ∷ U} (x : (A ⨂ B) ⨂ C) → coassoc (assoc x) ≡ x
+coassoc-assoc {A} {B} {C} x =
+  let T ∷ U = (A ⨂ B) ⨂ C in
+  let F ∷ T → T = λ z . coassoc (assoc z) in
+  let G ∷ T → T = λ z . z in
+  let p ∷ (u : A ⨂ B) → curry-right' {A ⨂ B} {C} {T} F u ≡ curry-right' {A ⨂ B} {C} {T} G u = fun (a ⊗ b) → refl in
+  happly (tens-extᵣ {A ⨂ B} {C} {T} F G (Funext.funext-htpy {A ⨂ B} {λ _ . C →ᵣ T} _ _ p)) x
+
+assoc-equiv ∷ {A B C ∷ U} → (A ⨂ B) ⨂ C ≃ A ⨂ (B ⨂ C)
+assoc-equiv {A} {B} {C} = (assoc , (coassoc , assoc-coassoc) , (coassoc , coassoc-assoc))
 
 --- Distributivity
 

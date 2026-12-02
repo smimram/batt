@@ -21,15 +21,23 @@ private
 susphom-counit-leg-bool ∷ (X' ∷ U⁎⁎) → bool → ⟨ X' ⟩
 susphom-counit-leg-bool X' = Bool.rec (left X') (right X')
 
--- TODO: the proof below (kept in a comment) generalized over b with a cartesian binder of the same
--- name (in the motive of Bool.ind), which is not well-formed since it is not separated from f' by
--- a tensor in f' ⊗ b. It was only accepted because of a shadowing bug in the checker (see PR #46).
--- It could be proved with dependent lax arrows with non-crisp codomains, or with an in-place
--- elimination of booleans.
-postulate susphom-counit-ho-legs ∷ (X' ∷ U⁎⁎) (u : hom' X' ⨂ bool) → susphom-counit-leg-cyl X' (cylbnd-inclusion (hom' X') u) ≡ susphom-counit-leg-bool X' (Tensor.snd u)
--- susphom-counit-ho-legs X' (f' ⊗ b) =
---   Bool.ind (λb. susphom-counit-leg-cyl X' (cylbnd-inclusion (hom' X') (f' ⊗ b)) ≡ susphom-counit-leg-bool X' (Tensor.snd (f' ⊗ b)))
---     (oplax⁎⁎-left {𝕀⁎⁎} f') (oplax⁎⁎-right {𝕀⁎⁎} f') b
+-- We curry so that b is a cartesian argument, which can then be eliminated (see Tensor.tens-extₗ);
+-- the cases are equalities of lax functions, obtained by lax function extensionality.
+-- NOTE: this could be simplified with dependent lax arrows (with non-crisp codomains), by
+-- generalizing over b with a lax binder after matching f' ⊗ b.
+private
+susphom-counit-ho-legs ∷ (X' ∷ U⁎⁎) (u : hom' X' ⨂ bool) → susphom-counit-leg-cyl X' (cylbnd-inclusion (hom' X') u) ≡ susphom-counit-leg-bool X' (Tensor.snd u)
+susphom-counit-ho-legs X' u =
+  let X ∷ U = ⟨ X' ⟩ in
+  let F ∷ hom' X' ⨂ bool → X = λ v . susphom-counit-leg-cyl X' (cylbnd-inclusion (hom' X') v) in
+  let G ∷ hom' X' ⨂ bool → X = λ v . susphom-counit-leg-bool X' (Tensor.snd v) in
+  let H0 ∷ hom' X' →ₗ path X = λ f' . (F (f' ⊗ false) , G (f' ⊗ false) , oplax⁎⁎-left {𝕀⁎⁎} f') in
+  let H1 ∷ hom' X' →ₗ path X = λ f' . (F (f' ⊗ true) , G (f' ⊗ true) , oplax⁎⁎-right {𝕀⁎⁎} f') in
+  let p ∷ (b : bool) → Tensor.curry-left' {hom' X'} {bool} {X} F b ≡ Tensor.curry-left' {hom' X'} {bool} {X} G b =
+    Bool.ind (λ b . Tensor.curry-left' {hom' X'} {bool} {X} F b ≡ Tensor.curry-left' {hom' X'} {bool} {X} G b)
+      (path-eq (funextₗ (hom' X') X H0)) (path-eq (funextₗ (hom' X') X H1))
+  in
+  happly (Tensor.tens-extₗ {hom' X'} {bool} {X} F G (funext-htpy {bool} {λ _ . hom' X' →ₗ X} _ _ p)) u
 
 susphom-counit ∷ (X' ∷ U⁎⁎) → map⁎⁎ (susp' (hom' X')) X'
 susphom-counit X' =
