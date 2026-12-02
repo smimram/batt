@@ -777,8 +777,10 @@ let rec check k env ctx (t:term) (a:value) : term =
         let x1 = V.var k in
         let x2 = V.var (k+1) in
         let k = k+2 in
-        let env = (y,x2)::(x,x1)::env in
-        let ctx = Context.ext ~crispness:c (Context.ext ~crispness:c ctx (List.tl env) x a1) env y (V.capp a2 x1) in
+        let env = (x,x1)::env in
+        let ctx = Context.ext ~crispness:c ctx env x a1 in
+        let env = (y,x2)::env in
+        let ctx = Context.ext ~crispness:c ctx env y (V.capp a2 x1) in
         let t = check k env ctx t (V.capp b (Pair (x1, x2))) in
         Pair_ind (x, y, t)
       | _ -> failwith "pair_ind: type of argument is expected to be a Sigma type"
@@ -796,16 +798,20 @@ let rec check k env ctx (t:term) (a:value) : term =
         let x' = V.var k in
         let y' = V.var (k+1) in
         let k = k+2 in
-        let env = (y,y')::(x,x')::env in
         let ctx =
           match c with
           | Normal ->
+            let env = (y,y')::(x,x')::env in
             let cctx, bctx = ctx in
             let bctx = Bunch.Prod (bctx, Bunch.Tens (Bunch.Decl (x, level_of_index env 1, a1), Bunch.Decl (y, level_of_index env 0, a2))) in
             cctx, bctx
           | Crisp ->
-            Context.ext_crisp (Context.ext_crisp ctx (List.tl env) x a1) env y a2
+            let env = (x,x')::env in
+            let ctx = Context.ext_crisp ctx env x a1 in
+            let env = (y,y')::env in
+            Context.ext_crisp ctx env y a2
         in
+        let env = (y,y')::(x,x')::env in
         let t = check k env ctx t (V.capp b (TensPair (x', y'))) in
         Tens_ind (x, y, t)
       | _ -> failwith "tens_ind"
