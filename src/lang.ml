@@ -43,7 +43,7 @@ module Env = struct
   (** De Bruijn index of the variable with given entry in an environment. *)
   let index_of_entry (env:t) (e:entry) = List.length env - 1 - e
 
-  (** Last nth entry. *)
+  (** Entry of the [n]-th most recent variable of the environment ([lastn env 0] is the most recent one). *)
   let lastn env n = entry_of_index env n
 
   (** Last entry. *)
