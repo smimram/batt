@@ -58,7 +58,7 @@ let write_header oc h =
   p "batt: %s\n" (Lazy.force binary);
   p "ocaml: %s\n" Sys.ocaml_version;
   p "builtins: %b\n" !Common.builtins;
-  p "unsafe-eta: %b\n" !Common.unsafe_eta;
+  p "options: %s\n" @@ String.concat ", " @@ List.filter (fun s -> s <> "") [if !Common.unsafe_eta then "unsafe-eta" else ""];
   p "source: %s\n" h.source;
   p "digest: %s\n" h.digest;
   if h.dependencies = [] then p "dependencies: []\n"
