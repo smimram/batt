@@ -69,21 +69,21 @@ module Bunch = struct
   let rec assoc_opt l = function
     | Empty -> None
     | Decl (_, l', a) -> if l = l' then Some a else None
-    | Prod (b, r)
-    | Tens (b, r) ->
+    | Prod (b1, b2)
+    | Tens (b1, b2) ->
       (
-        match assoc_opt l r with
+        match assoc_opt l b1 with
         | Some a -> Some a
-        | None -> assoc_opt l b
+        | None -> assoc_opt l b2
       )
 
   (** Domain of a bunch. *)
   let rec dom b =
     match b with
     | Empty -> Levels.empty
-    | Decl (_,l,_) -> Levels.singleton l
-    | Prod (l,r)
-    | Tens (l,r) -> Levels.union (dom l) (dom r)
+    | Decl (_, l, _) -> Levels.singleton l
+    | Prod (b1, b2)
+    | Tens (b1, b2) -> Levels.union (dom b1) (dom b2)
 
   (** Split a buch so that we have the given free variables (given by their levels, [name] gives their names for error messages). *)
   let split ?t ?vars ~name k fvl fvr (crisp:crisp) b =
