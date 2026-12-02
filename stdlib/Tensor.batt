@@ -98,6 +98,21 @@ curry-right f a b = f (a ⊗ b)
 uncurry-right ∷ {A B C ∷ U} → (A →ᵣ B →ᵣ C) → (A ⨂ B →ᵣ C)
 uncurry-right {A} {B} {C} f (a ⊗ b) = f a b
 
+-- propositional η-rule for lax functions out of a tensor: since f is crisp, the
+-- pointwise equality can be proved by matching on the point, and funextₗ gives the path
+etaₗ ∷ {A B C ∷ U} (f ∷ A ⨂ B →ₗ C) → f ≡ (λ (a ⊗ b) → f (a ⊗ b))
+etaₗ {A} {B} {C} f =
+  let g ∷ A ⨂ B →ₗ C = λ (a ⊗ b) → f (a ⊗ b) in
+  let h ∷ (z : A ⨂ B) → f z ≡ g z = fun (a ⊗ b) → refl in
+  path-eq (funextₗ (A ⨂ B) C (λ z → (f z , g z , h z)))
+
+-- propositional η-rule for oplax functions out of a tensor
+etaᵣ ∷ {A B C ∷ U} (f ∷ A ⨂ B →ᵣ C) → f ≡ (λ (a ⊗ b) → f (a ⊗ b))
+etaᵣ {A} {B} {C} f =
+  let g ∷ A ⨂ B →ᵣ C = λ (a ⊗ b) → f (a ⊗ b) in
+  let h ∷ (z : A ⨂ B) → f z ≡ g z = fun (a ⊗ b) → refl in
+  path-eq (funextᵣ (A ⨂ B) C (λ z → (f z , g z , h z)))
+
 -- -- version of assoc using curry-l/r
 -- assoc ∷ {A B C ∷ U} → (A ⨂ B) ⨂ C → A ⨂ (B ⨂ C)
 -- assoc {A} {B} {C} =
