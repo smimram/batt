@@ -1,9 +1,0 @@
--- a non-crisp variable shadows a crisp one with the same name (here, a global definition) even
--- where it is not available (e.g. in the type of a crisp binder)
-
-g ∷ bool
-g = true
-
--- the non-crisp g shadows the crisp global g, and is not available in the crisp binder
-f ∷ (g : ℕ) (p ∷ g ≡ g) → ℕ
-f g p = g

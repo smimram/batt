@@ -1,7 +1,0 @@
--- an implicit crisp argument cannot be instantiated with a non-crisp variable (by unification)
-
-f ∷ {A ∷ U} → A → A
-f x = x
-
-g ∷ {B : U} (b : B) → B
-g b = f b

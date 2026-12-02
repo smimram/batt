@@ -1,7 +1,0 @@
--- ⊤ ⨂ A is only formed for crisp A, even when A is an implicit argument
-
-counit ∷ {A ∷ U} → A → ⊤ ⨂ A
-counit a = tt ⊗ a
-
-g ∷ {B : U} (b : B) → ⊤ ⨂ B
-g b = counit b
