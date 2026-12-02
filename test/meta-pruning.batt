@@ -1,5 +1,5 @@
--- the implicit argument of id is instantiated in a non-crisp context, and its type then has to be
--- pruned to unify with the one of the crisp implicit argument of crisp-app
+-- id' is a crisp argument of crisp-app, so that its implicit argument is created in a crisp context
+-- (and only sees A), as the one of crisp-app
 
 id' ∷ {A : U} → A → A
 id' x = x
@@ -9,3 +9,13 @@ crisp-app f x = f x
 
 test ∷ {A ∷ U} (u : A) (x : A) → A
 test {A} u x = crisp-app id' x
+
+-- the domain of the type of f is a metavariable created in a non-crisp context (it sees A, u and x),
+-- and the crisp implicit argument of crisp-id (which only sees A) is solved with this type: the
+-- former metavariable has to be pruned so that it only sees A
+
+crisp-id ∷ {A ∷ U} → A → A
+crisp-id x = x
+
+test-prune ∷ {A ∷ U} (u : A) (x : A) → A
+test-prune {A} u x = let f : _ → A = λ z . x in crisp-id f u

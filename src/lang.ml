@@ -422,7 +422,32 @@ let unify ~pos k (t:value) (u:value) =
         match t with
         | Meta (m',l) ->
           if m'.id = m.id then (debug "OCCURS\n"; raise Unification); (* Occurs-check. *)
-          spine l @@ Meta (`Generated m'.id)
+          (
+            try spine l @@ Meta (`Generated m'.id)
+            with Unification ->
+              (* Pruning: m' is applied to variables some of which cannot be renamed, because m' was
+                 created in a context where more variables are available than for m (e.g. a
+                 non-crisp one when m is crisp, see fresh_meta). A solution of m' cannot depend on
+                 them, so we solve m' with a fresh metavariable applied to the other variables only.
+                 The p-th element of the spine l is the p-th argument from the last one, which is
+                 bound by the p-th innermost abstraction of the solution (de Bruijn index p). *)
+              let keep =
+                List.map
+                  (fun v ->
+                     match V.force v with
+                     | Var (x, []) -> (match IntMap.find_opt x r.ren with Some (Some _) -> true | _ -> false)
+                     | _ -> raise Unification)
+                  l
+              in
+              if List.for_all Fun.id keep then raise Unification;
+              let n = List.length l in
+              let m'' = V.Meta.fresh ?pos:m'.pos () in
+              let args = List.rev @@ List.filter_map Fun.id @@ List.mapi (fun p b -> if b then Some (T.Var' p) else None) keep in
+              let body = T.apps (T.Meta (`Generated m''.id)) args in
+              if !Common.show_debug then debug "PRUNE %s\n" (V.Meta.to_string m');
+              Unification.set m' @@ T.abss (List.init n (fun i -> "x" ^ string_of_int i)) body;
+              rename r t
+          )
         | Pi (i, c, a, ((x,_,_) as b)) ->
           let a = rename r a in
           let b = rename (lift r) @@ V.capp b (V.var r.dom) in
@@ -674,18 +699,25 @@ let unify k env t a b =
   try unify ~pos:(T.Position.find_opt t) k a b
   with Unification -> error ~t "term has type %s but %s expected" (string_of_value k env a) (string_of_value k env b)
 
-(** Generate a fresh metavariable. *)
-let fresh_meta ?pos env =
+(** Generate a fresh metavariable in the context [ctx]: it may only depend on the variables available
+    in this context (e.g. only on crisp variables in a crisp context, such as the one of an implicit
+    crisp argument {A ∷ U}, see test/fail/crisp-implicit.batt). *)
+let fresh_meta ~ctx ?pos env =
   let m = V.Meta.fresh ?pos () in
+  (* Variables are looked up by level, so that a variable is not mistaken for another one with the
+     same name. *)
+  let available i = Context.assoc_opt (level_of_index env i) ctx <> None in
   (* We only keep variables, each one once, so that the metavariable is applied to a pattern: the
      values of let-bound names which are not variables (e.g. applications f x) are expressed in
-     terms of the variables, and let-bound aliases of variables would repeat them. Here, i is a de
-     Bruijn index in env. *)
+     terms of the variables, and let-bound aliases of variables would repeat them. Variables which
+     are not available in the context are not kept either, so that the metavariable cannot be solved
+     with a term using them (pattern unification fails to rename them, see the pruning in
+     solve_meta). Here, i is a de Bruijn index in env. *)
   let rec aux seen i = function
     | [] -> []
     | (_x,v)::l ->
       match V.force v with
-      | Var (n, []) when not (List.mem n seen) -> (T.Var' i)::(aux (n::seen) (i+1) l)
+      | Var (n, []) when not (List.mem n seen) && available i -> (T.Var' i)::(aux (n::seen) (i+1) l)
       | _ -> aux seen (i+1) l
   in
   let vars = aux [] 0 env in
@@ -899,7 +931,7 @@ let rec check k env ctx (t:term) (a:value) : term =
       match V.force a with
       | IndType (`List, [ea]) -> ea
       | _ ->
-        let ea = V.eval env @@ fresh_meta env in
+        let ea = V.eval env @@ fresh_meta ~ctx env in
         unify k env t a (IndType (`List, [ea]));
         ea
     in
@@ -1033,7 +1065,7 @@ and infer k env ctx (t:term) : term * value =
     let n = check k env ctx n (IndType (`Nat, [])) in
     IndTerm (`Succ, [n]), IndType (`Nat, [])
   | IndTerm (`Nil, []) ->
-    let a = V.eval env @@ fresh_meta env in
+    let a = V.eval env @@ fresh_meta ~ctx env in
     IndTerm (`Nil, []), IndType (`List, [a])
   | IndTerm (`Cons, [x; l]) ->
     let x, a = infer k env ctx x in
@@ -1133,8 +1165,8 @@ and infer k env ctx (t:term) : term * value =
       | _ -> Var' (Env.index_of_entry env e)
     ), a
   | Meta (`Fresh pos) ->
-    let a = V.eval env @@ fresh_meta env in
-    let t = fresh_meta ?pos env in
+    let a = V.eval env @@ fresh_meta ~ctx env in
+    let t = fresh_meta ~ctx ?pos env in
     t, a
   | Import m ->
     if List.mem m !importing then error ~t "cyclic import of module %s (%s)" m (String.concat " -> " (List.rev (m :: !importing)));
