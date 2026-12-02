@@ -899,7 +899,8 @@ let rec check k env ctx (t:term) (a:value) : term =
     in
     let xv = V.var k in
     let k = k+1 in
-    let t = check k ((x,xv)::env) (Context.ext_crisp ctx ((x,xv)::env) x a) t (V.capp b (Flatten xv)) in
+    let env = (x,xv)::env in
+    let t = check k env (Context.ext_crisp ctx env x a) t (V.capp b (Flatten xv)) in
     Flat_ind (x, t)
   | Refl t, Eq (a, u, u') ->
     let t = check k env ctx t a in
@@ -1016,33 +1017,27 @@ and infer k env ctx (t:term) : term * value =
     let a, la = check_type k env (Context.crisp ctx) a in
     let xv = V.var k in
     let k = k+1 in
-    let ctx =
-      let a = V.eval env a in
-      Context.ext_crisp ctx ((x,xv)::env) x a
-    in
+    let av = V.eval env a in
     let env = (x,xv)::env in
+    let ctx = Context.ext_crisp ctx env x av in
     let b, lb = check_type k env ctx b in
     Pi (i, Crisp, x, a, b), Type (max la lb)
   | Pi (i, Normal, x, a, b) ->
     let a, la = check_type k env ctx a in
     let xv = V.var k in
     let k = k+1 in
-    let ctx =
-      let a = V.eval env a in
-      Context.ext ctx ((x,xv)::env) x a
-    in
+    let av = V.eval env a in
     let env = (x,xv)::env in
+    let ctx = Context.ext ctx env x av in
     let b, lb = check_type k env ctx b in
     Pi (i, Normal, x, a, b), Type (max la lb)
   | Sigma (x, a, b) ->
     let a, la = check_type k env ctx a in
     let xv = V.var k in
     let k = k+1 in
-    let ctx =
-      let a = V.eval env a in
-      Context.ext ctx ((x,xv)::env) x a
-    in
+    let av = V.eval env a in
     let env = (x,xv)::env in
+    let ctx = Context.ext ctx env x av in
     let b, lb = check_type k env ctx b in
     Sigma (x, a, b), Type (max la lb)
   | Tens (a, b) ->
