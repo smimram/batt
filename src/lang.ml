@@ -33,6 +33,9 @@ module Levels = Set.Make(Int)
 (** Level of the variable with given de Bruijn index in an environment (in particular, [level_of_index env 0] is the level of the most recent one). *)
 let level_of_index (env:V.environment) i : level = List.length env - 1 - i
 
+(** De Bruijn index of the variable with given level in an environment. *)
+let index_of_level (env:V.environment) (l:level) = List.length env - 1 - l
+
 (** A crisp context. *)
 type crisp = (var * level * value) list
 
@@ -180,7 +183,7 @@ module Context = struct
   (** Split a context so that the left part contains the variables of [fvl] and the right one those of [fvr] (given by name, and looked up in the environment [env]). *)
   let split ?t ?vars ~env k fvl fvr ((cenv,benv):t) =
     let levels fv = T.FV.fold (fun x s -> match List.find_index (fun (y,_) -> x = y) env with Some i -> Levels.add (level_of_index env i) s | None -> s) fv Levels.empty in
-    let name l = fst (List.nth env (level_of_index env l)) in
+    let name l = fst (List.nth env (index_of_level env l)) in
     let l, r = Bunch.split ?t ?vars ~name k (levels fvl) (levels fvr) cenv benv in
     (cenv,l),(cenv,r)
 end
