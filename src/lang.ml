@@ -43,6 +43,12 @@ module Env = struct
   (** De Bruijn index of the variable with given entry in an environment. *)
   let index_of_entry (env:t) (e:entry) = List.length env - 1 - e
 
+  (** Last nth entry. *)
+  let lastn env n = entry_of_index env n
+
+  (** Last entry. *)
+  let last env = lastn env 0
+
   (** Find the entry of the variable with given name. *)
   let find_opt (env:t) x =
     Option.map (entry_of_index env) (List.find_index (fun (y,_) -> x = y) env)
@@ -174,11 +180,11 @@ module Context = struct
   let empty : t = [],Bunch.Empty
 
   (** Extend a context with a variable [x], given the environment [env] extended with it (it is recorded by its entry in [env]). *)
-  let ext ((cenv,benv):t) env x a : t = cenv, Bunch.ext benv (Env.entry_of_index env 0) x a
+  let ext ((cenv,benv):t) env x a : t = cenv, Bunch.ext benv (Env.last env) x a
 
-  let ext_tens ((cenv,benv):t) s env x a = cenv, Bunch.ext_tens benv s (Env.entry_of_index env 0) x a
+  let ext_tens ((cenv,benv):t) s env x a = cenv, Bunch.ext_tens benv s (Env.last env) x a
 
-  let ext_crisp ((cenv,benv):t) env x a : t = ((x,Env.entry_of_index env 0,a)::cenv), benv
+  let ext_crisp ((cenv,benv):t) env x a : t = ((x,Env.last env,a)::cenv), benv
 
   let ext ctx ?(crispness=(Normal:V.crispness)) env x a =
     match crispness with
@@ -824,7 +830,7 @@ let rec check k env ctx (t:term) (a:value) : term =
           | Normal ->
             let env = (y,y')::(x,x')::env in
             let cctx, bctx = ctx in
-            let bctx = Bunch.Prod (bctx, Bunch.Tens (Bunch.Decl (x, Env.entry_of_index env 1, a1), Bunch.Decl (y, Env.entry_of_index env 0, a2))) in
+            let bctx = Bunch.Prod (bctx, Bunch.Tens (Bunch.Decl (x, Env.lastn env 1, a1), Bunch.Decl (y, Env.last env, a2))) in
             cctx, bctx
           | Crisp ->
             let env = (x,x')::env in
@@ -849,7 +855,7 @@ let rec check k env ctx (t:term) (a:value) : term =
     let env = (y,y')::(x,x')::env in
     let ctx =
       let cctx, bctx = ctx in
-      let bctx = Bunch.tens ~side bctx (Bunch.Tens (Bunch.Decl (x, Env.entry_of_index env 1, a1), Bunch.Decl (y, Env.entry_of_index env 0, a2))) in
+      let bctx = Bunch.tens ~side bctx (Bunch.Tens (Bunch.Decl (x, Env.lastn env 1, a1), Bunch.Decl (y, Env.last env, a2))) in
       cctx, bctx
     in
     let t = check k env ctx t b in
