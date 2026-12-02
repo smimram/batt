@@ -30,16 +30,30 @@ type level = int
 
 module Levels = Set.Make(Int)
 
-(** Level of the variable with given de Bruijn index in an environment (in particular, [level_of_index env 0] is the level of the most recent one). *)
-let level_of_index (env:V.environment) i : level = List.length env - 1 - i
-
-(** De Bruijn index of the variable with given level in an environment. *)
-let index_of_level (env:V.environment) (l:level) = List.length env - 1 - l
-
 (** A crisp context. *)
 type crisp = (var * level * value) list
 
-(** Operation on bunched contexts. *)
+(** Operations on environments. *)
+module Env = struct
+  type t = V.environment
+
+  (** Level of the variable with given de Bruijn index in an environment (in particular, [level_of_index env 0] is the level of the most recent one). *)
+  let level_of_index (env:t) i : level = List.length env - 1 - i
+
+  (** De Bruijn index of the variable with given level in an environment. *)
+  let index_of_level (env:t) (l:level) = List.length env - 1 - l
+
+  (** Find the level of the variable with given name. *)
+  let find_opt (env:t) x =
+    Option.map (level_of_index env) (List.find_index (fun (y,_) -> x = y) env)
+
+  (** Lookup the entry at given level. *)
+  let lookup (env:t) (l:level) = List.nth env (index_of_level env l)
+
+  let name env l = fst @@ lookup env l
+end
+
+(** Operations on bunched contexts. *)
 module Bunch = struct
   (** A bunched context. *)
   type t =
@@ -156,11 +170,11 @@ module Context = struct
   let empty : t = [],Bunch.Empty
 
   (** Extend a context with a variable [x], given the environment [env] extended with it (it is recorded by its level in [env]). *)
-  let ext ((cenv,benv):t) env x a : t = cenv, Bunch.ext benv (level_of_index env 0) x a
+  let ext ((cenv,benv):t) env x a : t = cenv, Bunch.ext benv (Env.level_of_index env 0) x a
 
-  let ext_tens ((cenv,benv):t) s env x a = cenv, Bunch.ext_tens benv s (level_of_index env 0) x a
+  let ext_tens ((cenv,benv):t) s env x a = cenv, Bunch.ext_tens benv s (Env.level_of_index env 0) x a
 
-  let ext_crisp ((cenv,benv):t) env x a : t = ((x,level_of_index env 0,a)::cenv), benv
+  let ext_crisp ((cenv,benv):t) env x a : t = ((x,Env.level_of_index env 0,a)::cenv), benv
 
   let ext ctx ?(crispness=(Normal:V.crispness)) env x a =
     match crispness with
@@ -182,8 +196,8 @@ module Context = struct
 
   (** Split a context so that the left part contains the variables of [fvl] and the right one those of [fvr] (given by name, and looked up in the environment [env]). *)
   let split ?t ?vars ~env k fvl fvr ((cenv,benv):t) =
-    let levels fv = T.FV.fold (fun x s -> match List.find_index (fun (y,_) -> x = y) env with Some i -> Levels.add (level_of_index env i) s | None -> s) fv Levels.empty in
-    let name l = fst (List.nth env (index_of_level env l)) in
+    let levels fv = T.FV.fold (fun x s -> match Env.find_opt env x with Some l -> Levels.add l s | None -> s) fv Levels.empty in
+    let name = Env.name env in
     let l, r = Bunch.split ?t ?vars ~name k (levels fvl) (levels fvr) cenv benv in
     (cenv,l),(cenv,r)
 end
@@ -806,7 +820,7 @@ let rec check k env ctx (t:term) (a:value) : term =
           | Normal ->
             let env = (y,y')::(x,x')::env in
             let cctx, bctx = ctx in
-            let bctx = Bunch.Prod (bctx, Bunch.Tens (Bunch.Decl (x, level_of_index env 1, a1), Bunch.Decl (y, level_of_index env 0, a2))) in
+            let bctx = Bunch.Prod (bctx, Bunch.Tens (Bunch.Decl (x, Env.level_of_index env 1, a1), Bunch.Decl (y, Env.level_of_index env 0, a2))) in
             cctx, bctx
           | Crisp ->
             let env = (x,x')::env in
@@ -831,7 +845,7 @@ let rec check k env ctx (t:term) (a:value) : term =
     let env = (y,y')::(x,x')::env in
     let ctx =
       let cctx, bctx = ctx in
-      let bctx = Bunch.tens ~side bctx (Bunch.Tens (Bunch.Decl (x, level_of_index env 1, a1), Bunch.Decl (y, level_of_index env 0, a2))) in
+      let bctx = Bunch.tens ~side bctx (Bunch.Tens (Bunch.Decl (x, Env.level_of_index env 1, a1), Bunch.Decl (y, Env.level_of_index env 0, a2))) in
       cctx, bctx
     in
     let t = check k env ctx t b in
@@ -1106,7 +1120,7 @@ and infer k env ctx (t:term) : term * value =
     in
     (* The de Bruijn index of x in env (not a level!). *)
     let k = aux 0 env in
-    let a = match Context.assoc_opt (level_of_index env k) ctx with Some a -> a | None -> error ~t "variable %s is not crisp and cannot be used here (e.g. in a crisp definition, such as one without a type)" x in
+    let a = match Context.assoc_opt (Env.level_of_index env k) ctx with Some a -> a | None -> error ~t "variable %s is not crisp and cannot be used here (e.g. in a crisp definition, such as one without a type)" x in
     (
       (* Global definitions and opaque constants are referred to directly, which avoids looking them up in the environment during evaluation (and makes toplevel definitions closed terms). *)
       match snd (List.nth env k) with
