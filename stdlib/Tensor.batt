@@ -5,8 +5,10 @@
 --
 
 open import Equivalence
+open import Equality
+open import Path
+open import Funext
 import Unit
-import Funext
 
 fst ∷ {A B ∷ U} → A ⨂ B → A
 fst (a ⊗ b) = a
@@ -60,40 +62,27 @@ curry-right f a b = f (a ⊗ b)
 uncurry-right ∷ {A B C ∷ U} → (A →ᵣ B →ᵣ C) → (A ⨂ B →ᵣ C)
 uncurry-right {A} {B} {C} f (a ⊗ b) = f a b
 
+-- propositional η-rule for lax functions out of a tensor: since f is crisp, the
+-- pointwise equality can be proved by matching on the point, and funextₗ gives the path
+etaₗ ∷ {A B C ∷ U} (f ∷ A ⨂ B →ₗ C) → f ≡ (λ (a ⊗ b) → f (a ⊗ b))
+etaₗ {A} {B} {C} f =
+  let g ∷ A ⨂ B →ₗ C = λ (a ⊗ b) → f (a ⊗ b) in
+  let h ∷ (z : A ⨂ B) → f z ≡ g z = fun (a ⊗ b) → refl in
+  path-eq (funextₗ (A ⨂ B) C (λ z → (f z , g z , h z)))
+
+-- propositional η-rule for oplax functions out of a tensor
+etaᵣ ∷ {A B C ∷ U} (f ∷ A ⨂ B →ᵣ C) → f ≡ (λ (a ⊗ b) → f (a ⊗ b))
+etaᵣ {A} {B} {C} f =
+  let g ∷ A ⨂ B →ᵣ C = λ (a ⊗ b) → f (a ⊗ b) in
+  let h ∷ (z : A ⨂ B) → f z ≡ g z = fun (a ⊗ b) → refl in
+  path-eq (funextᵣ (A ⨂ B) C (λ z → (f z , g z , h z)))
+
 -- -- version of assoc using curry-l/r
 -- assoc ∷ {A B C ∷ U} → (A ⨂ B) ⨂ C → A ⨂ (B ⨂ C)
 -- assoc {A} {B} {C} =
   -- uncurry-right
     -- (uncurry-right {A} {B} {C →ᵣ A ⨂ (B ⨂ C)}
       -- (λ a b c → a ⊗ (b ⊗ c)))
-
--- NOTE: this cannot be expressed like this because dependent linear application does not make sense
--- uncurry-curry-left ∷ {A B C ∷ U} (u : A ⨂ B) (f : A ⨂ B →ₗ C) → uncurry-left (curry-left f) u ≡ f u
--- uncurry-curry-left f (a ⊗ b) = refl
-
-uncurry-curry-left ∷ {A B C ∷ U} (f : A ⨂ B →ₗ C) → uncurry-left (curry-left f) ≡ f
-uncurry-curry-left f = refl
-
-curry-uncurry-left ∷ {A B C ∷ U} (f : B →ₗ A →ₗ C) → curry-left (uncurry-left f) ≡ f
-curry-uncurry-left f = refl
-
-uncurry-curry-right ∷ {A B C ∷ U} (f : A ⨂ B →ᵣ C) → uncurry-right (curry-right f) ≡ f
-uncurry-curry-right f = refl
-
-curry-uncurry-right ∷ {A B C ∷ U} (f : A →ᵣ B →ᵣ C) → curry-right (uncurry-right f) ≡ f
-curry-uncurry-right f = refl
-
-curry-equiv-left ∷ {A B C ∷ U}  → (A ⨂ B →ₗ C) ≃ (B →ₗ A →ₗ C)
-curry-equiv-left =
-  (curry-left ,
-   (uncurry-left , curry-uncurry-left) ,
-   (uncurry-left , uncurry-curry-left))
-
-curry-equiv-right ∷ {A B C ∷ U}  → (A ⨂ B →ᵣ C) ≃ (A →ᵣ B →ᵣ C)
-curry-equiv-right =
-  (curry-right ,
-   (uncurry-right , curry-uncurry-right) ,
-   (uncurry-right , uncurry-curry-right))
 
 -- Alternative versions (without ₗ/ᵣ also exist but do not have an inverse)
 
@@ -154,6 +143,95 @@ tens-extₗ ∷ {A B C ∷ U} (f g ∷ A ⨂ B → C) (p ∷ curry-left' {A} {B}
 tens-extₗ {A} {B} {C} f g p =
   trans (sym (tens-uncurry-curry-crispₗ {A} {B} {C} f))
     (trans (crisp-cong {B → A →ₗ C} {A ⨂ B → C} (tens-uncurry-crispₗ {A} {B} {C}) p) (tens-uncurry-curry-crispₗ {A} {B} {C} g))
+
+-- Functions out of a tensor have no judgmental η-rule (it would fail in the
+-- intended homotopical models), but it holds propositionally, by function
+-- extensionality (thus from univalence). The pointwise η-rule cannot be stated
+-- directly as a dependent lax (resp. oplax) function, so the point is packaged
+-- with the function in a tensor: both sides are crisp maps out of this tensor,
+-- which are equal by tens-extᵣ (resp. tens-extₗ), since after currying the point
+-- is a cartesian argument, which can be eliminated. This gives a lax (resp.
+-- oplax) homotopy with values in free paths, from which funextₗ (resp. funextᵣ)
+-- produces the path. With --unsafe-eta, everything here holds by refl.
+
+-- the two sides of the pointwise η-rule, for a point and a lax function
+uncurry-curry-left-src ∷ {A B C ∷ U} → (A ⨂ B) ⨂ (A ⨂ B →ₗ C) → C
+uncurry-curry-left-src {A} {B} {C} (z ⊗ f) = uncurry-left (curry-left f) z
+
+uncurry-curry-left-tgt ∷ {A B C ∷ U} → (A ⨂ B) ⨂ (A ⨂ B →ₗ C) → C
+uncurry-curry-left-tgt {A} {B} {C} (z ⊗ f) = f z
+
+uncurry-curry-left-pt ∷ {A B C ∷ U} → uncurry-curry-left-src {A} {B} {C} ≡ uncurry-curry-left-tgt {A} {B} {C}
+uncurry-curry-left-pt {A} {B} {C} =
+  let X ∷ U = A ⨂ B in
+  let F ∷ U = X →ₗ C in
+  let p ∷ (z : X) → curry-right' {X} {F} {C} (uncurry-curry-left-src {A} {B} {C}) z ≡ curry-right' {X} {F} {C} (uncurry-curry-left-tgt {A} {B} {C}) z =
+    fun (a ⊗ b) → refl in
+  tens-extᵣ {X} {F} {C} (uncurry-curry-left-src {A} {B} {C}) (uncurry-curry-left-tgt {A} {B} {C}) (funext-htpy {X} {λ _ . F →ᵣ C} _ _ p)
+
+-- the corresponding lax homotopy, whose source and target are judgmentally
+-- uncurry-left (curry-left f) and f (by the η-rule of lax functions)
+uncurry-curry-left-htpy ∷ {A B C ∷ U} (f : A ⨂ B →ₗ C) → A ⨂ B →ₗ path C
+uncurry-curry-left-htpy {A} {B} {C} f z = (uncurry-left (curry-left f) z , f z , happly (uncurry-curry-left-pt {A} {B} {C}) (z ⊗ f))
+
+private
+uncurry-curry-left' ∷ {A B C ∷ U} (f : A ⨂ B →ₗ C) → uncurry-left (curry-left f) ≡ f
+uncurry-curry-left' {A} {B} {C} f = path-eq (funextₗ (A ⨂ B) C (uncurry-curry-left-htpy {A} {B} {C} f))
+
+-- since uncurry-left ∘ curry-left is judgmentally idempotent, the path can be
+-- corrected so that it is (propositionally) refl on eliminators
+uncurry-curry-left ∷ {A B C ∷ U} (f : A ⨂ B →ₗ C) → uncurry-left (curry-left f) ≡ f
+uncurry-curry-left {A} {B} {C} f =
+  trans (sym (uncurry-curry-left' {A} {B} {C} (uncurry-left (curry-left f)))) (uncurry-curry-left' {A} {B} {C} f)
+
+uncurry-curry-left-β ∷ {A B C ∷ U} (g : B →ₗ A →ₗ C) → uncurry-curry-left (uncurry-left g) ≡ refl
+uncurry-curry-left-β {A} {B} {C} g = trans-sym-l (uncurry-curry-left' {A} {B} {C} (uncurry-left g))
+
+curry-uncurry-left ∷ {A B C ∷ U} (f : B →ₗ A →ₗ C) → curry-left (uncurry-left f) ≡ f
+curry-uncurry-left f = refl
+
+uncurry-curry-right-src ∷ {A B C ∷ U} → (A ⨂ B →ᵣ C) ⨂ (A ⨂ B) → C
+uncurry-curry-right-src {A} {B} {C} (f ⊗ z) = uncurry-right (curry-right f) z
+
+uncurry-curry-right-tgt ∷ {A B C ∷ U} → (A ⨂ B →ᵣ C) ⨂ (A ⨂ B) → C
+uncurry-curry-right-tgt {A} {B} {C} (f ⊗ z) = f z
+
+uncurry-curry-right-pt ∷ {A B C ∷ U} → uncurry-curry-right-src {A} {B} {C} ≡ uncurry-curry-right-tgt {A} {B} {C}
+uncurry-curry-right-pt {A} {B} {C} =
+  let X ∷ U = A ⨂ B in
+  let F ∷ U = X →ᵣ C in
+  let p ∷ (z : X) → curry-left' {F} {X} {C} (uncurry-curry-right-src {A} {B} {C}) z ≡ curry-left' {F} {X} {C} (uncurry-curry-right-tgt {A} {B} {C}) z =
+    fun (a ⊗ b) → refl in
+  tens-extₗ {F} {X} {C} (uncurry-curry-right-src {A} {B} {C}) (uncurry-curry-right-tgt {A} {B} {C}) (funext-htpy {X} {λ _ . F →ₗ C} _ _ p)
+
+uncurry-curry-right-htpy ∷ {A B C ∷ U} (f : A ⨂ B →ᵣ C) → A ⨂ B →ᵣ path C
+uncurry-curry-right-htpy {A} {B} {C} f z = (uncurry-right (curry-right f) z , f z , happly (uncurry-curry-right-pt {A} {B} {C}) (f ⊗ z))
+
+private
+uncurry-curry-right' ∷ {A B C ∷ U} (f : A ⨂ B →ᵣ C) → uncurry-right (curry-right f) ≡ f
+uncurry-curry-right' {A} {B} {C} f = path-eq (funextᵣ (A ⨂ B) C (uncurry-curry-right-htpy {A} {B} {C} f))
+
+uncurry-curry-right ∷ {A B C ∷ U} (f : A ⨂ B →ᵣ C) → uncurry-right (curry-right f) ≡ f
+uncurry-curry-right {A} {B} {C} f =
+  trans (sym (uncurry-curry-right' {A} {B} {C} (uncurry-right (curry-right f)))) (uncurry-curry-right' {A} {B} {C} f)
+
+uncurry-curry-right-β ∷ {A B C ∷ U} (g : A →ᵣ B →ᵣ C) → uncurry-curry-right (uncurry-right g) ≡ refl
+uncurry-curry-right-β {A} {B} {C} g = trans-sym-l (uncurry-curry-right' {A} {B} {C} (uncurry-right g))
+
+curry-uncurry-right ∷ {A B C ∷ U} (f : A →ᵣ B →ᵣ C) → curry-right (uncurry-right f) ≡ f
+curry-uncurry-right f = refl
+
+curry-equiv-left ∷ {A B C ∷ U}  → (A ⨂ B →ₗ C) ≃ (B →ₗ A →ₗ C)
+curry-equiv-left =
+  (curry-left ,
+   (uncurry-left , curry-uncurry-left) ,
+   (uncurry-left , uncurry-curry-left))
+
+curry-equiv-right ∷ {A B C ∷ U}  → (A ⨂ B →ᵣ C) ≃ (A →ᵣ B →ᵣ C)
+curry-equiv-right =
+  (curry-right ,
+   (uncurry-right , curry-uncurry-right) ,
+   (uncurry-right , uncurry-curry-right))
 
 --- Unit and associativity
 
