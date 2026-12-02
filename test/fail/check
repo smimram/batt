@@ -1,7 +1,6 @@
 #!/bin/sh
-# The checker is $BATT when set (by the dune rule, so that the freshly built one is used), and
-# `dune exec batt --` otherwise.
-BATT=${BATT:-dune exec batt --}
+# usage: check [batt executable] (by default, the one built by dune)
+BATT="${1:-dune exec batt --}"
 for f in *.batt; do
     echo -n "Testing $f... "
     if $BATT -I .. $f > /dev/null 2>&1; then

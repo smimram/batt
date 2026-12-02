@@ -25,65 +25,100 @@ let string_of_environment k env = List.map (fun (x,t) -> x ^ "=" ^ V.to_string k
 
 type var = string
 
-(** A crisp context. *)
-type crisp = (var * value) list
+(** Contexts record the types of variables by their entry in the environment: their position counted from the oldest entry, which does not change when the environment is extended. Looking them up by name instead could give a variable the type of another one with the same name (e.g. when the most recent one is not available in the context, or is on the left of the older one in the bunch, see test/fail/crisp-shadow*.batt and test/fail/lax-shadow*.batt). These are not the de Bruijn levels [k]: environments also contain definitions (toplevel and let ones), which do not increase [k]. *)
+type entry = int
 
-(** Operation on bunched contexts. *)
+module Entries = Set.Make(Int)
+
+(** A crisp context. *)
+type crisp = (var * entry * value) list
+
+(** Operations on environments. *)
+module Env = struct
+  type t = V.environment
+
+  (** Entry of the variable with given de Bruijn index in an environment (in particular, [entry_of_index env 0] is the entry of the most recent one). *)
+  let entry_of_index (env:t) i : entry = List.length env - 1 - i
+
+  (** De Bruijn index of the variable with given entry in an environment. *)
+  let index_of_entry (env:t) (e:entry) = List.length env - 1 - e
+
+  (** Entry of the [n]-th most recent variable of the environment ([lastn env 0] is the most recent one). *)
+  let lastn env n = entry_of_index env n
+
+  (** Last entry. *)
+  let last env = lastn env 0
+
+  (** Find the entry of the variable with given name. *)
+  let find_opt (env:t) x =
+    Option.map (entry_of_index env) (List.find_index (fun (y,_) -> x = y) env)
+
+  (** Lookup the name and value of the variable at given entry. *)
+  let lookup (env:t) (e:entry) = List.nth env (index_of_entry env e)
+
+  (** Name of the variable at given entry. *)
+  let name env e = fst @@ lookup env e
+
+  (** Value of the variable at given entry. *)
+  let value env e = snd @@ lookup env e
+end
+
+(** Operations on bunched contexts. *)
 module Bunch = struct
   (** A bunched context. *)
   type t =
     | Empty
-    | Decl of string * value
+    | Decl of string * entry * value
     | Prod of t * t
     | Tens of t * t
 
   let rec to_string ?vars k = function
     | Empty -> "()"
-    | Decl (x, a) -> Printf.sprintf "%s:%s" x (V.to_string ?vars k a)
+    | Decl (x, _, a) -> Printf.sprintf "%s:%s" x (V.to_string ?vars k a)
     | Prod (l,r) -> Printf.sprintf "(%s,%s)" (to_string ?vars k l) (to_string ?vars k r)
     | Tens (l,r) -> Printf.sprintf "(%s⊗%s)" (to_string ?vars k l) (to_string ?vars k r)
 
-  let ext ctx x a = Prod (ctx,Decl(x,a))
+  let ext ctx e x a = Prod (ctx,Decl(x,e,a))
 
   let tens ?(side=(Right:V.side)) b1 b2 =
     match side with
     | Left -> Tens (b2, b1)
     | Right -> Tens (b1, b2)
   
-  let ext_tens ctx (s:V.side) x (a:value) =
-    let ext = Decl (x, a) in
+  let ext_tens ctx (s:V.side) e x (a:value) =
+    let ext = Decl (x, e, a) in
     tens ~side:s ctx ext
 
-  (** Find the type of a variable. *)
-  let rec assoc_opt x = function
+  (** Find the type of a variable, given by its entry. *)
+  let rec assoc_opt e = function
     | Empty -> None
-    | Decl (y, a) -> if x = y then Some a else None
-    | Prod (l, r)
-    | Tens (l, r) ->
+    | Decl (_, e', a) -> if e = e' then Some a else None
+    | Prod (b1, b2)
+    | Tens (b1, b2) ->
       (
-        match assoc_opt x r with
+        match assoc_opt e b1 with
         | Some a -> Some a
-        | None -> assoc_opt x l
+        | None -> assoc_opt e b2
       )
 
   (** Domain of a bunch. *)
   let rec dom b =
     match b with
-    | Empty -> FV.empty
-    | Decl (x,_) -> FV.singleton x
-    | Prod (l,r)
-    | Tens (l,r) -> FV.union (dom l) (dom r)
+    | Empty -> Entries.empty
+    | Decl (_, e, _) -> Entries.singleton e
+    | Prod (b1, b2)
+    | Tens (b1, b2) -> Entries.union (dom b1) (dom b2)
 
-  (** Split a buch so that we have the given free variables. *)
-  let split ?t ?vars k fvl fvr crisp b =
+  (** Split a buch so that we have the given free variables (given by their entries, [name] gives their names for error messages). *)
+  let split ?t ?vars ~name k fvl fvr (crisp:crisp) b =
+    let module FV = struct include Entries let to_string fv = String.concat "," @@ List.map name @@ elements fv end in
     let failwith s =
       let pos = match t with Some t -> T.Position.to_string_comma t | None -> "" in
       failwith (pos ^ s)
     in
     let to_string = to_string ?vars k in
     if !Common.show_debug then debug "SPLIT %s as %s / %s\n" (to_string b) (FV.to_string fvl) (FV.to_string fvr);
-    (* Crisp variables shadowed by variables of the bunch are not considered as crisp (as in Context.assoc_opt). *)
-    let fvc = FV.diff (FV.of_list @@ List.map fst crisp) (dom b) in
+    let fvc = FV.of_list @@ List.map (fun (_,e,_) -> e) crisp in
     let shared = FV.diff (FV.inter fvl fvr) fvc in
     if not (FV.is_empty shared) then failwith @@ Printf.sprintf "non-crisp variables used on both sides of a tensor: %s" (FV.to_string shared);
     let is_crisp fv = FV.subset fv fvc in
@@ -136,24 +171,25 @@ module Context = struct
     let cenv = if crisp then cenv else [] in
     if multiline then
       let benv = Bunch.to_string ?vars k benv in
-      String.concat "\n" @@ (List.rev_map (fun (x,a) -> Printf.sprintf "%s ∷ %s" x (V.to_string ?vars k a)) cenv @ [benv])
+      String.concat "\n" @@ (List.rev_map (fun (x,_,a) -> Printf.sprintf "%s ∷ %s" x (V.to_string ?vars k a)) cenv @ [benv])
     else
-      let cenv = String.concat ", " @@ List.rev_map (fun (x,a) -> Printf.sprintf "%s∷%s" x (V.to_string ?vars k a)) cenv in
+      let cenv = String.concat ", " @@ List.rev_map (fun (x,_,a) -> Printf.sprintf "%s∷%s" x (V.to_string ?vars k a)) cenv in
       let benv = Bunch.to_string ?vars k benv in
       Printf.sprintf "%s / %s" cenv benv
 
   let empty : t = [],Bunch.Empty
 
-  let ext ((cenv,benv):t) x a : t = cenv, Bunch.ext benv x a
+  (** Extend a context with a variable [x], given the environment [env] extended with it (it is recorded by its entry in [env]). *)
+  let ext ((cenv,benv):t) env x a : t = cenv, Bunch.ext benv (Env.last env) x a
 
-  let ext_tens ((cenv,benv):t) s x a = cenv, Bunch.ext_tens benv s x a
+  let ext_tens ((cenv,benv):t) s env x a = cenv, Bunch.ext_tens benv s (Env.last env) x a
 
-  let ext_crisp ((cenv,benv):t) x a : t = ((x,a)::cenv), benv
+  let ext_crisp ((cenv,benv):t) env x a : t = ((x,Env.last env,a)::cenv), benv
 
-  let ext ctx ?(crispness=(Normal:V.crispness)) x a =
+  let ext ctx ?(crispness=(Normal:V.crispness)) env x a =
     match crispness with
-    | Normal -> ext ctx x a
-    | Crisp -> ext_crisp ctx x a
+    | Normal -> ext ctx env x a
+    | Crisp -> ext_crisp ctx env x a
 
   let crisp ((cenv,_):t) : t = cenv,Bunch.Empty
 
@@ -162,13 +198,17 @@ module Context = struct
     | Crisp -> crisp ctx
     | Normal -> ctx
 
-  let assoc_opt x ((cenv,benv):t) =
-    match Bunch.assoc_opt x benv with
+  (** Type of a variable, given by its entry. *)
+  let assoc_opt e ((cenv,benv):t) =
+    match Bunch.assoc_opt e benv with
     | Some a -> Some a
-    | None -> List.assoc_opt x cenv
+    | None -> List.find_map (fun (_,e',a) -> if e = e' then Some a else None) cenv
 
-  let split ?t ?vars k fvl fvr ((cenv,benv):t) =
-    let l, r = Bunch.split ?t ?vars k fvl fvr cenv benv in
+  (** Split a context so that the left part contains the variables of [fvl] and the right one those of [fvr] (given by name, and looked up in the environment [env]). *)
+  let split ?t ?vars ~env k fvl fvr ((cenv,benv):t) =
+    let entries fv = T.FV.fold (fun x s -> match Env.find_opt env x with Some e -> Entries.add e s | None -> s) fv Entries.empty in
+    let name = Env.name env in
+    let l, r = Bunch.split ?t ?vars ~name k (entries fvl) (entries fvr) cenv benv in
     (cenv,l),(cenv,r)
 end
 
@@ -382,7 +422,32 @@ let unify ~pos k (t:value) (u:value) =
         match t with
         | Meta (m',l) ->
           if m'.id = m.id then (debug "OCCURS\n"; raise Unification); (* Occurs-check. *)
-          spine l @@ Meta (`Generated m'.id)
+          (
+            try spine l @@ Meta (`Generated m'.id)
+            with Unification ->
+              (* Pruning: m' is applied to variables some of which cannot be renamed, because m' was
+                 created in a context where more variables are available than for m (e.g. a
+                 non-crisp one when m is crisp, see fresh_meta). A solution of m' cannot depend on
+                 them, so we solve m' with a fresh metavariable applied to the other variables only.
+                 The p-th element of the spine l is the p-th argument from the last one, which is
+                 bound by the p-th innermost abstraction of the solution (de Bruijn index p). *)
+              let keep =
+                List.map
+                  (fun v ->
+                     match V.force v with
+                     | Var (x, []) -> (match IntMap.find_opt x r.ren with Some (Some _) -> true | _ -> false)
+                     | _ -> raise Unification)
+                  l
+              in
+              if List.for_all Fun.id keep then raise Unification;
+              let n = List.length l in
+              let m'' = V.Meta.fresh ?pos:m'.pos () in
+              let args = List.rev @@ List.filter_map Fun.id @@ List.mapi (fun p b -> if b then Some (T.Var' p) else None) keep in
+              let body = T.apps (T.Meta (`Generated m''.id)) args in
+              if !Common.show_debug then debug "PRUNE %s\n" (V.Meta.to_string m');
+              Unification.set m' @@ T.abss (List.init n (fun i -> "x" ^ string_of_int i)) body;
+              rename r t
+          )
         | Pi (i, c, a, ((x,_,_) as b)) ->
           let a = rename r a in
           let b = rename (lift r) @@ V.capp b (V.var r.dom) in
@@ -635,18 +700,25 @@ let unify k env t a b =
   try unify ~pos:(T.Position.find_opt t) k a b
   with Unification -> error ~t "term has type %s but %s expected" (string_of_value k env a) (string_of_value k env b)
 
-(** Generate a fresh metavariable. *)
-let fresh_meta ?pos env =
+(** Generate a fresh metavariable in the context [ctx]: it may only depend on the variables available
+    in this context (e.g. only on crisp variables in a crisp context, such as the one of an implicit
+    crisp argument {A ∷ U}, see test/fail/crisp-implicit.batt). *)
+let fresh_meta ~ctx ?pos env =
   let m = V.Meta.fresh ?pos () in
+  (* Variables are looked up by entry, so that a variable is not mistaken for another one with the
+     same name. *)
+  let available i = Context.assoc_opt (Env.entry_of_index env i) ctx <> None in
   (* We only keep variables, each one once, so that the metavariable is applied to a pattern: the
      values of let-bound names which are not variables (e.g. applications f x) are expressed in
-     terms of the variables, and let-bound aliases of variables would repeat them. Here, i is a de
-     Bruijn index in env. *)
+     terms of the variables, and let-bound aliases of variables would repeat them. Variables which
+     are not available in the context are not kept either, so that the metavariable cannot be solved
+     with a term using them (pattern unification fails to rename them, see the pruning in
+     solve_meta). Here, i is a de Bruijn index in env. *)
   let rec aux seen i = function
     | [] -> []
     | (_x,v)::l ->
       match V.force v with
-      | Var (n, []) when not (List.mem n seen) -> (T.Var' i)::(aux (n::seen) (i+1) l)
+      | Var (n, []) when not (List.mem n seen) && available i -> (T.Var' i)::(aux (n::seen) (i+1) l)
       | _ -> aux seen (i+1) l
   in
   let vars = aux [] 0 env in
@@ -661,7 +733,7 @@ let toplevel =
       (* Builtins are inlined global definitions, so that they can be referred to directly (and not by looking them up in the environment). *)
       let g = V.Global.fresh ~inline:true x (Lazy.from_val t) in
       env := (x, V.Def (g, [], g.value)) :: !env;
-      ctx := Context.ext ~crispness !ctx x a
+      ctx := Context.ext ~crispness !ctx !env x a
     in
     let current = !V.Origin.current in
     V.Origin.current := "";
@@ -731,7 +803,7 @@ let rec check k env ctx (t:term) (a:value) : term =
     let xv = V.var k in
     let k = k+1 in
     let env = (x,xv)::env in
-    let ctx = Context.ext ~crispness:c ctx x a in
+    let ctx = Context.ext ~crispness:c ctx env x a in
     let t = check k env ctx t (V.capp b xv) in
     Abs (i, x, t)
   | Abs (i, x, t), Arr (s, a, b) ->
@@ -739,7 +811,7 @@ let rec check k env ctx (t:term) (a:value) : term =
     let xv = V.var k in
     let k = k+1 in
     let env = (x,xv)::env in
-    let ctx = Context.ext_tens ctx s x a in
+    let ctx = Context.ext_tens ctx s env x a in
     let t = check k env ctx t b in
     Abs (i, x, t)
   | Let (q, x, a, t, u), b ->
@@ -748,7 +820,7 @@ let rec check k env ctx (t:term) (a:value) : term =
     let av = V.eval env a in
     let t = check k env (Context.crisp ~crispness:c ctx) t av in
     let env = (x, V.eval env t)::env in
-    let ctx = Context.ext ~crispness:c ctx x av in
+    let ctx = Context.ext ~crispness:c ctx env x av in
     let u = check k env ctx u b in
     Let (q, x, a, t, u)
   | Pair (t, u), Sigma (a, b) ->
@@ -765,15 +837,17 @@ let rec check k env ctx (t:term) (a:value) : term =
         let x1 = V.var k in
         let x2 = V.var (k+1) in
         let k = k+2 in
-        let env = (y,x2)::(x,x1)::env in
-        let ctx = Context.ext ~crispness:c (Context.ext ~crispness:c ctx x a1) y (V.capp a2 x1) in
+        let env = (x,x1)::env in
+        let ctx = Context.ext ~crispness:c ctx env x a1 in
+        let env = (y,x2)::env in
+        let ctx = Context.ext ~crispness:c ctx env y (V.capp a2 x1) in
         let t = check k env ctx t (V.capp b (Pair (x1, x2))) in
         Pair_ind (x, y, t)
       | _ -> failwith "pair_ind: type of argument is expected to be a Sigma type"
     )
   | Pair_ind _, Arr _ -> failwith "TODO: pair_ind vs arr"
   | TensPair (t, u), Tens (a, b) ->
-    let ctxa, ctxb = Context.split ~t:t0 ~vars:(names k env) k (FV.term t) (FV.term u) ctx in
+    let ctxa, ctxb = Context.split ~t:t0 ~vars:(names k env) ~env k (FV.term t) (FV.term u) ctx in
     let t = check k env ctxa t a in
     let u = check k env ctxb u b in
     TensPair (t, u)
@@ -784,16 +858,20 @@ let rec check k env ctx (t:term) (a:value) : term =
         let x' = V.var k in
         let y' = V.var (k+1) in
         let k = k+2 in
-        let env = (y,y')::(x,x')::env in
         let ctx =
           match c with
           | Normal ->
+            let env = (y,y')::(x,x')::env in
             let cctx, bctx = ctx in
-            let bctx = Bunch.Prod (bctx, Bunch.Tens (Bunch.Decl (x, a1), Bunch.Decl (y, a2))) in
+            let bctx = Bunch.Prod (bctx, Bunch.Tens (Bunch.Decl (x, Env.lastn env 1, a1), Bunch.Decl (y, Env.last env, a2))) in
             cctx, bctx
           | Crisp ->
-            Context.ext_crisp (Context.ext_crisp ctx x a1) y a2
+            let env = (x,x')::env in
+            let ctx = Context.ext_crisp ctx env x a1 in
+            let env = (y,y')::env in
+            Context.ext_crisp ctx env y a2
         in
+        let env = (y,y')::(x,x')::env in
         let t = check k env ctx t (V.capp b (TensPair (x', y'))) in
         Tens_ind (x, y, t)
       | _ -> failwith "tens_ind"
@@ -810,7 +888,7 @@ let rec check k env ctx (t:term) (a:value) : term =
     let env = (y,y')::(x,x')::env in
     let ctx =
       let cctx, bctx = ctx in
-      let bctx = Bunch.tens ~side bctx (Bunch.Tens (Bunch.Decl (x, a1), Bunch.Decl (y, a2))) in
+      let bctx = Bunch.tens ~side bctx (Bunch.Tens (Bunch.Decl (x, Env.lastn env 1, a1), Bunch.Decl (y, Env.last env, a2))) in
       cctx, bctx
     in
     let t = check k env ctx t b in
@@ -854,7 +932,7 @@ let rec check k env ctx (t:term) (a:value) : term =
       match V.force a with
       | IndType (`List, [ea]) -> ea
       | _ ->
-        let ea = V.eval env @@ fresh_meta env in
+        let ea = V.eval env @@ fresh_meta ~ctx env in
         unify k env t a (IndType (`List, [ea]));
         ea
     in
@@ -881,7 +959,8 @@ let rec check k env ctx (t:term) (a:value) : term =
     in
     let xv = V.var k in
     let k = k+1 in
-    let t = check k ((x,xv)::env) (Context.ext_crisp ctx x a) t (V.capp b (Flatten xv)) in
+    let env = (x,xv)::env in
+    let t = check k env (Context.ext_crisp ctx env x a) t (V.capp b (Flatten xv)) in
     Flat_ind (x, t)
   | Refl t, Eq (a, u, u') ->
     let t = check k env ctx t a in
@@ -987,7 +1066,7 @@ and infer k env ctx (t:term) : term * value =
     let n = check k env ctx n (IndType (`Nat, [])) in
     IndTerm (`Succ, [n]), IndType (`Nat, [])
   | IndTerm (`Nil, []) ->
-    let a = V.eval env @@ fresh_meta env in
+    let a = V.eval env @@ fresh_meta ~ctx env in
     IndTerm (`Nil, []), IndType (`List, [a])
   | IndTerm (`Cons, [x; l]) ->
     let x, a = infer k env ctx x in
@@ -998,33 +1077,27 @@ and infer k env ctx (t:term) : term * value =
     let a, la = check_type k env (Context.crisp ctx) a in
     let xv = V.var k in
     let k = k+1 in
-    let ctx =
-      let a = V.eval env a in
-      Context.ext_crisp ctx x a
-    in
+    let av = V.eval env a in
     let env = (x,xv)::env in
+    let ctx = Context.ext_crisp ctx env x av in
     let b, lb = check_type k env ctx b in
     Pi (i, Crisp, x, a, b), Type (max la lb)
   | Pi (i, Normal, x, a, b) ->
     let a, la = check_type k env ctx a in
     let xv = V.var k in
     let k = k+1 in
-    let ctx =
-      let a = V.eval env a in
-      Context.ext ctx x a
-    in
+    let av = V.eval env a in
     let env = (x,xv)::env in
+    let ctx = Context.ext ctx env x av in
     let b, lb = check_type k env ctx b in
     Pi (i, Normal, x, a, b), Type (max la lb)
   | Sigma (x, a, b) ->
     let a, la = check_type k env ctx a in
     let xv = V.var k in
     let k = k+1 in
-    let ctx =
-      let a = V.eval env a in
-      Context.ext ctx x a
-    in
+    let av = V.eval env a in
     let env = (x,xv)::env in
+    let ctx = Context.ext ctx env x av in
     let b, lb = check_type k env ctx b in
     Sigma (x, a, b), Type (max la lb)
   | Tens (a, b) ->
@@ -1073,8 +1146,8 @@ and infer k env ctx (t:term) : term * value =
         | Arr (s, a, b) ->
           let ctxt, ctxu =
             match s with
-            | Left -> let ctxu, ctxt = Context.split ~t:t0 ~vars:(names k env) k (FV.term u) (FV.term t1) ctx in ctxt, ctxu
-            | Right -> Context.split ~t:t0 ~vars:(names k env) k (FV.term t1) (FV.term u) ctx
+            | Left -> let ctxu, ctxt = Context.split ~t:t0 ~vars:(names k env) ~env k (FV.term u) (FV.term t1) ctx in ctxt, ctxu
+            | Right -> Context.split ~t:t0 ~vars:(names k env) ~env k (FV.term t1) (FV.term u) ctx
           in
           let t = check k env ctxt t1 (Arr (s, a, b)) in
           let u = check k env ctxu u a in
@@ -1083,24 +1156,18 @@ and infer k env ctx (t:term) : term * value =
       )
     )
   | Var x ->
-    let rec aux n = function
-      | (y, _)::_ when x = y -> n
-      | _::l -> aux (n+1) l
-      | [] -> error ~t "undefined variable %s" x
-    in
-    (* The de Bruijn index of x in env (not a level!). *)
-    let k = aux 0 env in
-    let a = match Context.assoc_opt x ctx with Some a -> a | None -> error ~t "variable %s is not crisp and cannot be used here (e.g. in a crisp definition, such as one without a type)" x in
+    let e = match Env.find_opt env x with Some e -> e | None -> error ~t "undefined variable %s" x in
+    let a = match Context.assoc_opt e ctx with Some a -> a | None -> error ~t "variable %s is not crisp and cannot be used here (e.g. in a crisp definition, such as one without a type)" x in
     (
       (* Global definitions and opaque constants are referred to directly, which avoids looking them up in the environment during evaluation (and makes toplevel definitions closed terms). *)
-      match snd (List.nth env k) with
+      match Env.value env e with
       | Def (g, [], _) -> Global (g.name, g.id)
       | Opaque (o, []) -> Opaque (Some o)
-      | _ -> Var' k
+      | _ -> Var' (Env.index_of_entry env e)
     ), a
   | Meta (`Fresh pos) ->
-    let a = V.eval env @@ fresh_meta env in
-    let t = fresh_meta ?pos env in
+    let a = V.eval env @@ fresh_meta ~ctx env in
+    let t = fresh_meta ~ctx ?pos env in
     t, a
   | Import m ->
     if List.mem m !importing then error ~t "cyclic import of module %s (%s)" m (String.concat " -> " (List.rev (m :: !importing)));
@@ -1115,7 +1182,7 @@ and infer k env ctx (t:term) : term * value =
     let av = V.eval env a in
     let t = check k env (Context.crisp ~crispness:c ctx) t av in
     let env = (x, V.eval env t)::env in
-    let ctx = Context.ext ~crispness:c ctx x av in
+    let ctx = Context.ext ~crispness:c ctx env x av in
     let u, b = infer k env ctx u in
     Let (q, x, a, t, u), b
   | RecordField (t, x) ->
@@ -1199,7 +1266,7 @@ and check_decls k env ctx (decls:T.decls) =
       in
       tm := (x,t) :: !tm;
       env := (x, V.eval !env t) :: !env;
-      ctx := Context.ext ~crispness:c !ctx x a;
+      ctx := Context.ext ~crispness:c !ctx !env x a;
       (* Private declarations are kept in the record (later fields might refer to them) but not in its type, so that they cannot be accessed. *)
       (* Shadowed fields are removed from the type: they cannot be accessed anyway, and otherwise modules re-exporting opened modules accumulate them (and [open] declares each of them again). *)
       if not (List.mem T.Private q) then ty := (x,q,a) :: List.filter (fun (y,_,_) -> y <> x) !ty
