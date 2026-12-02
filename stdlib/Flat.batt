@@ -327,13 +327,13 @@ flat-prod-to-tens {A} {B} 𝄫ab =
 private
 flat-prod-to-tens-to-prod ∷ {A B ∷ U} (x : ♭(A × B)) → flat-tens-to-prod (flat-prod-to-tens x) ≡ x
 flat-prod-to-tens-to-prod {A} {B} 𝄫x =
-  let f : (x : A × B) → flat-tens-to-prod (flat-prod-to-tens 𝄫x) ≡ 𝄫x = fun (a , b) → refl in
+  let f : (x ∷ A × B) → flat-tens-to-prod (flat-prod-to-tens 𝄫x) ≡ 𝄫x = fun (a , b) → refl in
   f x
 
 private
 flat-tens-to-prod-to-tens ∷ {A B ∷ U} (x : ♭(A ⨂ B)) → flat-prod-to-tens (flat-tens-to-prod x) ≡ x
 flat-tens-to-prod-to-tens {A} {B} 𝄫x =
-  let f : (x : A ⨂ B) → flat-prod-to-tens (flat-tens-to-prod 𝄫x) ≡ 𝄫x = fun (a ⊗ b) → refl in
+  let f : (x ∷ A ⨂ B) → flat-prod-to-tens (flat-tens-to-prod 𝄫x) ≡ 𝄫x = fun (a ⊗ b) → refl in
   f x
 
 flat-tens≃prod ∷ {A B ∷ U} → ♭(A ⨂ B) ≃ ♭(A × B)
@@ -343,38 +343,55 @@ flat-tens≃prod {A} {B} =
     , (flat-prod-to-tens {A} {B} , flat-tens-to-prod-to-tens {A} {B}) ) )
 
 -- a crisp left factor makes the tensor cartesian
+
+flat-prod-to-tens-l ∷ {A B ∷ U} → ♭A × B → ♭A ⨂ B
+flat-prod-to-tens-l {A} {B} = fun (u , b) →
+  let h : (u : ♭A) → B → ♭A ⨂ B = fun 𝄫a → fun b → 𝄫a ⊗ b in
+  h u b
+
+-- We curry so that u is a cartesian argument, which can then be eliminated (see Tensor.tens-extᵣ).
+-- NOTE: this could be simplified with dependent lax arrows (with non-crisp codomains), by
+-- generalizing over u with a lax binder after matching u ⊗ b.
+flat-tens-to-prod-to-tens-l ∷ {A B ∷ U} (x : ♭A ⨂ B) → flat-prod-to-tens-l (Tensor.tens→prod x) ≡ x
+flat-tens-to-prod-to-tens-l {A} {B} x =
+  let F ∷ ♭A ⨂ B → ♭A ⨂ B = λ z . flat-prod-to-tens-l (Tensor.tens→prod z) in
+  let G ∷ ♭A ⨂ B → ♭A ⨂ B = λ z . z in
+  let p ∷ (u : ♭A) → Tensor.curry-right' {♭A} {B} {♭A ⨂ B} F u ≡ Tensor.curry-right' {♭A} {B} {♭A ⨂ B} G u = fun 𝄫a → refl in
+  happly (Tensor.tens-extᵣ {♭A} {B} {♭A ⨂ B} F G (funext-htpy {♭A} {λ _ . B →ᵣ ♭A ⨂ B} _ _ p)) x
+
 flat-tens-prod-l ∷ {A B ∷ U} → ♭A ⨂ B ≃ ♭A × B
 flat-tens-prod-l {A} {B} =
   let f ∷ ♭A ⨂ B → ♭A × B = Tensor.tens→prod in
-  let g ∷ ♭A × B → ♭A ⨂ B = fun (u , b) →
-    let h : (u : ♭A) → B → ♭A ⨂ B = fun 𝄫a → fun b → 𝄫a ⊗ b in
-    h u b
-  in
+  let g ∷ ♭A × B → ♭A ⨂ B = flat-prod-to-tens-l in
   let fg ∷ (y : ♭A × B) → f (g y) ≡ y = fun (u , b) →
     let h : (u : ♭A) → f (g (u , b)) ≡ (u , b) = fun 𝄫a → refl in
     h u
   in
-  let gf ∷ (x : ♭A ⨂ B) → g (f x) ≡ x = fun (u ⊗ b) →
-    let h : (u : ♭A) → g (f (u ⊗ b)) ≡ (u ⊗ b) = fun 𝄫a → refl in
-    h u
-  in
+  let gf ∷ (x : ♭A ⨂ B) → g (f x) ≡ x = flat-tens-to-prod-to-tens-l in
   (f , (g , fg) , (g , gf))
+
+flat-prod-to-tens-r ∷ {A B ∷ U} → A × ♭B → A ⨂ ♭B
+flat-prod-to-tens-r {A} {B} = fun (a , v) →
+  let h : (v : ♭B) → A → A ⨂ ♭B = fun 𝄫b → fun a → a ⊗ 𝄫b in
+  h v a
+
+-- See flat-tens-to-prod-to-tens-l.
+flat-tens-to-prod-to-tens-r ∷ {A B ∷ U} (x : A ⨂ ♭B) → flat-prod-to-tens-r (Tensor.tens→prod x) ≡ x
+flat-tens-to-prod-to-tens-r {A} {B} x =
+  let F ∷ A ⨂ ♭B → A ⨂ ♭B = λ z . flat-prod-to-tens-r (Tensor.tens→prod z) in
+  let G ∷ A ⨂ ♭B → A ⨂ ♭B = λ z . z in
+  let p ∷ (v : ♭B) → Tensor.curry-left' {A} {♭B} {A ⨂ ♭B} F v ≡ Tensor.curry-left' {A} {♭B} {A ⨂ ♭B} G v = fun 𝄫b → refl in
+  happly (Tensor.tens-extₗ {A} {♭B} {A ⨂ ♭B} F G (funext-htpy {♭B} {λ _ . A →ₗ A ⨂ ♭B} _ _ p)) x
 
 flat-tens-prod-r ∷ {A B ∷ U} → A ⨂ ♭B ≃ A × ♭B
 flat-tens-prod-r {A} {B} =
   let f ∷ A ⨂ ♭B → A × ♭B = Tensor.tens→prod in
-  let g ∷ A × ♭B → A ⨂ ♭B = fun (a , v) →
-    let h : (v : ♭B) → A → A ⨂ ♭B = fun 𝄫b → fun a → a ⊗ 𝄫b in
-    h v a
-  in
+  let g ∷ A × ♭B → A ⨂ ♭B = flat-prod-to-tens-r in
   let fg ∷ (y : A × ♭B) → f (g y) ≡ y = fun (a , v) →
     let h : (v : ♭B) → f (g (a , v)) ≡ (a , v) = fun 𝄫b → refl in
     h v
   in
-  let gf ∷ (x : A ⨂ ♭B) → g (f x) ≡ x = fun (a ⊗ v) →
-    let h : (v : ♭B) → g (f (a ⊗ v)) ≡ (a ⊗ v) = fun 𝄫b → refl in
-    h v
-  in
+  let gf ∷ (x : A ⨂ ♭B) → g (f x) ≡ x = flat-tens-to-prod-to-tens-r in
   (f , (g , fg) , (g , gf))
 
 ---
@@ -422,38 +439,19 @@ flat-pi≃arrₗ {A} {B} =
     , (flat-arrₗ-to-pi {A} {B} , flat-pi-arrₗ-pi {A} {B}) ) )
 
 ---
---- Crisp functions and crisp currying
+--- Crisp currying on global points (crisp currying itself is in Tensor.batt)
 ---
-
--- a function defined on crisp arguments only sends crisp paths to paths
-crisp-cong ∷ {X Y ∷ U} (Φ ∷ (x ∷ X) → Y) {x y ∷ X} (p ∷ x ≡ y) → Φ x ≡ Φ y
-crisp-cong {X} {Y} Φ {x} refl = refl
-
--- oplax crisp currying: a crisp T → (K →ᵣ W) is a cartesian map T ⨂ K → W (only for a crisp F: F is used across ⊗)
-tens-uncurry-crispᵣ ∷ {T K W ∷ U} (F ∷ T → K →ᵣ W) → T ⨂ K → W
-tens-uncurry-crispᵣ {T} {K} {W} F (t ⊗ k) = F t k
-
--- the two round trips
-private
-tens-curry-uncurry-crispᵣ ∷ {T K W ∷ U} (F ∷ T → K →ᵣ W) → Tensor.curry-right' {T} {K} {W} (tens-uncurry-crispᵣ {T} {K} {W} F) ≡ F
-tens-curry-uncurry-crispᵣ {T} {K} {W} F = refl
-
-private
-tens-uncurry-curry-crispᵣ ∷ {T K W ∷ U} (G ∷ T ⨂ K → W) → tens-uncurry-crispᵣ {T} {K} {W} (Tensor.curry-right' {T} {K} {W} G) ≡ G
-tens-uncurry-curry-crispᵣ {T} {K} {W} G =
-  funext-htpy {T ⨂ K} {λ _ . W} (tens-uncurry-crispᵣ {T} {K} {W} (Tensor.curry-right' {T} {K} {W} G)) G
-    (λ z . let h : (z : T ⨂ K) → tens-uncurry-crispᵣ {T} {K} {W} (Tensor.curry-right' {T} {K} {W} G) z ≡ G z = fun (t ⊗ k) → refl in h z)
 
 -- on global points, currying is an equivalence
 flat-tens-curryᵣ ∷ {T K W ∷ U} → ♭(T → K →ᵣ W) → ♭(T ⨂ K → W)
-flat-tens-curryᵣ {T} {K} {W} 𝄫F = 𝄫(tens-uncurry-crispᵣ {T} {K} {W} F)
+flat-tens-curryᵣ {T} {K} {W} 𝄫F = 𝄫(Tensor.tens-uncurry-crispᵣ {T} {K} {W} F)
 
 flat-tens-uncurryᵣ ∷ {T K W ∷ U} → ♭(T ⨂ K → W) → ♭(T → K →ᵣ W)
 flat-tens-uncurryᵣ {T} {K} {W} = flat-map {T ⨂ K → W} {T → K →ᵣ W} (Tensor.curry-right' {T} {K} {W})
 
 is-equiv-flat-tens-curryᵣ ∷ {T K W ∷ U} → is-equiv (flat-tens-curryᵣ {T} {K} {W})
 is-equiv-flat-tens-curryᵣ {T} {K} {W} =
-  ((flat-tens-uncurryᵣ {T} {K} {W} , fun 𝄫G → flat-≡ {T ⨂ K → W} (tens-uncurry-curry-crispᵣ {T} {K} {W} G)) ,
+  ((flat-tens-uncurryᵣ {T} {K} {W} , fun 𝄫G → flat-≡ {T ⨂ K → W} (Tensor.tens-uncurry-curry-crispᵣ {T} {K} {W} G)) ,
    (flat-tens-uncurryᵣ {T} {K} {W} , fun 𝄫F → refl))
 
 ---
@@ -528,37 +526,23 @@ flat-cong-equiv {Z} {W} φ eφ z z' =
 is-equiv-flat-tens-uncurryᵣ ∷ {T K W ∷ U} → is-equiv (flat-tens-uncurryᵣ {T} {K} {W})
 is-equiv-flat-tens-uncurryᵣ {T} {K} {W} =
   ((flat-tens-curryᵣ {T} {K} {W} , fun 𝄫F → refl) ,
-   (flat-tens-curryᵣ {T} {K} {W} , fun 𝄫G → flat-≡ {T ⨂ K → W} (tens-uncurry-curry-crispᵣ {T} {K} {W} G)))
-
--- lax crisp currying: a crisp B → (A →ₗ W) is a cartesian map A ⨂ B → W
-tens-uncurry-crispₗ ∷ {A B W ∷ U} (F ∷ B → A →ₗ W) → A ⨂ B → W
-tens-uncurry-crispₗ {A} {B} {W} F (a ⊗ b) = F b a
-
-private
-tens-curry-uncurry-crispₗ ∷ {A B W ∷ U} (F ∷ B → A →ₗ W) → Tensor.curry-left' {A} {B} {W} (tens-uncurry-crispₗ {A} {B} {W} F) ≡ F
-tens-curry-uncurry-crispₗ {A} {B} {W} F = refl
-
-private
-tens-uncurry-curry-crispₗ ∷ {A B W ∷ U} (G ∷ A ⨂ B → W) → tens-uncurry-crispₗ {A} {B} {W} (Tensor.curry-left' {A} {B} {W} G) ≡ G
-tens-uncurry-curry-crispₗ {A} {B} {W} G =
-  funext-htpy {A ⨂ B} {λ _ . W} (tens-uncurry-crispₗ {A} {B} {W} (Tensor.curry-left' {A} {B} {W} G)) G
-    (λ z . let h : (z : A ⨂ B) → tens-uncurry-crispₗ {A} {B} {W} (Tensor.curry-left' {A} {B} {W} G) z ≡ G z = fun (a ⊗ b) → refl in h z)
+   (flat-tens-curryᵣ {T} {K} {W} , fun 𝄫G → flat-≡ {T ⨂ K → W} (Tensor.tens-uncurry-curry-crispᵣ {T} {K} {W} G)))
 
 flat-tens-curryₗ ∷ {A B W ∷ U} → ♭(B → A →ₗ W) → ♭(A ⨂ B → W)
-flat-tens-curryₗ {A} {B} {W} 𝄫F = 𝄫(tens-uncurry-crispₗ {A} {B} {W} F)
+flat-tens-curryₗ {A} {B} {W} 𝄫F = 𝄫(Tensor.tens-uncurry-crispₗ {A} {B} {W} F)
 
 flat-tens-uncurryₗ ∷ {A B W ∷ U} → ♭(A ⨂ B → W) → ♭(B → A →ₗ W)
 flat-tens-uncurryₗ {A} {B} {W} = flat-map {A ⨂ B → W} {B → A →ₗ W} (Tensor.curry-left' {A} {B} {W})
 
 is-equiv-flat-tens-curryₗ ∷ {A B W ∷ U} → is-equiv (flat-tens-curryₗ {A} {B} {W})
 is-equiv-flat-tens-curryₗ {A} {B} {W} =
-  ((flat-tens-uncurryₗ {A} {B} {W} , fun 𝄫G → flat-≡ {A ⨂ B → W} (tens-uncurry-curry-crispₗ {A} {B} {W} G)) ,
+  ((flat-tens-uncurryₗ {A} {B} {W} , fun 𝄫G → flat-≡ {A ⨂ B → W} (Tensor.tens-uncurry-curry-crispₗ {A} {B} {W} G)) ,
    (flat-tens-uncurryₗ {A} {B} {W} , fun 𝄫F → refl))
 
 is-equiv-flat-tens-uncurryₗ ∷ {A B W ∷ U} → is-equiv (flat-tens-uncurryₗ {A} {B} {W})
 is-equiv-flat-tens-uncurryₗ {A} {B} {W} =
   ((flat-tens-curryₗ {A} {B} {W} , fun 𝄫F → refl) ,
-   (flat-tens-curryₗ {A} {B} {W} , fun 𝄫G → flat-≡ {A ⨂ B → W} (tens-uncurry-curry-crispₗ {A} {B} {W} G)))
+   (flat-tens-curryₗ {A} {B} {W} , fun 𝄫G → flat-≡ {A ⨂ B → W} (Tensor.tens-uncurry-curry-crispₗ {A} {B} {W} G)))
 
 -- on crisp paths, oplax currying is lax currying followed by the crisp swap (and conversely)
 cong-curry-swapₗᵣ ∷ {T X Y ∷ U} {φ₀ φ₁ ∷ T ⨂ X → Y} (p ∷ φ₀ ≡ φ₁) →
