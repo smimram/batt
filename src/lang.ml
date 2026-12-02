@@ -704,9 +704,9 @@ let unify k env t a b =
     crisp argument {A ∷ U}, see test/fail/crisp-implicit.batt). *)
 let fresh_meta ~ctx ?pos env =
   let m = V.Meta.fresh ?pos () in
-  (* Variables are looked up by level, so that a variable is not mistaken for another one with the
+  (* Variables are looked up by entry, so that a variable is not mistaken for another one with the
      same name. *)
-  let available i = Context.assoc_opt (level_of_index env i) ctx <> None in
+  let available i = Context.assoc_opt (Env.entry_of_index env i) ctx <> None in
   (* We only keep variables, each one once, so that the metavariable is applied to a pattern: the
      values of let-bound names which are not variables (e.g. applications f x) are expressed in
      terms of the variables, and let-bound aliases of variables would repeat them. Variables which
