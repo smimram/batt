@@ -1,0 +1,19 @@
+-- A component of a tensor can be eliminated by currying, so that it becomes a cartesian argument (see
+-- test/fail/tens-elim-shadow.batt for the naive proof, which is ill-formed).
+
+open import Stdlib
+open Tensor
+
+-- the identity on bool ⨂ A, but only propositionally
+F ∷ {A ∷ U} → bool ⨂ A → bool ⨂ A
+F (b ⊗ a) = Bool.not (Bool.not b) ⊗ a
+
+F-id ∷ {A ∷ U} (x : bool ⨂ A) → F x ≡ x
+F-id {A} x =
+  let G ∷ bool ⨂ A → bool ⨂ A = λ y . y in
+  -- after currying, b is a cartesian argument: eliminate it (the motive only mentions b)
+  let p ∷ (b : bool) → curry-right' {bool} {A} {bool ⨂ A} F b ≡ curry-right' {bool} {A} {bool ⨂ A} G b =
+    Bool.ind (λ b . curry-right' {bool} {A} {bool ⨂ A} F b ≡ curry-right' {bool} {A} {bool ⨂ A} G b) refl refl in
+  -- funext-htpy turns this into a path between the curried maps, tens-extᵣ (crisp uncurrying) turns
+  -- that into F ≡ G, and happly applies it to x
+  happly (tens-extᵣ {bool} {A} {bool ⨂ A} F G (funext-htpy {bool} {λ _ . A →ᵣ bool ⨂ A} _ _ p)) x
