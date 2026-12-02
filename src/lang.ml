@@ -858,7 +858,7 @@ let rec check k env ctx (t:term) (a:value) : term =
     let env = (y,y')::(x,x')::env in
     let ctx =
       let cctx, bctx = ctx in
-      let bctx = Bunch.tens ~side bctx (Bunch.Prod (Bunch.Decl (x, a1), Bunch.Decl (y, V.capp a2 x'))) in
+      let bctx = Bunch.tens ~side bctx (Bunch.Prod (Bunch.Decl (x, Env.lastn env 1, a1), Bunch.Decl (y, Env.last env, V.capp a2 x'))) in
       cctx, bctx
     in
     let t = check k env ctx t b in
