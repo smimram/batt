@@ -150,39 +150,71 @@ tens-extₗ {A} {B} {C} f g p =
   trans (sym (tens-uncurry-curry-crispₗ {A} {B} {C} f))
     (trans (crisp-cong {B → A →ₗ C} {A ⨂ B → C} (tens-uncurry-crispₗ {A} {B} {C}) p) (tens-uncurry-curry-crispₗ {A} {B} {C} g))
 
--- Functions out of a tensor have no judgmental η-rule (it would fail in the
--- intended homotopical models), but it holds propositionally, by function
--- extensionality (thus from univalence). The pointwise η-rule cannot be stated
--- directly as a dependent lax (resp. oplax) function, so the point is packaged
--- with the function in a tensor: both sides are crisp maps out of this tensor,
--- which are equal by tens-extᵣ (resp. tens-extₗ), since after currying the point
--- is a cartesian argument, which can be eliminated. This gives a lax (resp.
--- oplax) homotopy with values in free paths, from which funextₗ (resp. funextᵣ)
--- produces the path. With --unsafe-eta, everything here holds by refl.
+-- Commuting conversions: an application commutes with the eliminator of lax (resp. oplax)
+-- functions out of a tensor. The argument c is oplax (resp. lax), since the point x is on its
+-- left (resp. right). They only hold propositionally: the pointwise equality is an equality
+-- between two crisp maps out of x ⊗ c (resp. c ⊗ x), proved by tens-extᵣ (resp. tens-extₗ),
+-- since after currying x is a cartesian argument, which can be eliminated. This gives a lax
+-- (resp. oplax) homotopy with values in free paths, from which funextₗ (resp. funextᵣ)
+-- produces the path.
 
--- the two sides of the pointwise η-rule, for a point and a lax function
-uncurry-curryₗ-src ∷ {A B C ∷ U} → (A ⨂ B) ⨂ (A ⨂ B →ₗ C) → C
-uncurry-curryₗ-src {A} {B} {C} (z ⊗ f) = uncurryₗ (curryₗ f) z
+-- the two sides of the pointwise commuting conversion
+cc-apₗ-src ∷ {A B C D ∷ U} (f ∷ B →ₗ A →ₗ C →ᵣ D) → (A ⨂ B) ⨂ C → D
+cc-apₗ-src {A} {B} {C} {D} f (x ⊗ c) = recₗ f x c
 
-uncurry-curryₗ-tgt ∷ {A B C ∷ U} → (A ⨂ B) ⨂ (A ⨂ B →ₗ C) → C
-uncurry-curryₗ-tgt {A} {B} {C} (z ⊗ f) = f z
+cc-apₗ-tgt ∷ {A B C D ∷ U} (f ∷ B →ₗ A →ₗ C →ᵣ D) → (A ⨂ B) ⨂ C → D
+cc-apₗ-tgt {A} {B} {C} {D} f (x ⊗ c) = recₗ (λ b a → f b a c) x
 
-uncurry-curryₗ-pt ∷ {A B C ∷ U} → uncurry-curryₗ-src {A} {B} {C} ≡ uncurry-curryₗ-tgt {A} {B} {C}
-uncurry-curryₗ-pt {A} {B} {C} =
+cc-apₗ-pt ∷ {A B C D ∷ U} (f ∷ B →ₗ A →ₗ C →ᵣ D) → cc-apₗ-src {A} {B} {C} {D} f ≡ cc-apₗ-tgt {A} {B} {C} {D} f
+cc-apₗ-pt {A} {B} {C} {D} f =
   let X ∷ U = A ⨂ B in
-  let F ∷ U = X →ₗ C in
-  let p ∷ (z : X) → curryᵣ' {X} {F} {C} (uncurry-curryₗ-src {A} {B} {C}) z ≡ curryᵣ' {X} {F} {C} (uncurry-curryₗ-tgt {A} {B} {C}) z =
+  let p ∷ (x : X) → curryᵣ' {X} {C} {D} (cc-apₗ-src {A} {B} {C} {D} f) x ≡ curryᵣ' {X} {C} {D} (cc-apₗ-tgt {A} {B} {C} {D} f) x =
     fun (a ⊗ b) → refl in
-  tens-extᵣ {X} {F} {C} (uncurry-curryₗ-src {A} {B} {C}) (uncurry-curryₗ-tgt {A} {B} {C}) (funext-htpy {X} {λ _ . F →ᵣ C} _ _ p)
+  tens-extᵣ {X} {C} {D} (cc-apₗ-src {A} {B} {C} {D} f) (cc-apₗ-tgt {A} {B} {C} {D} f) (funext-htpy {X} {λ _ . C →ᵣ D} _ _ p)
 
--- the corresponding lax homotopy, whose source and target are judgmentally
--- uncurryₗ (curryₗ f) and f (by the η-rule of lax functions)
-uncurry-curryₗ-htpy ∷ {A B C ∷ U} (f : A ⨂ B →ₗ C) → A ⨂ B →ₗ path C
-uncurry-curryₗ-htpy {A} {B} {C} f z = (uncurryₗ (curryₗ f) z , f z , happly (uncurry-curryₗ-pt {A} {B} {C}) (z ⊗ f))
+cc-apₗ ∷ {A B C D ∷ U} (f ∷ B →ₗ A →ₗ C →ᵣ D) (c : C) → (λ x → recₗ f x c) ≡{A ⨂ B →ₗ D} recₗ (λ b a → f b a c)
+cc-apₗ {A} {B} {C} {D} f c =
+  path-eq (funextₗ (A ⨂ B) D (λ x → (recₗ f x c , recₗ (λ b a → f b a c) x , happly (cc-apₗ-pt {A} {B} {C} {D} f) (x ⊗ c))))
+
+-- the two sides of the pointwise commuting conversion
+cc-apᵣ-src ∷ {A B C D ∷ U} (f ∷ A →ᵣ B →ᵣ C →ₗ D) → C ⨂ (A ⨂ B) → D
+cc-apᵣ-src {A} {B} {C} {D} f (c ⊗ x) = recᵣ f x c
+
+cc-apᵣ-tgt ∷ {A B C D ∷ U} (f ∷ A →ᵣ B →ᵣ C →ₗ D) → C ⨂ (A ⨂ B) → D
+cc-apᵣ-tgt {A} {B} {C} {D} f (c ⊗ x) = recᵣ (λ a b → f a b c) x
+
+cc-apᵣ-pt ∷ {A B C D ∷ U} (f ∷ A →ᵣ B →ᵣ C →ₗ D) → cc-apᵣ-src {A} {B} {C} {D} f ≡ cc-apᵣ-tgt {A} {B} {C} {D} f
+cc-apᵣ-pt {A} {B} {C} {D} f =
+  let X ∷ U = A ⨂ B in
+  let p ∷ (x : X) → curryₗ' {C} {X} {D} (cc-apᵣ-src {A} {B} {C} {D} f) x ≡ curryₗ' {C} {X} {D} (cc-apᵣ-tgt {A} {B} {C} {D} f) x =
+    fun (a ⊗ b) → refl in
+  tens-extₗ {C} {X} {D} (cc-apᵣ-src {A} {B} {C} {D} f) (cc-apᵣ-tgt {A} {B} {C} {D} f) (funext-htpy {X} {λ _ . C →ₗ D} _ _ p)
+
+cc-apᵣ ∷ {A B C D ∷ U} (f ∷ A →ᵣ B →ᵣ C →ₗ D) (c : C) → (λ x → recᵣ f x c) ≡{A ⨂ B →ᵣ D} recᵣ (λ a b → f a b c)
+cc-apᵣ {A} {B} {C} {D} f c =
+  path-eq (funextᵣ (A ⨂ B) D (λ x → (recᵣ f x c , recᵣ (λ a b → f a b c) x , happly (cc-apᵣ-pt {A} {B} {C} {D} f) (c ⊗ x))))
+
+-- evaluation of a crisp path between lax (resp. oplax) families at a point (crisp path induction)
+familyₗ-pathₗ ∷ {A B C ∷ U} {f g ∷ A →ₗ (B →ᵣ C)} (p ∷ f ≡ g) (x : B) → (λ a . f a x) ≡{A →ₗ C} (λ a . g a x)
+familyₗ-pathₗ {A} {B} {C} {f} refl x = refl
+
+familyᵣ-pathᵣ ∷ {A B C ∷ U} {f g ∷ A →ᵣ (B →ₗ C)} (p ∷ f ≡ g) (x : B) → (λ a . f a x) ≡{A →ᵣ C} (λ a . g a x)
+familyᵣ-pathᵣ {A} {B} {C} {f} refl x = refl
+
+-- Functions out of a tensor have no judgmental η-rule (it would fail in the
+-- intended homotopical models), but it holds propositionally. For a crisp
+-- function, this is etaₗ (resp. etaᵣ). For an arbitrary f, we apply it to the
+-- crisp generic function F z g = g z, evaluate the resulting path at f
+-- (familyₗ-pathₗ, resp. familyᵣ-pathᵣ), and commute the application with the
+-- eliminator (cc-apₗ, resp. cc-apᵣ). With --unsafe-eta, everything here holds
+-- by refl.
 
 private
 uncurry-curryₗ' ∷ {A B C ∷ U} (f : A ⨂ B →ₗ C) → uncurryₗ (curryₗ f) ≡ f
-uncurry-curryₗ' {A} {B} {C} f = path-eq (funextₗ (A ⨂ B) C (uncurry-curryₗ-htpy {A} {B} {C} f))
+uncurry-curryₗ' {A} {B} {C} f =
+  let F ∷ A ⨂ B →ₗ ((A ⨂ B →ₗ C) →ᵣ C) = λ z g → g z in
+  sym (trans (familyₗ-pathₗ {A ⨂ B} {A ⨂ B →ₗ C} {C} {F} {λ (a ⊗ b) → F (a ⊗ b)} (etaₗ F) f)
+             (cc-apₗ {A} {B} {A ⨂ B →ₗ C} {C} (curryₗ F) f))
 
 -- since uncurryₗ ∘ curryₗ is judgmentally idempotent, the path can be
 -- corrected so that it is (propositionally) refl on eliminators
@@ -196,26 +228,12 @@ uncurry-curryₗ-β {A} {B} {C} g = trans-sym-l (uncurry-curryₗ' {A} {B} {C} (
 curry-uncurryₗ ∷ {A B ∷ U} {C : U} (f : B →ₗ A →ₗ C) → curryₗ (uncurryₗ f) ≡ f
 curry-uncurryₗ f = refl
 
-uncurry-curryᵣ-src ∷ {A B C ∷ U} → (A ⨂ B →ᵣ C) ⨂ (A ⨂ B) → C
-uncurry-curryᵣ-src {A} {B} {C} (f ⊗ z) = uncurryᵣ (curryᵣ f) z
-
-uncurry-curryᵣ-tgt ∷ {A B C ∷ U} → (A ⨂ B →ᵣ C) ⨂ (A ⨂ B) → C
-uncurry-curryᵣ-tgt {A} {B} {C} (f ⊗ z) = f z
-
-uncurry-curryᵣ-pt ∷ {A B C ∷ U} → uncurry-curryᵣ-src {A} {B} {C} ≡ uncurry-curryᵣ-tgt {A} {B} {C}
-uncurry-curryᵣ-pt {A} {B} {C} =
-  let X ∷ U = A ⨂ B in
-  let F ∷ U = X →ᵣ C in
-  let p ∷ (z : X) → curryₗ' {F} {X} {C} (uncurry-curryᵣ-src {A} {B} {C}) z ≡ curryₗ' {F} {X} {C} (uncurry-curryᵣ-tgt {A} {B} {C}) z =
-    fun (a ⊗ b) → refl in
-  tens-extₗ {F} {X} {C} (uncurry-curryᵣ-src {A} {B} {C}) (uncurry-curryᵣ-tgt {A} {B} {C}) (funext-htpy {X} {λ _ . F →ₗ C} _ _ p)
-
-uncurry-curryᵣ-htpy ∷ {A B C ∷ U} (f : A ⨂ B →ᵣ C) → A ⨂ B →ᵣ path C
-uncurry-curryᵣ-htpy {A} {B} {C} f z = (uncurryᵣ (curryᵣ f) z , f z , happly (uncurry-curryᵣ-pt {A} {B} {C}) (f ⊗ z))
-
 private
 uncurry-curryᵣ' ∷ {A B C ∷ U} (f : A ⨂ B →ᵣ C) → uncurryᵣ (curryᵣ f) ≡ f
-uncurry-curryᵣ' {A} {B} {C} f = path-eq (funextᵣ (A ⨂ B) C (uncurry-curryᵣ-htpy {A} {B} {C} f))
+uncurry-curryᵣ' {A} {B} {C} f =
+  let F ∷ A ⨂ B →ᵣ ((A ⨂ B →ᵣ C) →ₗ C) = λ z g → g z in
+  sym (trans (familyᵣ-pathᵣ {A ⨂ B} {A ⨂ B →ᵣ C} {C} {F} {λ (a ⊗ b) → F (a ⊗ b)} (etaᵣ F) f)
+             (cc-apᵣ {A} {B} {A ⨂ B →ᵣ C} {C} (curryᵣ F) f))
 
 uncurry-curryᵣ ∷ {A B C ∷ U} (f : A ⨂ B →ᵣ C) → uncurryᵣ (curryᵣ f) ≡ f
 uncurry-curryᵣ {A} {B} {C} f =
