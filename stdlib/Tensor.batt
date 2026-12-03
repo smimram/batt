@@ -207,38 +207,20 @@ cc-apᵣ {A} {B} {C} {D} f c =
 -- eliminator (cc-apₗ, resp. cc-apᵣ). With --unsafe-eta, everything here holds
 -- by refl.
 
-private
-uncurry-curryₗ' ∷ {A B C ∷ U} (f : A ⨂ B →ₗ C) → uncurryₗ (curryₗ f) ≡ f
-uncurry-curryₗ' {A} {B} {C} f =
+uncurry-curryₗ ∷ {A B C ∷ U} (f : A ⨂ B →ₗ C) → uncurryₗ (curryₗ f) ≡ f
+uncurry-curryₗ {A} {B} {C} f =
   let F ∷ A ⨂ B →ₗ ((A ⨂ B →ₗ C) →ᵣ C) = λ z g → g z in
   sym (trans (familyₗ-pathₗ {A ⨂ B} {A ⨂ B →ₗ C} {C} {F} {λ (a ⊗ b) → F (a ⊗ b)} (etaₗ F) f)
              (cc-apₗ {A} {B} {A ⨂ B →ₗ C} {C} (curryₗ F) f))
 
--- since uncurryₗ ∘ curryₗ is judgmentally idempotent, the path can be
--- corrected so that it is (propositionally) refl on eliminators
-uncurry-curryₗ ∷ {A B C ∷ U} (f : A ⨂ B →ₗ C) → uncurryₗ (curryₗ f) ≡ f
-uncurry-curryₗ {A} {B} {C} f =
-  trans (sym (uncurry-curryₗ' {A} {B} {C} (uncurryₗ (curryₗ f)))) (uncurry-curryₗ' {A} {B} {C} f)
-
-uncurry-curryₗ-β ∷ {A B C ∷ U} (g : B →ₗ A →ₗ C) → uncurry-curryₗ (uncurryₗ g) ≡ refl
-uncurry-curryₗ-β {A} {B} {C} g = trans-sym-l (uncurry-curryₗ' {A} {B} {C} (uncurryₗ g))
-
 curry-uncurryₗ ∷ {A B ∷ U} {C : U} (f : B →ₗ A →ₗ C) → curryₗ (uncurryₗ f) ≡ f
 curry-uncurryₗ f = refl
 
-private
-uncurry-curryᵣ' ∷ {A B C ∷ U} (f : A ⨂ B →ᵣ C) → uncurryᵣ (curryᵣ f) ≡ f
-uncurry-curryᵣ' {A} {B} {C} f =
+uncurry-curryᵣ ∷ {A B C ∷ U} (f : A ⨂ B →ᵣ C) → uncurryᵣ (curryᵣ f) ≡ f
+uncurry-curryᵣ {A} {B} {C} f =
   let F ∷ A ⨂ B →ᵣ ((A ⨂ B →ᵣ C) →ₗ C) = λ z g → g z in
   sym (trans (familyᵣ-pathᵣ {A ⨂ B} {A ⨂ B →ᵣ C} {C} {F} {λ (a ⊗ b) → F (a ⊗ b)} (etaᵣ F) f)
              (cc-apᵣ {A} {B} {A ⨂ B →ᵣ C} {C} (curryᵣ F) f))
-
-uncurry-curryᵣ ∷ {A B C ∷ U} (f : A ⨂ B →ᵣ C) → uncurryᵣ (curryᵣ f) ≡ f
-uncurry-curryᵣ {A} {B} {C} f =
-  trans (sym (uncurry-curryᵣ' {A} {B} {C} (uncurryᵣ (curryᵣ f)))) (uncurry-curryᵣ' {A} {B} {C} f)
-
-uncurry-curryᵣ-β ∷ {A B C ∷ U} (g : A →ᵣ B →ᵣ C) → uncurry-curryᵣ (uncurryᵣ g) ≡ refl
-uncurry-curryᵣ-β {A} {B} {C} g = trans-sym-l (uncurry-curryᵣ' {A} {B} {C} (uncurryᵣ g))
 
 curry-uncurryᵣ ∷ {A B ∷ U} {C : U} (f : A →ᵣ B →ᵣ C) → curryᵣ (uncurryᵣ f) ≡ f
 curry-uncurryᵣ f = refl
