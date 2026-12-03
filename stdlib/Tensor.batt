@@ -157,6 +157,11 @@ tens-extₗ {A} {B} {C} f g p =
 -- since after currying x is a cartesian argument, which can be eliminated. This gives a lax
 -- (resp. oplax) homotopy with values in free paths, from which funextₗ (resp. funextᵣ)
 -- produces the path.
+-- NOTE: with dependent (op)lax arrows (branch dependent-arr), the pointwise equality could be
+-- stated directly, as a dependent lax (resp. oplax) function in which c is free, e.g.
+--   (x : A ⨂ B) →ᵣ recᵣ f x c ≡ recᵣ (λ a b → f a b c) x
+-- and proved by matching x as (a ⊗ b), both sides then reducing to f a b c (so by refl),
+-- without packaging the point nor going through tens-extᵣ/ₗ (this was checked on that branch).
 
 -- the two sides of the pointwise commuting conversion
 cc-apₗ-src ∷ {A B C D ∷ U} (f ∷ B →ₗ A →ₗ C →ᵣ D) → (A ⨂ B) ⨂ C → D
