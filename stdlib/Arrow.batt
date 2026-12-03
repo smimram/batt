@@ -90,7 +90,7 @@ Square = record
   to-arrᵣ s i j = s (i ⊗ j)
 
   -- to-arrᵣ ∘ of-arrᵣ is judgmentally the identity, but of-arrᵣ ∘ to-arrᵣ only propositionally,
-  -- since tensors have no η-rule: this is the instance Tensor.uncurry-curry-right {𝕀} {𝕀} (which
+  -- since tensors have no η-rule: this is the instance Tensor.uncurry-curryᵣ {𝕀} {𝕀} (which
   -- cannot be stated here, since Tensor depends on this module)
 
   -- sides of oplax squares, the horizontal direction being the first variable and the vertical
