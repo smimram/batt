@@ -194,13 +194,6 @@ cc-apᵣ ∷ {A B C D ∷ U} (f ∷ A →ᵣ B →ᵣ C →ₗ D) (c : C) → (�
 cc-apᵣ {A} {B} {C} {D} f c =
   path-eq (funextᵣ (A ⨂ B) D (λ x → (recᵣ f x c , recᵣ (λ a b → f a b c) x , happly (cc-apᵣ-pt {A} {B} {C} {D} f) (c ⊗ x))))
 
--- evaluation of a crisp path between lax (resp. oplax) families at a point (crisp path induction)
-familyₗ-pathₗ ∷ {A B C ∷ U} {f g ∷ A →ₗ (B →ᵣ C)} (p ∷ f ≡ g) (x : B) → (λ a . f a x) ≡{A →ₗ C} (λ a . g a x)
-familyₗ-pathₗ {A} {B} {C} {f} refl x = refl
-
-familyᵣ-pathᵣ ∷ {A B C ∷ U} {f g ∷ A →ᵣ (B →ₗ C)} (p ∷ f ≡ g) (x : B) → (λ a . f a x) ≡{A →ᵣ C} (λ a . g a x)
-familyᵣ-pathᵣ {A} {B} {C} {f} refl x = refl
-
 -- Functions out of a tensor have no judgmental η-rule (it would fail in the
 -- intended homotopical models), but it holds propositionally. For a crisp
 -- function, this is etaₗ (resp. etaᵣ). For an arbitrary f, we apply it to the
