@@ -33,8 +33,8 @@ susphom-counit-ho-legs X' u =
   let G ∷ hom' X' ⨂ bool → X = λ v . susphom-counit-leg-bool X' (Tensor.snd v) in
   let H0 ∷ hom' X' →ₗ path X = λ f' . (F (f' ⊗ false) , G (f' ⊗ false) , oplax⁎⁎-left {𝕀⁎⁎} f') in
   let H1 ∷ hom' X' →ₗ path X = λ f' . (F (f' ⊗ true) , G (f' ⊗ true) , oplax⁎⁎-right {𝕀⁎⁎} f') in
-  let p ∷ (b : bool) → Tensor.curry-left' {hom' X'} {bool} {X} F b ≡ Tensor.curry-left' {hom' X'} {bool} {X} G b =
-    Bool.ind (λ b . Tensor.curry-left' {hom' X'} {bool} {X} F b ≡ Tensor.curry-left' {hom' X'} {bool} {X} G b)
+  let p ∷ (b : bool) → Tensor.curryₗ' {hom' X'} {bool} {X} F b ≡ Tensor.curryₗ' {hom' X'} {bool} {X} G b =
+    Bool.ind (λ b . Tensor.curryₗ' {hom' X'} {bool} {X} F b ≡ Tensor.curryₗ' {hom' X'} {bool} {X} G b)
       (path-eq (funextₗ (hom' X') X H0)) (path-eq (funextₗ (hom' X') X H1))
   in
   happly (Tensor.tens-extₗ {hom' X'} {bool} {X} F G (funext-htpy {bool} {λ _ . hom' X' →ₗ X} _ _ p)) u

@@ -10,8 +10,8 @@ r f = refl
 
 import Tensor
 
-uncurry-curry-left ∷ {A B C ∷ U} (f : A ⨂ B →ₗ C) → Tensor.uncurry-left (Tensor.curry-left f) ≡ f
-uncurry-curry-left f = refl
+uncurry-curryₗ ∷ {A B C ∷ U} (f : A ⨂ B →ₗ C) → Tensor.uncurryₗ (Tensor.curryₗ f) ≡ f
+uncurry-curryₗ f = refl
 
-uncurry-curry-right ∷ {A B C ∷ U} (f : A ⨂ B →ᵣ C) → Tensor.uncurry-right (Tensor.curry-right f) ≡ f
-uncurry-curry-right f = refl
+uncurry-curryᵣ ∷ {A B C ∷ U} (f : A ⨂ B →ᵣ C) → Tensor.uncurryᵣ (Tensor.curryᵣ f) ≡ f
+uncurry-curryᵣ f = refl
