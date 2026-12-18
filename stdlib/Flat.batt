@@ -395,6 +395,41 @@ flat-tens-prod-r {A} {B} =
   (f , (g , fg) , (g , gf))
 
 ---
+--- Cartesian and lax functions out of ♭A
+---
+
+-- any cartesian function is lax, but the converse requires the argument to be crisp
+flat-arrow-to-arrₗ ∷ {A ∷ U} {B : U} → (♭A → B) → (♭A →ₗ B)
+flat-arrow-to-arrₗ f x = f x
+
+flat-arrₗ-to-arrow ∷ {A ∷ U} {B : U} → (♭A →ₗ B) → (♭A → B)
+flat-arrₗ-to-arrow g 𝄫a = g 𝄫a
+
+private
+flat-arrow-arrₗ-arrow ∷ {A B ∷ U} (f : ♭A → B) → flat-arrₗ-to-arrow {A} {B} (flat-arrow-to-arrₗ {A} {B} f) ≡ f
+flat-arrow-arrₗ-arrow {A} {B} f =
+  let h : (x : ♭A) → flat-arrₗ-to-arrow {A} {B} (flat-arrow-to-arrₗ {A} {B} f) x ≡ f x = fun 𝄫a → refl in
+  funext-htpy {♭A} {λ _ . B} (flat-arrₗ-to-arrow {A} {B} (flat-arrow-to-arrₗ {A} {B} f)) f h
+
+-- The pointwise equality is an equality between two crisp maps out of ♭A ⨂ (♭A →ₗ B): as above, we
+-- curry so that the point is a cartesian argument, which can then be eliminated.
+private
+flat-arrₗ-arrow-arrₗ ∷ {A B ∷ U} (g : ♭A →ₗ B) → flat-arrow-to-arrₗ {A} {B} (flat-arrₗ-to-arrow {A} {B} g) ≡ g
+flat-arrₗ-arrow-arrₗ {A} {B} g =
+  let G ∷ U = ♭A →ₗ B in
+  let F ∷ ♭A ⨂ G → B = fun (x ⊗ g) → flat-arrow-to-arrₗ {A} {B} (flat-arrₗ-to-arrow {A} {B} g) x in
+  let F' ∷ ♭A ⨂ G → B = fun (x ⊗ g) → g x in
+  let p ∷ (x : ♭A) → Tensor.curryᵣ' {♭A} {G} {B} F x ≡ Tensor.curryᵣ' {♭A} {G} {B} F' x = fun 𝄫a → refl in
+  let q ∷ F ≡ F' = Tensor.tens-extᵣ {♭A} {G} {B} F F' (funext-htpy {♭A} {λ _ . G →ᵣ B} _ _ p) in
+  path-eq (funextₗ (♭A) B (λ x → (flat-arrow-to-arrₗ {A} {B} (flat-arrₗ-to-arrow {A} {B} g) x , g x , happly q (x ⊗ g))))
+
+flat-arrow-equiv ∷ {A B ∷ U} → (♭A → B) ≃ (♭A →ₗ B)
+flat-arrow-equiv {A} {B} =
+  ( flat-arrow-to-arrₗ {A} {B}
+  , ( (flat-arrₗ-to-arrow {A} {B} , flat-arrₗ-arrow-arrₗ {A} {B})
+    , (flat-arrₗ-to-arrow {A} {B} , flat-arrow-arrₗ-arrow {A} {B}) ) )
+
+---
 --- Global points of cartesian, oplax and lax function types
 ---
 
