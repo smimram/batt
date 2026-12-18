@@ -1,0 +1,32 @@
+-- Lax and oplax functions out of ♭: the variable bound by the pattern is crisp.
+
+recᵣ ∷ (A C ∷ U) → (k : (x ∷ A) → C) → ♭ A →ᵣ C
+recᵣ A C k 𝄫x = k x
+
+recₗ ∷ (A C ∷ U) → (k : (x ∷ A) → C) → ♭ A →ₗ C
+recₗ A C k = λ 𝄫x . k x
+
+-- the variable can be used on both sides of a tensor, along with the context
+diagᵣ ∷ (A C ∷ U) → (c : C) → ♭ A →ᵣ (A ⨂ (C ⨂ A))
+diagᵣ A C c 𝄫x = x ⊗ (c ⊗ x)
+
+diagₗ ∷ (A C ∷ U) → (c : C) → ♭ A →ₗ (A ⨂ (C ⨂ A))
+diagₗ A C c 𝄫x = x ⊗ (c ⊗ x)
+
+-- it can be flattened again, and passed to lax functions of any side
+mapᵣ ∷ (A B ∷ U) (f ∷ A → B) → ♭ A →ᵣ ♭ B
+mapᵣ A B f 𝄫x = 𝄫(f x)
+
+appₗᵣ ∷ (A C ∷ U) → (k : A →ᵣ C) → ♭ A →ₗ C
+appₗᵣ A C k 𝄫x = k x
+
+-- it shadows the variables of the context with the same name
+shadowᵣ ∷ (A C ∷ U) → (x : C) → ♭ A →ᵣ A
+shadowᵣ A C x 𝄫x = x
+
+-- computation
+recᵣ-comp ∷ (A C ∷ U) (k ∷ (x ∷ A) → C) (a ∷ A) → recᵣ A C k (𝄫a) ≡ k a
+recᵣ-comp A C k a = refl
+
+recₗ-comp ∷ (A C ∷ U) (k ∷ (x ∷ A) → C) (a ∷ A) → recₗ A C k (𝄫a) ≡ k a
+recₗ-comp A C k a = refl

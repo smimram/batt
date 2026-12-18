@@ -1,0 +1,3 @@
+-- The argument of a lax function defined by matching on 𝄫x should have a flat type.
+f ∷ (A ∷ U) → A →ᵣ A
+f A 𝄫x = x
