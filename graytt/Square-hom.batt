@@ -11,7 +11,7 @@
 -- squares with a free boundary, since a boundary is determined by its left and right sides, seen
 -- as arrows, and its bottom and top sides (bdry-lr); squares with a free boundary are the curried
 -- oplax squares, the boundary being contractible. (Working with curried squares avoids the
--- η-rule of tensors, which only holds propositionally, see Tensor.uncurry-curry-right.)
+-- η-rule of tensors, which only holds propositionally, see Tensor.uncurry-curryᵣ.)
 --
 -- No postulate.
 --

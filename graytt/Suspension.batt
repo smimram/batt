@@ -57,8 +57,8 @@ ho-susp-to-I ∷ (X ∷ U) (u : X ⨂ bool) → Tensor.snd (cylbnd-inclusion X u
 ho-susp-to-I X u =
   let F ∷ X ⨂ bool → 𝕀 = λ v . Tensor.snd (cylbnd-inclusion X v) in
   let G ∷ X ⨂ bool → 𝕀 = λ v . boundary-inclusion (Tensor.snd {X} {bool} v) in
-  let p ∷ (b : bool) → Tensor.curry-left' {X} {bool} {𝕀} F b ≡ Tensor.curry-left' {X} {bool} {𝕀} G b =
-    Bool.ind (λ b . Tensor.curry-left' {X} {bool} {𝕀} F b ≡ Tensor.curry-left' {X} {bool} {𝕀} G b) refl refl
+  let p ∷ (b : bool) → Tensor.curryₗ' {X} {bool} {𝕀} F b ≡ Tensor.curryₗ' {X} {bool} {𝕀} G b =
+    Bool.ind (λ b . Tensor.curryₗ' {X} {bool} {𝕀} F b ≡ Tensor.curryₗ' {X} {bool} {𝕀} G b) refl refl
   in
   happly (Tensor.tens-extₗ {X} {bool} {𝕀} F G (funext-htpy {bool} {λ _ . X →ₗ 𝕀} _ _ p)) u
 

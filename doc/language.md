@@ -392,7 +392,7 @@ functions, the pointwise equality cannot be stated as a dependent lax function,
 but it can be stated over the tensor of the point and the function, where it is
 proved by matching. Function extensionality (`Funext.funextₗ` and
 `Funext.funextᵣ`, which follow from univalence) then turns it into a path
-(`Tensor.uncurry-curry-left` and `Tensor.uncurry-curry-right`, along with their
+(`Tensor.uncurry-curryₗ` and `Tensor.uncurry-curryᵣ`, along with their
 computation on eliminators). The `--unsafe-eta` option makes it definitional.
 
 ### Lax function types
@@ -409,11 +409,11 @@ functions. When applying `f a` with `f : A →ᵣ B`, the context must split as 
 tensor with `f` on the left and `a` on the right (symmetrically for `→ₗ`).
 
 ```
-tens-curry-right ∷ {A B C ∷ U} → (A ⨂ B →ᵣ C) → (A →ᵣ B →ᵣ C)
-tens-curry-right f a b = f (a ⊗ b)
+tens-curryᵣ ∷ {A B C ∷ U} → (A ⨂ B →ᵣ C) → (A →ᵣ B →ᵣ C)
+tens-curryᵣ f a b = f (a ⊗ b)
 
-tens-uncurry-right ∷ {A B C ∷ U} → (A →ᵣ B →ᵣ C) → (A ⨂ B →ᵣ C)
-tens-uncurry-right f (a ⊗ b) = f a b
+tens-uncurryᵣ ∷ {A B C ∷ U} → (A →ᵣ B →ᵣ C) → (A ⨂ B →ᵣ C)
+tens-uncurryᵣ f (a ⊗ b) = f a b
 ```
 
 Since the language is affine, every ordinary function is in particular a lax

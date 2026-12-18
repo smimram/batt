@@ -231,6 +231,13 @@ congₗ-family {A} {B} {C} {x} refl f z = refl
 familyₗ-path ∷ {A B C ∷ U} {f g ∷ A → (B →ᵣ C)} (p ∷ f ≡ g) (x : B) → (λ a . f a x) ≡{A →ₗ C} (λ a . g a x)
 familyₗ-path {A} {B} {C} {f} refl x = refl
 
+-- applying a crisp path of lax (resp. oplax) families to a point
+familyₗ-pathₗ ∷ {A B C ∷ U} {f g ∷ A →ₗ (B →ᵣ C)} (p ∷ f ≡ g) (x : B) → (λ a . f a x) ≡{A →ₗ C} (λ a . g a x)
+familyₗ-pathₗ {A} {B} {C} {f} refl x = refl
+
+familyᵣ-pathᵣ ∷ {A B C ∷ U} {f g ∷ A →ᵣ (B →ₗ C)} (p ∷ f ≡ g) (x : B) → (λ a . f a x) ≡{A →ᵣ C} (λ a . g a x)
+familyᵣ-pathᵣ {A} {B} {C} {f} refl x = refl
+
 evₗ-path ∷ {A ∷ U} {B : U} {x y ∷ A} (p ∷ x ≡ y) → (λ f . f x) ≡{(A →ₗ B) → B} (λ f . f y)
 evₗ-path {A} {B} {x} refl = refl
 
