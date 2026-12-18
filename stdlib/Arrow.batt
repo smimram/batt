@@ -43,6 +43,13 @@ arr→arrₗ f a = f a
 arr→arrᵣ ∷ {A ∷ U} {B : U} → (A → B) → (A →ᵣ B)
 arr→arrᵣ f a = f a
 
+-- the converse requires the argument to be crisp (see flat-arrow-equivₗ and flat-arrow-equivᵣ in Flat)
+arrₗ→arr ∷ {A ∷ U} {B : U} → (♭A →ₗ B) → (♭A → B)
+arrₗ→arr f 𝄫a = f 𝄫a
+
+arrᵣ→arr ∷ {A ∷ U} {B : U} → (♭A →ᵣ B) → (♭A → B)
+arrᵣ→arr f 𝄫a = f 𝄫a
+
 ---
 --- Squares
 ---
