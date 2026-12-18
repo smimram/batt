@@ -30,3 +30,10 @@ recᵣ-comp A C k a = refl
 
 recₗ-comp ∷ (A C ∷ U) (k ∷ (x ∷ A) → C) (a ∷ A) → recₗ A C k (𝄫a) ≡ k a
 recₗ-comp A C k a = refl
+
+-- dependent lax arrows: the type is instantiated at 𝄫x
+indᵣ ∷ (A ∷ U) (C ∷ ♭ A → U) → (k : (x ∷ A) → C (𝄫x)) → (y : ♭ A) →ᵣ C y
+indᵣ A C k 𝄫x = k x
+
+indₗ ∷ (A ∷ U) (C ∷ ♭ A → U) → (k : (x ∷ A) → C (𝄫x)) → (y : ♭ A) →ₗ C y
+indₗ A C k 𝄫x = k x
