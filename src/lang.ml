@@ -988,7 +988,7 @@ let rec check k env ctx (t:term) (a:value) : term =
     let xv = V.var k in
     let k = k+1 in
     let env = (x,xv)::env in
-    let t = check k env (Context.ext_crisp ctx env x a) t b in
+    let t = check k env (Context.ext_crisp ctx env x a) t (V.capp b (Flatten xv)) in
     Flat_ind (x, t)
   | Refl t, Eq (a, u, u') ->
     let t = check k env ctx t a in
