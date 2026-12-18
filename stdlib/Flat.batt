@@ -395,10 +395,10 @@ flat-tens-prod-r {A} {B} =
   (f , (g , fg) , (g , gf))
 
 ---
---- Cartesian and lax functions out of ♭A
+--- Cartesian, lax and oplax functions out of ♭A
 ---
 
--- any cartesian function is lax, but the converse requires the argument to be crisp
+-- any cartesian function is lax (and oplax), but the converse requires the argument to be crisp
 flat-arrow-to-arrₗ ∷ {A ∷ U} {B : U} → (♭A → B) → (♭A →ₗ B)
 flat-arrow-to-arrₗ f x = f x
 
@@ -423,11 +423,40 @@ flat-arrₗ-arrow-arrₗ {A} {B} g =
   let q ∷ F ≡ F' = Tensor.tens-extᵣ {♭A} {G} {B} F F' (funext-htpy {♭A} {λ _ . G →ᵣ B} _ _ p) in
   path-eq (funextₗ (♭A) B (λ x → (flat-arrow-to-arrₗ {A} {B} (flat-arrₗ-to-arrow {A} {B} g) x , g x , happly q (x ⊗ g))))
 
-flat-arrow-equiv ∷ {A B ∷ U} → (♭A → B) ≃ (♭A →ₗ B)
-flat-arrow-equiv {A} {B} =
+flat-arrow-equivₗ ∷ {A B ∷ U} → (♭A → B) ≃ (♭A →ₗ B)
+flat-arrow-equivₗ {A} {B} =
   ( flat-arrow-to-arrₗ {A} {B}
   , ( (flat-arrₗ-to-arrow {A} {B} , flat-arrₗ-arrow-arrₗ {A} {B})
     , (flat-arrₗ-to-arrow {A} {B} , flat-arrow-arrₗ-arrow {A} {B}) ) )
+
+flat-arrow-to-arrᵣ ∷ {A ∷ U} {B : U} → (♭A → B) → (♭A →ᵣ B)
+flat-arrow-to-arrᵣ f x = f x
+
+flat-arrᵣ-to-arrow ∷ {A ∷ U} {B : U} → (♭A →ᵣ B) → (♭A → B)
+flat-arrᵣ-to-arrow g 𝄫a = g 𝄫a
+
+private
+flat-arrow-arrᵣ-arrow ∷ {A B ∷ U} (f : ♭A → B) → flat-arrᵣ-to-arrow {A} {B} (flat-arrow-to-arrᵣ {A} {B} f) ≡ f
+flat-arrow-arrᵣ-arrow {A} {B} f =
+  let h : (x : ♭A) → flat-arrᵣ-to-arrow {A} {B} (flat-arrow-to-arrᵣ {A} {B} f) x ≡ f x = fun 𝄫a → refl in
+  funext-htpy {♭A} {λ _ . B} (flat-arrᵣ-to-arrow {A} {B} (flat-arrow-to-arrᵣ {A} {B} f)) f h
+
+-- See flat-arrₗ-arrow-arrₗ.
+private
+flat-arrᵣ-arrow-arrᵣ ∷ {A B ∷ U} (g : ♭A →ᵣ B) → flat-arrow-to-arrᵣ {A} {B} (flat-arrᵣ-to-arrow {A} {B} g) ≡ g
+flat-arrᵣ-arrow-arrᵣ {A} {B} g =
+  let G ∷ U = ♭A →ᵣ B in
+  let F ∷ G ⨂ ♭A → B = fun (g ⊗ x) → flat-arrow-to-arrᵣ {A} {B} (flat-arrᵣ-to-arrow {A} {B} g) x in
+  let F' ∷ G ⨂ ♭A → B = fun (g ⊗ x) → g x in
+  let p ∷ (x : ♭A) → Tensor.curryₗ' {G} {♭A} {B} F x ≡ Tensor.curryₗ' {G} {♭A} {B} F' x = fun 𝄫a → refl in
+  let q ∷ F ≡ F' = Tensor.tens-extₗ {G} {♭A} {B} F F' (funext-htpy {♭A} {λ _ . G →ₗ B} _ _ p) in
+  path-eq (funextᵣ (♭A) B (λ x → (flat-arrow-to-arrᵣ {A} {B} (flat-arrᵣ-to-arrow {A} {B} g) x , g x , happly q (g ⊗ x))))
+
+flat-arrow-equivᵣ ∷ {A B ∷ U} → (♭A → B) ≃ (♭A →ᵣ B)
+flat-arrow-equivᵣ {A} {B} =
+  ( flat-arrow-to-arrᵣ {A} {B}
+  , ( (flat-arrᵣ-to-arrow {A} {B} , flat-arrᵣ-arrow-arrᵣ {A} {B})
+    , (flat-arrᵣ-to-arrow {A} {B} , flat-arrow-arrᵣ-arrow {A} {B}) ) )
 
 ---
 --- Global points of cartesian, oplax and lax function types
