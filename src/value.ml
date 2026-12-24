@@ -349,7 +349,8 @@ and unblock t =
     of atoms, with atoms sorted and deduplicated in each join, and absorbed
     joins removed. *)
 and interval i =
-  (* Atoms are compared through their readback (at level 0, which is enough for a canonical form) and not directly as values: these contain closures, whose environments depend on how the value was obtained. *)
+  (* Atoms are compared through their readback and not directly as values: these contain closures, whose environments depend on how the value was obtained. We do not know the current level, but any level which is greater than those of the variables is suitable (with a smaller one, such as 0, free variables could be confused with bound ones, see test/fail/interval-atoms.batt). *)
+  let canonical a = reify `Erase (max_int / 2) a in
   let compare (k,_) (k',_) = compare k k' in
   let subset c c' = List.for_all (fun a -> List.exists (fun a' -> compare a a' = 0) c') c in
   let rec cnf i : (Term.t * t) list list =
@@ -360,7 +361,7 @@ and interval i =
       let j = cnf j in
       List.concat_map (fun c -> List.map (fun c' -> c @ c') j) (cnf i)
     | Iw (i, j) -> cnf i @ cnf j
-    | a -> [[readback 0 a, a]]
+    | a -> [[canonical a, a]]
   in
   let clauses = List.map (List.sort_uniq compare) (cnf i) in
   (* Absorption: remove joins containing another one. *)
@@ -380,48 +381,55 @@ and interval i =
   inf @@ List.map sup clauses
 
 (** Reify a value as a term, [k] being the current level: value variables are levels, whereas term variables are de Bruijn indices. *)
-and readback k v : Term.t =
+and readback k v : Term.t = reify `Keep k v
+
+(** Same as [readback], but the way variables are named can be chosen:
+    - [`Keep]: bound variables keep their name,
+    - [`Erase]: names of bound variables are erased, so that α-convertible values are reified as the same term,
+    - [`Level f]: variables are named (as opposed to being de Bruijn indices) by applying [f] to their level. *)
+and reify names k v : Term.t =
   (* Binders keep the name of the original variable (Term.to_string takes care of avoiding clashes). *)
-  let spine l t = Term.app_spine t (List.map (readback k) l) in
+  let bind x k = match names with `Keep -> x | `Erase -> "_" | `Level f -> f k in
+  let spine l t = Term.app_spine t (List.map (reify names k) l) in
   match force_meta v with
   | Def (g, l, _) -> spine l @@ Global (g.name, g.id)
   | Type n -> Type n
-  | IndType (ind, l) -> IndType (ind, List.map (readback k) l)
-  | IndType_ind (ind, args, l) -> spine l @@ IndType_ind (ind, List.map (readback k) args)
-  | IndTerm (t, l) -> IndTerm (t, List.map (readback k) l)
-  | Pi (i, c, a, ((x,_,_) as b)) -> Pi (i, c, x, readback k a, readback (k+1) (capp b (var k)))
-  | Abs ((x,_,_) as f) -> Abs (Explicit, x, readback (k+1) (capp f (var k)))
-  | Sigma (a, ((x,_,_) as b)) -> Sigma (x, readback k a, readback (k+1) (capp b (var k)))
-  | Pair (t, u) -> Pair (readback k t, readback k u)
-  | Pair_ind ((x,y,_,_) as t, l) -> spine l @@ Pair_ind (x, y, readback (k+2) @@ capp2 t (var k) (var (k+1)))
-  | Arr (s, a, b) -> Arr (s, readback k a, readback k b)
-  | Tens (a, b) -> Tens (readback k a, readback k b)
-  | TensPair (t, u) -> TensPair (readback k t, readback k u)
-  | Tens_ind ((x,y,_,_) as t, l) -> spine l @@ Tens_ind (x, y, readback (k+2) @@ capp2 t (var k) (var (k+1)))
-  | Flat a -> Flat (readback k a)
-  | Flatten t -> Flatten (readback k t)
-  | Flat_ind ((x,_,_) as t, l) -> spine l @@ Flat_ind (x, readback (k+1) (capp t (var k)))
-  | Eq (a, t, u) -> Eq (readback k a, readback k t, readback k u)
-  | Refl t -> Refl (readback k t)
-  | J (r, l) -> spine l @@ J (readback k r)
+  | IndType (ind, l) -> IndType (ind, List.map (reify names k) l)
+  | IndType_ind (ind, args, l) -> spine l @@ IndType_ind (ind, List.map (reify names k) args)
+  | IndTerm (t, l) -> IndTerm (t, List.map (reify names k) l)
+  | Pi (i, c, a, ((x,_,_) as b)) -> Pi (i, c, bind x k, reify names k a, reify names (k+1) (capp b (var k)))
+  | Abs ((x,_,_) as f) -> Abs (Explicit, bind x k, reify names (k+1) (capp f (var k)))
+  | Sigma (a, ((x,_,_) as b)) -> Sigma (bind x k, reify names k a, reify names (k+1) (capp b (var k)))
+  | Pair (t, u) -> Pair (reify names k t, reify names k u)
+  | Pair_ind ((x,y,_,_) as t, l) -> spine l @@ Pair_ind (bind x k, bind y (k+1), reify names (k+2) @@ capp2 t (var k) (var (k+1)))
+  | Arr (s, a, b) -> Arr (s, reify names k a, reify names k b)
+  | Tens (a, b) -> Tens (reify names k a, reify names k b)
+  | TensPair (t, u) -> TensPair (reify names k t, reify names k u)
+  | Tens_ind ((x,y,_,_) as t, l) -> spine l @@ Tens_ind (bind x k, bind y (k+1), reify names (k+2) @@ capp2 t (var k) (var (k+1)))
+  | Flat a -> Flat (reify names k a)
+  | Flatten t -> Flatten (reify names k t)
+  | Flat_ind ((x,_,_) as t, l) -> spine l @@ Flat_ind (bind x k, reify names (k+1) (capp t (var k)))
+  | Eq (a, t, u) -> Eq (reify names k a, reify names k t, reify names k u)
+  | Refl t -> Refl (reify names k t)
+  | J (r, l) -> spine l @@ J (reify names k r)
   | Meta (m, l) -> spine l @@ Meta (`Generated m.id)
-  | Var (i, l) -> spine l @@ Var' (k - i - 1) (* convert the level i into an index *)
+  | Var (i, l) -> spine l @@ (match names with `Level f -> Var (f i) | _ -> Var' (k - i - 1)) (* convert the level i into an index *)
   | Opaque (n, l) -> spine l @@ Opaque (Some n)
   | Hole (pos, l) -> spine l @@ Hole pos
-  | RecordType l -> RecordType (List.map (fun (x, c, a) -> x, c, readback k a) l)
-  | Record l -> Record (`NonRecursive, List.map (fun (x, t) -> x, readback k t) l)
+  | RecordType l -> RecordType (List.map (fun (x, c, a) -> x, c, reify names k a) l)
+  | Record l -> Record (`NonRecursive, List.map (fun (x, t) -> x, reify names k t) l)
   | RecordField (x, l) ->
     assert (l <> []);
     let t, l =
       let l = List.rev l in
       List.hd l, List.rev @@ List.tl l
     in
-    spine l @@ RecordField (readback k t, x)
+    spine l @@ RecordField (reify names k t, x)
   | I -> I
   | I0 -> I0
   | I1 -> I1
-  | Iv (i, j) -> Iv (readback k i, readback k j)
-  | Iw (i, j) -> Iw (readback k i, readback k j)
+  | Iv (i, j) -> Iv (reify names k i, reify names k j)
+  | Iw (i, j) -> Iw (reify names k i, reify names k j)
 
 (** String representation of a value at level [k]: [vars] are the names of the variables at levels [k-1], ..., [0]. *)
 let to_string ?vars k v = Term.to_string ?vars @@ readback k v

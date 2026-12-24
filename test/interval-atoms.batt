@@ -1,0 +1,8 @@
+postulate f ∷ (𝕀 → 𝕀) → 𝕀
+
+-- atoms are compared up to renaming of bound variables
+g ∷ 𝕀 → 𝕀
+g i = f (λ x . x) 𝕀∧ f (λ y . y)
+
+t ∷ (i : 𝕀) → g i ≡ f (λ x . x)
+t i = refl
