@@ -1,0 +1,13 @@
+-- the type of a crisp declaration can depend on crisp ones
+postulate X ∷ U
+postulate x ∷ X
+
+y ∷ ♭ X
+y = 𝄫x
+
+-- the type of a non-crisp declaration can depend on non-crisp ones
+postulate Y : U
+postulate z : Y
+
+w : z ≡ z
+w = refl
