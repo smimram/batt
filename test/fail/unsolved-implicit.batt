@@ -1,0 +1,6 @@
+-- implicit arguments have to be determined: otherwise, we could prove ⊥
+f ∷ {x : ⊥} → ⊤ → ⊥
+f {x} y = x
+
+bot ∷ ⊥
+bot = f tt

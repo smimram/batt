@@ -784,6 +784,39 @@ let importing = ref ([] : string list)
 (** Dependencies of the module being imported, most recent first. *)
 let dependencies = ref ([] : string list)
 
+(** Elaborated terms and types of the declarations checked so far, with the name and the position of the declaration, most recent first: those should not contain unsolved metavariables in the end. *)
+let elaborated = ref ([] : (string * Pos.t option * term Lazy.t) list)
+
+(** Make sure that there are no unsolved metavariables in the [elaborated] terms. We cannot simply look for the unsolved ones among all the metavariables: some terms are elaborated multiple times, and the metavariables of the discarded elaborations might never be solved. *)
+let check_metas () =
+  solve_deferred ();
+  (* Unsolved metavariables along with their declaration and, when [positions] is set, the position of the closest enclosing subterm which has one. *)
+  let unsolved ~positions =
+    let visited = Hashtbl.create 100 in
+    let ans = ref [] in
+    let rec check x pos t =
+      let pos = if not positions then None else match T.Position.find_opt t with Some pos -> Some pos | None -> pos in
+      match t with
+      | T.Meta (`Generated id) ->
+        if not (Hashtbl.mem visited id) then
+          (
+            Hashtbl.add visited id ();
+            let m = V.Meta.get id in
+            match m.value with
+            | Some v -> check x pos (V.readback 0 v)
+            | None -> ans := (x, (if m.pos <> None then m.pos else pos), m) :: !ans
+          )
+      | _ -> ignore @@ T.map (fun u -> if u == t then None else (check x pos u; Some u)) t
+    in
+    List.iter (fun (x, pos, t) -> check x pos (Lazy.force t)) (List.rev !elaborated);
+    List.rev !ans
+  in
+  (* Looking up positions is slow (see [T.Position]), so that we only do it when there is an error. *)
+  if unsolved ~positions:false <> [] then
+    failwith @@ Printf.sprintf "unsolved metavariables:\n%s"
+      (unsolved ~positions:true |> List.map (fun (x, pos, m) -> Printf.sprintf "- %s: %s in the declaration of %s" (Pos.opt_to_string pos) (V.Meta.to_string m) x) |> String.concat "\n");
+  elaborated := []
+
 (** Crispness of a let with given qualifiers (other qualifiers only make sense for declarations). *)
 let let_crispness ~t q =
   if List.exists (fun q -> q <> (T.Crisp : T.qualifier)) q then error ~t "qualifier not supported in let";
@@ -1265,16 +1298,25 @@ and check_decls k env ctx (decls:T.decls) =
         |> String.concat " "
       in
       Common.print "\nDECL %s %s = %s%s\n%!" qs x (T.to_string t) (match a with Some a -> " " ^ T.crispy_colon c ^ " " ^ T.to_string a | None -> "");
+      let pos = T.Position.find_opt t in
       let t, a =
         match a with
         | Some a ->
           let a, _ = check_type k !env !ctx a in
+          elaborated := (x, pos, lazy a) :: !elaborated;
           let a = V.eval !env a in
           let t = check k !env (Context.crisp ~crispness:c !ctx) t a in
           t, a
         | None ->
-          infer k !env (Context.crisp ~crispness:c !ctx) t
+          let t, a = infer k !env (Context.crisp ~crispness:c !ctx) t in
+          (
+            match t with
+            | Var' _ | RecordField _ | Global _ | Opaque _ -> () (* the type is the one of a previous declaration *)
+            | _ -> elaborated := (x, pos, lazy (V.readback k a)) :: !elaborated
+          );
+          t, a
       in
+      elaborated := (x, pos, lazy t) :: !elaborated;
       let t =
         if List.mem T.Abstract q then
           (
@@ -1373,12 +1415,17 @@ and import_module ?pos m =
                let env, ctx = toplevel () in
                let current = !V.Origin.current in
                let deferred = Unification.suspend () in
+               let parent_elaborated = !elaborated in
+               elaborated := [];
                V.Origin.current := m;
                Fun.protect ~finally:(fun () -> V.Origin.current := current; Unification.resume deferred)
                  (fun () ->
                     let _,tm,ty = check_decls 0 env ctx decls in
                     if List.mem_assoc m tm then failwith @@ Printf.sprintf "%s: module %s contains a field %s, this is expected to cause problems" (Pos.opt_to_string pos) m m;
                     solve_deferred ();
+                    (* When there are unification problems left, those will be reported by [finalize_unify]. *)
+                    if Unification.is_empty () then check_metas ();
+                    elaborated := !elaborated @ parent_elaborated;
                     let record = T.Record (`Recursive, tm) in
                     let global = V.Global.fresh m (lazy (V.eval env record)) in
                     let ty = V.RecordType ty in
@@ -1405,21 +1452,17 @@ and import_module ?pos m =
   List.iter (fun m -> if not (List.mem m !dependencies) then dependencies := m :: !dependencies) (md.dependencies @ [m]);
   md
 
+(** Check declarations and make sure that there are no unification problems or unsolved metavariables left. *)
 let check_decls_toplevel decls =
   let env, ctx = toplevel () in
-  ignore @@ check_decls 0 env ctx decls
+  (* Forget about what remains of a previous run which failed (this can happen on the webpage). *)
+  ignore @@ Unification.suspend ();
+  elaborated := [];
+  ignore @@ check_decls 0 env ctx decls;
+  finalize_unify ();
+  check_metas ()
 
 (** Display statistics about the run. *)
 let print_stats () =
   let metas = V.Meta.Dynarray.to_list V.Meta.variables in
   Stats.print ~metas:(List.length metas) ~solved:(List.length (List.filter (fun (m:V.meta) -> m.value <> None) metas)) ~globals:(V.Meta.Dynarray.length V.Global.definitions)
-
-let check_meta () =
-  let m =
-    V.Meta.variables
-    |> V.Meta.Dynarray.to_list
-    |> List.filter (fun (m:V.meta) -> m.value = None && m.pos <> None)
-    |> List.map (fun m -> "- " ^ V.Meta.to_string m ^ " at " ^ Pos.to_string (Option.get m.pos))
-    |> String.concat "\n"
-  in
-  if m <> "" then important "\nUNSOLVED META\n%s\n%!" m
