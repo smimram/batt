@@ -121,7 +121,11 @@ module Position = struct
   module E = Ephemeron.K1.Make(struct type nonrec t = t let equal = (==) let hash = Hashtbl.hash end)
   let (cache : Pos.t E.t) = E.create 100
   let register t pos = E.add cache t pos
-  let find_opt t = E.find_opt cache t
+
+  (** Whether positions are looked up: this is slow and useless for terms which do not come from the source. *)
+  let enabled = ref true
+
+  let find_opt t = if !enabled then E.find_opt cache t else None
 
   (** Give [u] the position of [t], unless it already has one, and return [u]. *)
   let transfer t u =

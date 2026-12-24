@@ -4,7 +4,7 @@ module T = Term
 module V = Value
 
 (** Version of the format of cached files. *)
-let version = "1"
+let version = "2"
 
 (** Cached file for a source file. *)
 let filename fname =
@@ -28,14 +28,17 @@ type header =
 (** A reference to a global definition or an opaque constant from another module. *)
 type reference = [`Global | `Opaque] * V.origin
 
+(** A cached type: the ones of modules are given by name since they are large. *)
+type ty = [`Type of T.t | `Module of string]
+
 (** A cached module. In terms, identifiers of global definitions and opaque constants are indices in [references]. *)
 type payload =
   {
     references : reference array; (** global definitions and opaque constants referred to *)
-    opaques : int; (** number of opaque constants created by the module *)
-    globals : (string * T.t) list; (** global definitions created by the module along with their value *)
+    opaques : ty option list; (** types of the opaque constants created by the module (when they are known) *)
+    globals : (string * T.t * ty option) list; (** global definitions created by the module along with their value and type *)
     record : T.t; (** value of the module *)
-    ty : (string * T.qualifier list * [`Type of T.t | `Module of string]) list; (** type of the module: fields which are modules are given by name since their types are large *)
+    ty : (string * T.qualifier list * ty) list; (** type of the module *)
   }
 
 (** Elaborated term of global definitions of modules. Those are closed since they refer to toplevel definitions through [Global] or [Opaque]. *)
@@ -145,22 +148,24 @@ let save ~module_type fname h m (g:V.global) ty =
         | _ -> None
       ) t
   in
+  let save_type a : ty =
+    match List.find_opt (fun (m, _) -> module_type m == a) h.dependencies with
+    | Some (m, _) -> `Module m
+    | None -> `Type (rename @@ V.readback 0 a)
+  in
+  let save_type_opt types id = Option.map (fun a -> save_type (Lazy.force a)) (Hashtbl.find_opt types id) in
+  let opaques = List.init (V.Origin.count `Opaque m) (fun i -> save_type_opt V.Opaque.types (V.Opaque.of_origin (m, i))) in
   let globals =
     V.Meta.Dynarray.to_list V.Global.definitions
     |> List.filter (fun (g':V.global) -> fst g'.origin = m && g'.id <> g.id)
-    |> List.map (fun (g:V.global) -> g.name, rename (Hashtbl.find definitions g.id))
+    |> List.map (fun (g:V.global) -> g.name, rename (Hashtbl.find definitions g.id), save_type_opt V.Global.types g.id)
   in
   (* The fields of the module are global definitions or opaque constants, so that its readback is small. *)
   let record = rename @@ V.readback 0 (Lazy.force g.value) in
   let ty =
     match ty with
     | V.RecordType l ->
-      List.map
-        (fun (x, q, a) ->
-           match List.find_opt (fun (m, _) -> module_type m == a) h.dependencies with
-           | Some (m, _) -> x, q, `Module m
-           | None -> x, q, `Type (rename @@ V.readback 0 a)
-        ) l
+      List.map (fun (x, q, a) -> x, q, save_type a) l
     | _ -> assert false
   in
   let references =
@@ -168,7 +173,7 @@ let save ~module_type fname h m (g:V.global) ty =
     Hashtbl.iter (fun r i -> a.(i) <- r) references;
     a
   in
-  let payload = { references; opaques = V.Origin.count `Opaque m; globals; record; ty } in
+  let payload = { references; opaques; globals; record; ty } in
   (* Write to a temporary file first so that the cached file is never partially written. *)
   let tmp = fname ^ ".tmp" in
   Out_channel.with_open_bin tmp (fun oc -> write_header oc h; Marshal.to_channel oc payload []);
@@ -182,7 +187,7 @@ let load ~module_type m (p:payload) =
     (fun (k, (m', i)) ->
        if m' = m then
          (
-           let n = match k with `Global -> List.length p.globals + 1 | `Opaque -> p.opaques in
+           let n = match k with `Global -> List.length p.globals + 1 | `Opaque -> List.length p.opaques in
            if i >= n then failwith "invalid reference"
          )
        else
@@ -207,11 +212,20 @@ let load ~module_type m (p:payload) =
   Fun.protect ~finally:(fun () -> V.Origin.current := current)
     (fun () ->
        try
-         for _ = 1 to p.opaques do ignore (V.Opaque.fresh ()) done;
-         List.iter (fun (x, t) -> ignore @@ V.Global.fresh x (lazy (V.eval [] (import t)))) p.globals;
+         let load_type = function `Type a -> V.eval [] (import a) | `Module m -> module_type m in
+         (* The types of definitions and constants are often not needed, so that they are only computed on demand. *)
+         let load_type_opt types id = Option.iter (fun a -> Hashtbl.replace types id (lazy (load_type a))) in
+         List.iter (fun a -> load_type_opt V.Opaque.types (V.Opaque.fresh ()) a) p.opaques;
+         List.iter
+           (fun (x, t, a) ->
+              let g = V.Global.fresh x (lazy (V.eval [] (import t))) in
+              load_type_opt V.Global.types g.id a
+           ) p.globals;
          let g = V.Global.fresh m (lazy (V.eval [] (import p.record))) in
-         let ty = List.map (fun (x, q, a) -> x, q, match a with `Type a -> V.eval [] (import a) | `Module m -> module_type m) p.ty in
-         g, V.RecordType ty
+         let ty = List.map (fun (x, q, a) -> x, q, load_type a) p.ty in
+         let ty = V.RecordType ty in
+         Hashtbl.replace V.Global.types g.id (Lazy.from_val ty);
+         g, ty
        with e ->
          (* Make sure that the origins are the expected ones when the module is checked instead. *)
          V.Origin.reset m;

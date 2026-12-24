@@ -142,6 +142,8 @@ end
 
 (** Global definitions. *)
 module Global = struct
+  type value = t
+
   type t = global
 
   let definitions = Meta.Dynarray.create ()
@@ -156,6 +158,9 @@ module Global = struct
     Meta.Dynarray.add_last definitions g;
     Hashtbl.add origins origin g.id;
     g
+
+  (** Types of global definitions, indexed by their identifier. *)
+  let types : (int, value Lazy.t) Hashtbl.t = Hashtbl.create 100
 
   (** Get global definition with given id. *)
   let get id =
@@ -173,6 +178,9 @@ module Opaque = struct
 
   (** Identifiers of opaque constants given by their origin. *)
   let origins : (origin, int) Hashtbl.t = Hashtbl.create 100
+
+  (** Types of opaque constants, indexed by their identifier. *)
+  let types : (int, t Lazy.t) Hashtbl.t = Hashtbl.create 100
 
   (** Identifier for a new opaque constant. *)
   let fresh () =

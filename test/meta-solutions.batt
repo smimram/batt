@@ -1,0 +1,69 @@
+-- solutions of metavariables are checked: test various forms of solutions
+open import Equality
+import Bool
+
+postulate A ∷ U
+postulate P ∷ {X : U} → X → U
+postulate use ∷ {X : U} {x : X} → P x → ⊤
+
+-- solutions containing eliminators which do not compute
+swapped ∷ (z : A × A) → (let f : A × A → A × A = λ (x , y) . (y , x) in P (f z)) → ⊤
+swapped z p = use p
+
+if-type ∷ (b : bool) (x : Bool.REC A ⊤ b) → P x → ⊤
+if-type b x p = use p
+
+pow ∷ ℕ → U
+pow zero = ⊤
+pow (succ n) = A × rec
+
+pow-elim ∷ (n : ℕ) (x : pow n) → P x → ⊤
+pow-elim n x p = use p
+
+tens ∷ (z : A ⨂ A) (f : (A ⨂ A) → A) → P (f z) → ⊤
+tens z f p = use p
+
+path ∷ (x y : A) (p : x ≡ y) (Q : A → U) (q : Q x) → P (subst Q p q) → ⊤
+path x y p Q q r = use r
+
+-- path inductions which do not compute, with a motive depending or not on the path
+path-ind ∷ (x y : A) (p : x ≡ y) (Q : (y : A) → x ≡ y → U) (r : Q x refl) →
+  (let j : (y : A) (p : x ≡ y) → Q y p = λ refl . r in P (j y p)) → ⊤
+path-ind x y p Q r q = use q
+
+abst ∷ P {A → A} (λ x . x) → ⊤
+abst p = use p
+
+lists ∷ (x : A) → P (cons x nil) → ⊤
+lists x p = use p
+
+-- non-crisp declarations can be used in non-crisp positions
+postulate a : A
+postulate pa : P a
+
+ta : ⊤
+ta = use pa
+
+-- fields of records can be used in crisp positions
+postulate cuse ∷ {x ∷ A} → P x → ⊤
+
+r = record
+  postulate c : A
+  postulate pc : P c
+end
+
+tc ∷ ⊤
+tc = cuse r.pc
+
+-- the universe of an equality is determined by the one of its type
+eq-U ∷ U → U → TYPE
+eq-U A B = A ≡ B
+
+eq-A ∷ A → A → U
+eq-A x y = x ≡ y
+
+id ∷ {X : TYPE} → X → X
+id x = x
+
+id-U ∷ U → U
+id-U A = id A

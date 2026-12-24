@@ -701,10 +701,107 @@ let unify k env t a b =
   try unify ~pos:(T.Position.find_opt t) k a b
   with Unification -> error ~t "term has type %s but %s expected" (string_of_value k env a) (string_of_value k env b)
 
+(** Solutions of metavariables. Unification does not take types in account, so that we have to check that the solutions have the expected type (see [check_solutions]). *)
+module Solution = struct
+  (** Sets of toplevel declarations, given by the identifier of their global definition or opaque constant. *)
+  module Declarations = Set.Make(struct type t = [`Global | `Opaque] * int let compare = compare end)
+
+  (** The expected type of a metavariable. *)
+  type t =
+    {
+      meta : V.meta; (** the metavariable *)
+      term : term; (** the metavariable applied to the variables it depends on, in [env] *)
+      k : int; (** the level where it was created *)
+      env : V.environment; (** the environment where it was created *)
+      ctx : context; (** the context where it was created *)
+      ty : value option; (** the expected type ([None] means that it should be a type, in any universe) *)
+      normal : Declarations.t; (** the non-crisp toplevel declarations in scope where it was created *)
+      loc : Pos.t option; (** position, only used for errors *)
+    }
+
+  (** Non-crisp toplevel declarations currently in scope. The ones of records and modules are forgotten once those are checked: they can then only be accessed as fields, which can be used in crisp positions (records are crisp). *)
+  let normal = ref Declarations.empty
+
+  (** Metavariables whose solution was not checked yet, most recent first. *)
+  let pending = ref ([] : t list)
+
+  (** Whether we are currently checking a solution, as opposed to a term given by the user. Solutions are obtained by reification of values, and are thus normal forms where applications to implicit arguments are explicit, but not marked as such. *)
+  let checking = ref false
+
+  (** Raised when the type of a solution cannot be determined because of a hole or an unsolved metavariable. *)
+  exception Unknown
+
+  (** Name for the variable at given level in solutions (this cannot be the name of a variable of the user). *)
+  let name k = "#" ^ string_of_int k
+
+  (** Name for a global definition or an opaque constant which is a non-crisp declaration in scope: those have to be considered as variables. *)
+  let name_normal normal o =
+    if not (Declarations.mem o normal) then None else
+      match o with
+      | `Global, id -> Some ("#global" ^ string_of_int id)
+      | `Opaque, id -> Some ("#opaque" ^ string_of_int id)
+
+  (** Reify a value as a solution. *)
+  let reify ?(normal=Declarations.empty) k v =
+    let t = V.reify (`Level name) k v in
+    if Declarations.is_empty normal then t else
+      let var o = Option.map (fun x -> T.Var x) (name_normal normal o) in
+      T.map (function
+          | Global (_, id) -> var (`Global, id)
+          | Opaque (Some (`Postulate id | `Abstract (_, id))) -> var (`Opaque, id)
+          | _ -> None) t
+
+  (** The environment and the context for checking a solution: we only keep the variables it can depend on, which are named as in [reify]. Keeping other ones (in particular, all the toplevel declarations) would be correct but slow. *)
+  let context s =
+    let vars =
+      let rec aux = function
+        | T.App (t, _, Var' i) -> i :: aux t
+        | _ -> []
+      in
+      aux s.term
+    in
+    (* Kept variables with their entry in the original environment, most recent first. *)
+    let kept =
+      let length = List.length s.env in
+      let normal = not (Declarations.is_empty s.normal) in
+      let last = List.fold_left max (-1) vars in
+      let rec aux i = function
+        | (_, v)::env when normal || i <= last ->
+          let x =
+            if List.mem i vars then
+              match V.force v with Var (n, []) -> Some (name n) | _ -> assert false
+            else
+              match v with
+              | V.Def (g, [], _) -> name_normal s.normal (`Global, g.id)
+              | Opaque ((`Postulate id | `Abstract (_, id)), []) -> name_normal s.normal (`Opaque, id)
+              | _ -> None
+          in
+          let l = aux (i+1) env in
+          (match x with Some x -> (length - 1 - i, (x, v)) :: l | None -> l)
+        | _ -> []
+      in
+      aux 0 s.env
+    in
+    let env = List.map snd kept in
+    let entries =
+      let n = List.length kept in
+      List.mapi (fun i (e, (x, _)) -> e, (n - 1 - i, x)) kept
+    in
+    let cenv, benv = s.ctx in
+    let cenv = List.filter_map (fun (_, e, a) -> Option.map (fun (e, x) -> x, e, a) (List.assoc_opt e entries)) cenv in
+    let rec bunch : Bunch.t -> Bunch.t = function
+      | Empty -> Empty
+      | Decl (_, e, a) -> (match List.assoc_opt e entries with Some (e, x) -> Decl (x, e, a) | None -> Empty)
+      | Prod (b, b') -> (match bunch b, bunch b' with Empty, b | b, Empty -> b | b, b' -> Prod (b, b'))
+      | Tens (b, b') -> (match bunch b, bunch b' with Empty, b | b, Empty -> b | b, b' -> Tens (b, b'))
+    in
+    env, (cenv, bunch benv)
+end
+
 (** Generate a fresh metavariable in the context [ctx]: it may only depend on the variables available
     in this context (e.g. only on crisp variables in a crisp context, such as the one of an implicit
     crisp argument {A ∷ U}, see test/fail/crisp-implicit.batt). *)
-let fresh_meta ~ctx ?pos env =
+let fresh_meta ~ctx ~k ?pos ?loc ~ty env =
   let m = V.Meta.fresh ?pos () in
   (* Variables are looked up by entry, so that a variable is not mistaken for another one with the
      same name. *)
@@ -723,7 +820,9 @@ let fresh_meta ~ctx ?pos env =
       | _ -> aux seen (i+1) l
   in
   let vars = aux [] 0 env in
-  T.apps (T.Meta (`Generated m.id)) vars
+  let t = T.apps (T.Meta (`Generated m.id)) vars in
+  Solution.pending := { meta = m; term = t; k; env; ctx; ty; normal = !Solution.normal; loc = (if pos <> None then pos else loc) } :: !Solution.pending;
+  t
 
 (** Toplevel environment and context, which contain the builtins. *)
 let toplevel =
@@ -790,6 +889,12 @@ let let_crispness ~t q =
   if List.exists (fun q -> q <> (T.Crisp : T.qualifier)) q then error ~t "qualifier not supported in let";
   T.crispness_of_qualifiers q
 
+(** Split the context of the application of a term [t] to a term [u], with a lax arrow on given side. *)
+let split_app ?t:t0 ?vars ~env k (s:V.side) t u ctx =
+  match s with
+  | Left -> let ctxu, ctxt = Context.split ?t:t0 ?vars ~env k (FV.term u) (FV.term t) ctx in ctxt, ctxu
+  | Right -> Context.split ?t:t0 ?vars ~env k (FV.term t) (FV.term u) ctx
+
 (** Check that term has given type and elaborate it. Here, [k] is the current level (the number of bound variables, which is the length of [env] minus the number of definitions), values use de Bruijn levels and the elaborated terms use de Bruijn indices in [env]. *)
 let rec check k env ctx (t:term) (a:value) : term =
   if !Common.show_debug then debug "CHECK %s : %s\n%!" (string_of_term env t) (string_of_value k env a);
@@ -800,7 +905,7 @@ let rec check k env ctx (t:term) (a:value) : term =
   (* The elaborated term inherits the position of the original one. *)
   T.Position.transfer t0 @@
   match t, V.force a with
-  | Abs (i, x, t), Pi (i', c, a, b) when i = i' ->
+  | Abs (i, x, t), Pi (i', c, a, b) when i = i' || !Solution.checking ->
     let xv = V.var k in
     let k = k+1 in
     let env = (x,xv)::env in
@@ -950,7 +1055,7 @@ let rec check k env ctx (t:term) (a:value) : term =
       match V.force a with
       | IndType (`List, [ea]) -> ea
       | _ ->
-        let ea = V.eval env @@ fresh_meta ~ctx env in
+        let ea = V.eval env @@ fresh_meta ~ctx ~k ?loc:pos ~ty:None env in
         unify k env t a (IndType (`List, [ea]));
         ea
     in
@@ -1020,17 +1125,27 @@ let rec check k env ctx (t:term) (a:value) : term =
     let c = V.capp (snd @@ unpi ~icit:Explicit k @@ V.capp b x) (Refl x) in
     let r = check k env ctx r c in
     J r
-  | Opaque o, a ->
+  | Opaque None, a ->
     (* This is before implicit abstraction insertion so that the postulate gets its full type. *)
-    let o = match o with Some o -> o | None -> `Postulate (V.Opaque.fresh ()) in
+    let o = `Postulate (V.Opaque.fresh ()) in
     important "\nPOSTULATE %s %s\n%!" (T.string_of_opaque o) (string_of_value k env a);
     Opaque (Some o)
-  | _, Pi (Implicit, _, _, (x, _, _)) ->
+  | _, Pi (Implicit, _, _, (x, _, _)) when not !Solution.checking ->
     (* Insert implicit abstraction. Its variable is in scope in t (so that implicit binders of the
        signature can be used in the definition), unless it would shadow a variable used in t. *)
     let fv = try T.FV.term t with _ -> T.FV.of_list (List.map fst env) in
     let x = T.fresh_name (fun y -> List.mem_assoc y env && T.FV.mem y fv) x in
     check k env ctx (Abs (Implicit, x, t)) a
+  | Meta (`Fresh pos'), a ->
+    fresh_meta ~ctx ~k ?pos:pos' ?loc:pos ~ty:(Some a) env
+  | IndTerm (`Nil, []), IndType (`List, [_]) ->
+    IndTerm (`Nil, [])
+  | IndTerm (`Cons, [x; l]), (IndType (`List, [b]) as a) ->
+    let x = check k env ctx x b in
+    let l = check k env ctx l a in
+    IndTerm (`Cons, [x; l])
+  | App _, a when !Solution.checking && is_elim t -> ignore @@ check_elim k env ctx t (Some a); t
+  | Hole _, _ when !Solution.checking -> raise Solution.Unknown
   | Pi _, Type m
   | Sigma _, Type m
   | Arr _, Type m
@@ -1049,7 +1164,7 @@ let rec check k env ctx (t:term) (a:value) : term =
     (
       match V.force a', V.force a with
       | Type n, Type m when n <= m -> t  (* cumulativity *)
-      | Pi (Implicit, _, _, _), Pi (Explicit, _, _, _) ->
+      | Pi (Implicit, _, _, _), Pi (Explicit, _, _, _) when not !Solution.checking ->
         let pos = T.Position.find_opt t in
         check k env ctx (T.mk ?pos (T.app ~icit:Implicit t0 (Meta (`Fresh None)))) a
       | _ ->
@@ -1068,6 +1183,15 @@ and check_type k env ctx a : term * int =
     | a, Type l -> a, l
     | _, b -> error ~t:a "%s has type %s by type expected" (T.to_string a) (V.to_string k b)
   *)
+  if !Solution.checking && is_elim a then
+    (* The type of an eliminator can often not be inferred, so that we have to guess its universe. *)
+    let rec aux l =
+      let s = Unification.save () in
+      try check k env ctx a (Type l), l
+      with Failure _ when l < 2 -> Unification.restore s; aux (l+1)
+    in
+    aux 0
+  else
   let a, b = infer k env ctx a in
   match V.force b with
   | Type l -> a, l
@@ -1095,7 +1219,7 @@ and infer k env ctx (t:term) : term * value =
     let n = check k env ctx n (IndType (`Nat, [])) in
     IndTerm (`Succ, [n]), IndType (`Nat, [])
   | IndTerm (`Nil, []) ->
-    let a = V.eval env @@ fresh_meta ~ctx env in
+    let a = V.eval env @@ fresh_meta ~ctx ~k ?loc:(T.Position.find_opt t) ~ty:None env in
     IndTerm (`Nil, []), IndType (`List, [a])
   | IndTerm (`Cons, [x; l]) ->
     let x, a = infer k env ctx x in
@@ -1143,6 +1267,22 @@ and infer k env ctx (t:term) : term * value =
   | Flatten t ->
     let t, a = infer k env (Context.crisp ctx) t in
     Flatten t, Flat a
+  | Eq (Meta (`Fresh pos), t, u) ->
+    (* The type is usually left implicit, in which case its universe is only known once the terms are checked: it is not always the smallest one (e.g. for an equality between types). *)
+    let a = fresh_meta ~ctx ~k ?pos ?loc:(T.Position.find_opt t0) ~ty:None env in
+    let av = V.eval env a in
+    let t = check k env ctx t av in
+    let u = check k env ctx u av in
+    let s = List.find (fun (s:Solution.t) -> s.term == a) !Solution.pending in
+    let l =
+      match if s.meta.value = None then None else solution_level s with
+      | Some l -> l
+      | None ->
+        (* We do not know the type yet: suppose that it is in the smallest universe. *)
+        Solution.pending := { s with ty = Some (Type 0) } :: !Solution.pending;
+        0
+    in
+    Eq (a, t, u), Type l
   | Eq (a, t, u) ->
     let a, l = check_type k env ctx a in
     let t, u =
@@ -1152,32 +1292,35 @@ and infer k env ctx (t:term) : term * value =
       t, u
     in
     Eq (a, t, u), Type l
+  | App (T.App (J _, _, _), _, _) when !Solution.checking -> t, check_elim k env ctx t None
+  | App ((Pair_ind _ | Tens_ind _ | Flat_ind _ | IndType_ind _), _, _) when !Solution.checking -> t, check_elim k env ctx t None
   | App (t, icit, u) ->
     (
       let rec insert_implicits t a =
         match V.force a with
         | Pi (Implicit, c, a, b) ->
-          (* The metavariable is not given a position: those would all be registered under the same key (see [T.Position]), making lookups linear. *)
-          let m = check k env (Context.crisp ~crispness:c ctx) (Meta (`Fresh None)) a in
+          let m =
+            let ctx = Context.crisp ~crispness:c ctx in
+            match V.force a with
+            (* The metavariable is not given a position: those would all be registered under the same key (see [T.Position]), making lookups linear. *)
+            | Pi (Implicit, _, _, _) -> check k env ctx (Meta (`Fresh None)) a
+            | _ -> fresh_meta ~ctx ~k ?loc:(T.Position.find_opt t0) ~ty:(Some a) env
+          in
           let mv = V.eval env m in
           insert_implicits (T.App (t, Implicit, m)) (V.capp b mv)
         | _ -> t, a
       in
       let t1 = t in
       let t, a = infer k env ctx t in
-      let t, a = if icit = Explicit then insert_implicits t a else t, a in
+      let t, a = if icit = Explicit && not !Solution.checking then insert_implicits t a else t, a in
       (
         match V.force a with
         | Pi (icit', c, a, b) ->
-          if icit <> icit' then error ~t:t0 "got an implicit argument where an explicit one was expected";
+          if icit <> icit' && not !Solution.checking then error ~t:t0 "got an implicit argument where an explicit one was expected";
           let u = check k env (Context.crisp ~crispness:c ctx) u a in
           App (t, icit, u), V.capp b (V.eval env u)
         | Arr (s, a, b) ->
-          let ctxt, ctxu =
-            match s with
-            | Left -> let ctxu, ctxt = Context.split ~t:t0 ~vars:(names k env) ~env k (FV.term u) (FV.term t1) ctx in ctxt, ctxu
-            | Right -> Context.split ~t:t0 ~vars:(names k env) ~env k (FV.term t1) (FV.term u) ctx
-          in
+          let ctxt, ctxu = split_app ~t:t0 ~vars:(names k env) ~env k s t1 u ctx in
           let t = check k env ctxt t1 (Arr (s, a, b)) in
           let u = check k env ctxu u a in
           App (t, Explicit, u), b
@@ -1195,15 +1338,35 @@ and infer k env ctx (t:term) : term * value =
       | _ -> Var' (Env.index_of_entry env e)
     ), a
   | Meta (`Fresh pos) ->
-    let a = V.eval env @@ fresh_meta ~ctx env in
-    let t = fresh_meta ~ctx ?pos env in
+    let loc = T.Position.find_opt t in
+    let a = V.eval env @@ fresh_meta ~ctx ~k ?loc ~ty:None env in
+    let t = fresh_meta ~ctx ~k ?pos ?loc ~ty:(Some a) env in
     t, a
+  | Refl t when !Solution.checking ->
+    let t, a = infer k env ctx t in
+    let v = V.eval env t in
+    Refl t, Eq (a, v, v)
+  | Global (x, id) when !Solution.checking ->
+    (
+      match Hashtbl.find_opt V.Global.types id with
+      | Some a -> t, Lazy.force a
+      | None -> error "the type of %s is not known" x
+    )
+  | Opaque (Some ((`Postulate id | `Abstract (_, id)) as o)) when !Solution.checking ->
+    (
+      match Hashtbl.find_opt V.Opaque.types id with
+      | Some a -> t, Lazy.force a
+      | None -> error "the type of %s is not known" (T.string_of_opaque o)
+    )
+  | (Meta (`Generated _) | Hole _) when !Solution.checking -> raise Solution.Unknown
   | Import m ->
     if List.mem m !importing then error ~t "cyclic import of module %s (%s)" m (String.concat " -> " (List.rev (m :: !importing)));
     let md = import_module ?pos:(T.Position.find_opt t) m in
     T.Global (m, md.global.id), md.ty
   | RecordDecls decls ->
+    let normal = !Solution.normal in
     let _,tm,ty = check_decls k env ctx decls in
+    Solution.normal := normal;
     T.Record (`Recursive, tm), V.RecordType ty
   | Let (q, x, a, t, u) ->
     let c = let_crispness ~t:t0 q in
@@ -1244,6 +1407,179 @@ and infer k env ctx (t:term) : term * value =
   in
   (* The elaborated term inherits the position of the original one. *)
   T.Position.transfer t0 t, a
+
+(** Whether a term is an eliminator applied to at least its argument. *)
+and is_elim : term -> bool = function
+  | App (T.App (J _, _, _), _, _) | App ((Pair_ind _ | Tens_ind _ | Flat_ind _ | IndType_ind _), _, _) -> true
+  | App (t, _, _) -> is_elim t
+  | _ -> false
+
+(** Type of an eliminator applied to its argument, in a solution, given its expected type if there is one. The motive is not recorded in terms and thus has to be guessed. *)
+and check_elim k env ctx (t:term) (a:value option) : value =
+  let attempts l =
+    let rec aux = function
+      | [] -> error "could not find a type for %s" (string_of_term env t)
+      | f::l ->
+        let s = Unification.save () in
+        let pending = !Solution.pending in
+        try f () with Failure _ | Unification -> Unification.restore s; Solution.pending := pending; aux l
+    in
+    aux l
+  in
+  (* Name of a variable, if the term is one. *)
+  let name t = match V.force (V.eval env t) with Var (n, []) -> Solution.name n | _ -> "_" in
+  match t with
+  | App (App (J r, _, y), _, p) ->
+    let _, e = infer k env ctx p in
+    let a0, x =
+      match V.force e with
+      | Eq (a0, x, y') -> unify k env y (V.eval env y) y'; a0, x
+      | _ -> error "identity type expected"
+    in
+    let motive c ny np b () =
+      (* Beware of the case where the motive depends on y but p is not a variable. *)
+      let y0 = "#y" in
+      let e = T.Eq (Solution.reify k a0, Solution.reify k x, Var y0) in
+      let b = T.map (function Var z when z = ny -> Some (T.Var y0) | _ -> None) b in
+      let pi = T.Pi (Explicit, c, y0, Solution.reify k a0, T.Pi (Explicit, c, np, e, b)) in
+      (* Abstracting variables in a type does not necessarily give a type, since the types of other variables might depend on them. *)
+      if ny <> "_" || np <> "_" then ignore @@ check_type k env ctx pi;
+      let ctxc = Context.crisp ~crispness:c ctx in
+      ignore @@ check k env ctxc y a0;
+      ignore @@ infer k env ctxc p;
+      ignore @@ check k env ctx (J r) (V.eval env pi);
+      V.eval ((np, V.eval env p)::(y0, V.eval env y)::env) b
+    in
+    (
+      match a with
+      | Some a ->
+        let b = Solution.reify k a in
+        attempts (List.concat_map (fun c -> [motive c (name y) (name p) b; motive c "_" "_" b]) T.[Normal; Crisp])
+      | None ->
+        let _, b = infer k env ctx r in
+        let b = Solution.reify k b in
+        attempts [motive Normal "_" "_" b; motive Crisp "_" "_" b]
+    )
+  | App (T.App _ as e, _, u) ->
+    (* An eliminator applied to more arguments. *)
+    let a = match a with Some a -> a | None -> error "could not infer the type of %s" (string_of_term env t) in
+    let inferred () =
+      let _, a' = infer k env ctx t in
+      unify k env t a' a
+    in
+    (* When the type of the function cannot be inferred, we suppose that it does not depend on the argument. *)
+    let pi c () =
+      let ctxu = Context.crisp ~crispness:c ctx in
+      let _, au = infer k env ctxu u in
+      ignore @@ check k env ctx e (Pi (Explicit, c, au, ("_", Solution.reify k a, env)))
+    in
+    let arr s () =
+      let ctxe, ctxu = split_app ~env k s e u ctx in
+      let _, au = infer k env ctxu u in
+      ignore @@ check k env ctxe e (Arr (s, au, a))
+    in
+    attempts [inferred; pi Normal; pi Crisp; arr Left; arr Right];
+    a
+  | App (e, _, u) ->
+    let _, au = infer k env ctx u in
+    let au = V.force au in
+    (* Try to type the eliminator with codomain [b], depending on the variable [x]. *)
+    let motive x b () =
+      let pi c () =
+        ignore @@ check k env (Context.crisp ~crispness:c ctx) u au;
+        if x <> "_" then ignore @@ check_type k env ctx (Pi (Explicit, c, x, Solution.reify k au, b));
+        ignore @@ check k env ctx e (Pi (Explicit, c, au, (x, b, env)));
+        V.eval ((x, V.eval env u)::env) b
+      in
+      let arr s () =
+        let b = V.eval env b in
+        let ctxe, ctxu = split_app ~env k s e u ctx in
+        ignore @@ check k env ctxu u au;
+        ignore @@ check k env ctxe e (Arr (s, au, b));
+        b
+      in
+      attempts ([pi Normal; pi Crisp] @ (if x = "_" then [arr Left; arr Right] else []))
+    in
+    (
+      match a with
+      | Some a ->
+        let b = Solution.reify k a in
+        let x = name u in
+        attempts (if x = "_" then [motive "_" b] else [motive x b; motive "_" b])
+      | None ->
+        (* Infer the type of a branch, in a context extended with given variables. *)
+        let branch l t =
+          let k, env, ctx =
+            List.fold_left
+              (fun (k, env, ctx) (crispness, a) ->
+                 let x = Solution.name k in
+                 let env = (x, V.var k)::env in
+                 k+1, env, Context.ext ~crispness ctx env x (a k)
+              ) (k, env, ctx) l
+          in
+          let _, a = infer k env ctx t in
+          Solution.reify k a
+        in
+        match e, au with
+        | Pair_ind (_, _, t), Sigma (a1, a2) ->
+          let b = branch [Normal, (fun _ -> a1); Normal, (fun k -> V.capp a2 (V.var (k-1)))] t in
+          (* When the type depends on the components, we use the projections of the argument. *)
+          let x, y, z = Solution.name k, Solution.name (k+1), "#z" in
+          let proj i = T.App (Pair_ind (x, y, Var i), Explicit, Var z) in
+          if T.FV.mem x (T.FV.term b) || T.FV.mem y (T.FV.term b) then
+            motive z (T.map (function Var i when i = x || i = y -> Some (proj i) | _ -> None) b) ()
+          else motive "_" b ()
+        | Tens_ind (_, _, t), Tens (a1, a2) -> motive "_" (branch [Normal, (fun _ -> a1); Normal, (fun _ -> a2)] t) ()
+        | Flat_ind (_, t), Flat a -> motive "_" (branch [Crisp, (fun _ -> a)] t) ()
+        | IndType_ind ((`Unit | `Bool | `Nat | `List), t::_), _ -> motive "_" (branch [] t) ()
+        | _ -> error "could not infer the type of %s" (string_of_term env t)
+    )
+  | _ -> assert false
+
+(** Check that the solutions of metavariables found so far have the expected type. This has to be called before considering that a module is correct: unification does not take types in account and could thus solve a metavariable with an ill-typed term (see test/fail/meta-*.batt). *)
+and check_solutions () =
+  solve_deferred ();
+  (* When there are unification problems left, those will be reported by [finalize_unify]. *)
+  if Unification.is_empty () then
+    let solved, unsolved = List.partition (fun (s:Solution.t) -> s.meta.value <> None) !Solution.pending in
+    Solution.pending := unsolved;
+    if solved <> [] then
+      (
+        List.iter check_solution (List.rev solved);
+        (* Checking might have solved other metavariables. *)
+        check_solutions ()
+      )
+
+(** Apply a function to the level, the environment, the context and the solution of a metavariable, for checking it. *)
+and with_solution : 'a. Solution.t -> (int -> V.environment -> context -> term -> 'a) -> 'a = fun s f ->
+  let env, ctx = Solution.context s in
+  let t = Solution.reify ~normal:s.normal s.k (V.eval s.env s.term) in
+  let checking = !Solution.checking and enabled = !T.Position.enabled in
+  Solution.checking := true;
+  T.Position.enabled := false;
+  Fun.protect ~finally:(fun () -> Solution.checking := checking; T.Position.enabled := enabled)
+    (fun () -> f s.k env ctx t)
+
+(** Universe level of the solution of a metavariable standing for a type, if it can be determined. *)
+and solution_level s =
+  let state = Unification.save () in
+  try Some (with_solution s (fun k env ctx t -> snd @@ check_type k env ctx t))
+  with Solution.Unknown | Failure _ -> Unification.restore state; None
+
+(** Check that the solution of a metavariable has the expected type. *)
+and check_solution s =
+  try
+    with_solution s
+      (fun k env ctx t ->
+         match s.ty with
+         | Some a -> ignore @@ check k env ctx t a
+         | None -> ignore @@ check_type k env ctx t
+      )
+  with
+  | Solution.Unknown -> ()
+  | Failure e ->
+    let ty = match s.ty with Some a -> Printf.sprintf "of type %s" (string_of_value s.k s.env a) | None -> "standing for a type" in
+    failwith @@ Printf.sprintf "%s: incorrect value %s for an argument %s: %s" (Pos.opt_to_string s.loc) (V.to_string ~vars:(names s.k s.env) s.k (V.eval s.env s.term)) ty e
 
 and check_decls k env ctx (decls:T.decls) =
   let tm = ref [] in
@@ -1293,6 +1629,21 @@ and check_decls k env ctx (decls:T.decls) =
             Cache.register g t;
             T.Global (x, g.id)
       in
+      (* Remember the type of toplevel definitions and constants, which is needed in order to check solutions. *)
+      if k = 0 then
+        (
+          let add types o =
+            if not (Hashtbl.mem types (snd o)) then
+              (
+                Hashtbl.add types (snd o) (Lazy.from_val a);
+                if c = Normal then Solution.normal := Solution.Declarations.add o !Solution.normal
+              )
+          in
+          match t with
+          | T.Global (_, id) -> add V.Global.types (`Global, id)
+          | Opaque (Some (`Postulate id | `Abstract (_, id))) -> add V.Opaque.types (`Opaque, id)
+          | _ -> ()
+        );
       tm := (x,t) :: !tm;
       env := (x, V.eval !env t) :: !env;
       ctx := Context.ext ~crispness:c !ctx !env x a;
@@ -1374,15 +1725,18 @@ and import_module ?pos m =
                let env, ctx = toplevel () in
                let current = !V.Origin.current in
                let deferred = Unification.suspend () in
+               let normal = !Solution.normal in
                V.Origin.current := m;
-               Fun.protect ~finally:(fun () -> V.Origin.current := current; Unification.resume deferred)
+               Solution.normal := Solution.Declarations.empty;
+               Fun.protect ~finally:(fun () -> V.Origin.current := current; Solution.normal := normal; Unification.resume deferred)
                  (fun () ->
                     let _,tm,ty = check_decls 0 env ctx decls in
                     if List.mem_assoc m tm then failwith @@ Printf.sprintf "%s: module %s contains a field %s, this is expected to cause problems" (Pos.opt_to_string pos) m m;
-                    solve_deferred ();
+                    check_solutions ();
                     let record = T.Record (`Recursive, tm) in
                     let global = V.Global.fresh m (lazy (V.eval env record)) in
                     let ty = V.RecordType ty in
+                    Hashtbl.replace V.Global.types global.id (Lazy.from_val ty);
                     let dependencies = List.rev !dependencies in
                     if !Common.cache then
                       (
@@ -1408,7 +1762,11 @@ and import_module ?pos m =
 
 let check_decls_toplevel decls =
   let env, ctx = toplevel () in
-  ignore @@ check_decls 0 env ctx decls
+  Solution.normal := Solution.Declarations.empty;
+  try
+    ignore @@ check_decls 0 env ctx decls;
+    check_solutions ()
+  with e -> Solution.pending := []; raise e
 
 (** Display statistics about the run. *)
 let print_stats () =
