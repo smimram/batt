@@ -1,0 +1,42 @@
+-- let-bound variables stand for their definition when splitting
+left ∷ {A B ∷ U} → A →ᵣ B →ᵣ A ⨂ B
+left {A} {B} x y = let z : A = x in z ⊗ y
+
+right ∷ {A B ∷ U} → A →ᵣ B →ᵣ A ⨂ B
+right {A} {B} x y = let z : B = y in x ⊗ z
+
+both ∷ {A B ∷ U} → A →ᵣ B →ᵣ A ⨂ B
+both {A} {B} x y = let z : A = x in let w : B = y in let z' : A = z in z' ⊗ w
+
+-- including when the definition is not a variable
+fst ∷ {A B : U} → A × B → A
+fst (x , y) = x
+
+term ∷ {A B C ∷ U} → (A × C) →ᵣ B →ᵣ A ⨂ B
+term {A} {B} {C} x y = let z : A = fst x in z ⊗ y
+
+-- a tensor of variables on one side
+tensor ∷ {A B C ∷ U} → (A ⨂ B) →ᵣ C →ᵣ (A ⨂ B) ⨂ C
+tensor {A} {B} {C} (x ⊗ y) = λ z . let p : A ⨂ B = x ⊗ y in p ⊗ z
+
+-- a definition without non-crisp variables can be used on both sides
+closed ∷ {A ∷ U} (a ∷ A) → A ⨂ A
+closed {A} a = let z : A = a in z ⊗ z
+
+-- applications of oplax maps
+app ∷ {A B C ∷ U} (f ∷ A →ᵣ B →ᵣ C) → A →ᵣ B →ᵣ C
+app {A} f x y = let z : A = x in f z y
+
+-- toplevel declarations which are not crisp
+postulate T ∷ U
+postulate t : T
+
+global ∷ T → T
+global a = a
+
+one-side : (T ⨂ ⊤)
+one-side = let z : T = global t in z ⊗ tt
+
+-- a definition whose type is a dependent oplax arrow
+dependent ∷ {A C ∷ U} {B ∷ A → U} (f ∷ (a : A) →ᵣ B a) (x ∷ A) → C → B x ⨂ C
+dependent {A} {C} {B} f x y = let g : (a : A) →ᵣ B a = f in g x ⊗ y
