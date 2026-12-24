@@ -94,7 +94,7 @@ flat-encode {A} u v p = subst (flat-code u) p (flat-refl u)
 private
 flat-decode ∷ {A ∷ U} (u v : ♭A) → flat-code u v → u ≡ v
 flat-decode {A} = fun 𝄫x → fun 𝄫y → fun 𝄫p →
-  let h : (y ∷ A) (p : x ≡ y) → 𝄫x ≡ 𝄫y = fun refl → refl in
+  let h : (y ∷ A) (p ∷ x ≡ y) → 𝄫x ≡ 𝄫y = fun refl → refl in
   h y p
 
 private
@@ -128,9 +128,9 @@ flat-id' {A} {u} {v} =
   h u v
 
 -- Corollary 6.3
-flat-≡ ∷ {A ∷ U} {u v ∷ A} (p : u ≡ v) → 𝄫u ≡ 𝄫v
+flat-≡ ∷ {A ∷ U} {u v ∷ A} (p ∷ u ≡ v) → 𝄫u ≡ 𝄫v
 flat-≡ {A} {u} {v} p =
-  let f : (v ∷ A) (p : u ≡ v) → 𝄫u ≡ 𝄫v = fun refl → refl in
+  let f : (v ∷ A) (p ∷ u ≡ v) → 𝄫u ≡ 𝄫v = fun refl → refl in
   f v p
 
 -- Lemma 6.8

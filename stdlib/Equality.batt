@@ -43,7 +43,7 @@ cong ∷ {A B : Type} (f : A → B) {x y : A} → x ≡ y → f x ≡ f y
 cong f {x} refl = refl
 
 -- a function defined on crisp arguments only sends crisp paths to paths
-crisp-cong ∷ {X ∷ U} {Y : U} (Φ : (x ∷ X) → Y) {x y ∷ X} (p : x ≡ y) → Φ x ≡ Φ y
+crisp-cong ∷ {X ∷ U} {Y : U} (Φ : (x ∷ X) → Y) {x y ∷ X} (p ∷ x ≡ y) → Φ x ≡ Φ y
 crisp-cong {X} {Y} Φ {x} refl = refl
 
 cong2 ∷ {A B C : Type} (f : A → B → C) {x x' : A} → x ≡ x' → {y y' : B} → y ≡ y' → f x y ≡ f x' y'
@@ -210,7 +210,7 @@ happlyᵣ-preᵣ-path ∷ (A ∷ U) {B ∷ U} {C : U} {f g ∷ A → B} (p ∷ f
 happlyᵣ-preᵣ-path A {B} {C} {f} refl x h = refl
 
 -- congᵣ only depends on its crisp path up to a path
-congᵣ-path ∷ {A ∷ U} {B : U} {x y ∷ A} {p q ∷ x ≡ y} (r : p ≡ q) (f : A →ᵣ B) → congᵣ {A} {B} f {x} {y} p ≡ congᵣ {A} {B} f {x} {y} q
+congᵣ-path ∷ {A ∷ U} {B : U} {x y ∷ A} {p q ∷ x ≡ y} (r ∷ p ≡ q) (f : A →ᵣ B) → congᵣ {A} {B} f {x} {y} p ≡ congᵣ {A} {B} f {x} {y} q
 congᵣ-path {A} {B} {x} {y} {p} refl f = refl
 
 -- congᵣ of a concatenation of crisp paths

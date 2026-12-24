@@ -192,7 +192,7 @@ wedge→coconeᵣ-eval {W} {A} {B} inl inr a b γ X e w =
 
 private
 wedge-cocone-evalᵣ-path ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (X ∷ U) {d d' ∷ wedge-cocone a b (wedge-coconeᵣ a b X →ₗ X)}
-  (p : d ≡ d') (w : wedge-coconeᵣ a b X) → wedge-cocone-evalᵣ a b X d w ≡ wedge-cocone-evalᵣ a b X d' w
+  (p ∷ d ≡ d') (w : wedge-coconeᵣ a b X) → wedge-cocone-evalᵣ a b X d w ≡ wedge-cocone-evalᵣ a b X d' w
 wedge-cocone-evalᵣ-path {A} {B} a b X {d} refl w = refl
 
 -- evaluating the universal cocone at w gives back w
@@ -439,7 +439,7 @@ wedge→coconeₗ-eval {W} {A} {B} inl inr a b γ X e w =
 
 private
 wedge-cocone-evalₗ-path ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (X ∷ U) {d d' ∷ wedge-cocone a b (wedge-coconeₗ a b X →ᵣ X)}
-  (p : d ≡ d') (w : wedge-coconeₗ a b X) → wedge-cocone-evalₗ a b X d w ≡ wedge-cocone-evalₗ a b X d' w
+  (p ∷ d ≡ d') (w : wedge-coconeₗ a b X) → wedge-cocone-evalₗ a b X d w ≡ wedge-cocone-evalₗ a b X d' w
 wedge-cocone-evalₗ-path {A} {B} a b X {d} refl w = refl
 
 -- evaluating the universal cocone at w gives back w

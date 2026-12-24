@@ -700,6 +700,12 @@ let unify k env t a b =
   try unify ~pos:(T.Position.find_opt t) k a b
   with Unification -> error ~t "term has type %s but %s expected" (string_of_value k env a) (string_of_value k env b)
 
+(** Crispness of the induction hypothesis when eliminating an argument of crispness [c] in context [ctx]. Even when the argument is crisp, the hypothesis is the result of the elimination, which might depend on the non-crisp variables of the context, so that it is only crisp when there are none (otherwise, we could show that every type is discrete, see test/fail/crisp-nat-hypothesis.batt). *)
+let ih_crispness (c:V.crispness) ((_,b):context) : V.crispness =
+  match c, b with
+  | Crisp, Bunch.Empty -> Crisp
+  | _ -> Normal
+
 (** Generate a fresh metavariable in the context [ctx]: it may only depend on the variables available
     in this context (e.g. only on crisp variables in a crisp context, such as the one of an implicit
     crisp argument {A ∷ U}, see test/fail/crisp-implicit.batt). *)
@@ -938,7 +944,7 @@ let rec check k env ctx (t:term) (a:value) : term =
     (* The type (n : ℕ) → C n → C (succ n) of the step. *)
     let s =
       let env = ["C", V.Abs b] in
-      V.eval env @@ T.Pi (Explicit, c, "n", IndType (`Nat, []), T.Pi (Explicit, c, "_", T.app (Var "C") (Var "n"), T.app (Var "C") (IndTerm (`Succ, [Var "n"]))))
+      V.eval env @@ T.Pi (Explicit, c, "n", IndType (`Nat, []), T.Pi (Explicit, ih_crispness c ctx, "_", T.app (Var "C") (Var "n"), T.app (Var "C") (IndTerm (`Succ, [Var "n"]))))
     in
     let ts = check k env ctx ts s in
     IndType_ind (`Nat, [tz;ts])
@@ -960,7 +966,7 @@ let rec check k env ctx (t:term) (a:value) : term =
       V.eval env @@
       T.Pi (Explicit, c, "x", Var "A",
             T.Pi (Explicit, c, "l", IndType (`List, [Var "A"]),
-                  T.Pi (Explicit, c, "_", T.app (Var "C") (Var "l"), T.app (Var "C") (IndTerm (`Cons, [Var "x"; Var "l"])))))
+                  T.Pi (Explicit, ih_crispness c ctx, "_", T.app (Var "C") (Var "l"), T.app (Var "C") (IndTerm (`Cons, [Var "x"; Var "l"])))))
     in
     let tc = check k env ctx tc s in
     IndType_ind (`List, [tn;tc])
@@ -1001,22 +1007,30 @@ let rec check k env ctx (t:term) (a:value) : term =
         error ~t:t0 "reflexivity cannot prove %s ≡ %s" (string_of_value k env u) (string_of_value k env u')
     );
     Refl t
-  | J r, Pi (_, _, a, b) ->
-    (* we should make sure that b := {y : a} (p : x ≡ y) → P[x,y,p] *)
+  | J r, Pi (_, cy, a, b) ->
+    (* The type should be of the form {y : a} (p : x ≡ y) → P[y,p], where x does not depend on y, and p is crisp when y is. *)
     let unpi ?icit k a =
       let a0 = a in
       match V.force a with
-      | Pi (icit', _, a, b) when icit = None || Some icit' = icit -> a, b
+      | Pi (icit', c, a, b) when icit = None || Some icit' = icit -> c, a, b
       | _ -> error ~t "got %s but function type expected" (string_of_value k env a0)
     in
     let x =
-      let y, k = V.var k, k+1 in
-      let b', _ = unpi k (V.capp b y) in
+      let y, k' = V.var k, k+1 in
+      let cp, b', _ = unpi k' (V.capp b y) in
       match b' with
-      | Eq (a', x, y') when y' = y -> unify_base ~pos k a a'; x
+      | Eq (a', x, y') when y' = y ->
+        (* Otherwise, every path between crisp points would be crisp (see test/fail/crisp-path-induction.batt). *)
+        if cy = Crisp && cp = Normal then error ~t:t0 "the path has to be crisp in order to match on it, since its endpoint is crisp";
+        unify_base ~pos k' a a';
+        (* Make sure that x does not depend on y, by unifying it with a metavariable applied to the other variables only (otherwise, we could prove axiom K, see test/fail/path-induction-loop.batt). *)
+        let x0 = V.Meta (V.Meta.fresh (), List.init k (fun i -> V.var (k-1-i))) in
+        (try unify_base ~pos k' x0 x
+         with Unification -> error ~t:t0 "cannot match on a path whose two endpoints depend on the matched variable");
+        x0
       | _ -> error ~t "identity type expected"
     in
-    let c = V.capp (snd @@ unpi ~icit:Explicit k @@ V.capp b x) (Refl x) in
+    let c = V.capp (let _, _, p = unpi ~icit:Explicit k @@ V.capp b x in p) (Refl x) in
     let r = check k env ctx r c in
     J r
   | Opaque o, a ->

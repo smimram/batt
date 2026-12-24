@@ -1,0 +1,12 @@
+-- the induction hypothesis is not crisp when there are non-crisp variables, even if the argument is: otherwise, every type would be discrete
+D ∷ (A ∷ U) → ℕ → U
+D A zero = A
+D A (succ n) = ♭ A
+
+step ∷ {A ∷ U} (n ∷ ℕ) (r ∷ D A n) → ♭ A
+step zero r = 𝄫 r
+step (succ n) r = r
+
+f ∷ {A ∷ U} → A → (n ∷ ℕ) → D A n
+f {A} a zero = a
+f {A} a (succ n) = step {A} n rec
