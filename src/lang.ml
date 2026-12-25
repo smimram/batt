@@ -789,33 +789,26 @@ let elaborated = ref ([] : (string * Pos.t option * term Lazy.t) list)
 
 (** Make sure that there are no unsolved metavariables in the [elaborated] terms. We cannot simply look for the unsolved ones among all the metavariables: some terms are elaborated multiple times, and the metavariables of the discarded elaborations might never be solved. *)
 let check_metas () =
-  solve_deferred ();
-  (* Unsolved metavariables along with their declaration and, when [positions] is set, the position of the closest enclosing subterm which has one. *)
-  let unsolved ~positions =
-    let visited = Hashtbl.create 100 in
-    let ans = ref [] in
-    let rec check x pos t =
-      let pos = if not positions then None else match T.Position.find_opt t with Some pos -> Some pos | None -> pos in
-      match t with
-      | T.Meta (`Generated id) ->
-        if not (Hashtbl.mem visited id) then
-          (
-            Hashtbl.add visited id ();
-            let m = V.Meta.get id in
-            match m.value with
-            | Some v -> check x pos (V.readback 0 v)
-            | None -> ans := (x, (if m.pos <> None then m.pos else pos), m) :: !ans
-          )
-      | _ -> ignore @@ T.map (fun u -> if u == t then None else (check x pos u; Some u)) t
-    in
-    List.iter (fun (x, pos, t) -> check x pos (Lazy.force t)) (List.rev !elaborated);
-    List.rev !ans
+  let visited = Hashtbl.create 100 in
+  let unsolved = ref [] in
+  (* [pos] is the position of the closest enclosing subterm which has one. It is lazy because looking up positions is slow (see [T.Position]) and only useful when there is an error. *)
+  let rec check x pos t =
+    let pos = lazy (match T.Position.find_opt t with None -> Lazy.force pos | pos -> pos) in
+    match t with
+    | T.Meta (`Generated id) when not (Hashtbl.mem visited id) ->
+      Hashtbl.add visited id ();
+      let m = V.Meta.get id in
+      (
+        match m.value with
+        | Some v -> check x pos (V.readback 0 v)
+        | None ->
+          let pos = if m.pos <> None then m.pos else Lazy.force pos in
+          unsolved := Printf.sprintf "- %s: %s in the declaration of %s" (Pos.opt_to_string pos) (V.Meta.to_string m) x :: !unsolved
+      )
+    | _ -> ignore @@ T.map (fun u -> if u == t then None else (check x pos u; Some u)) t
   in
-  (* Looking up positions is slow (see [T.Position]), so that we only do it when there is an error. *)
-  if unsolved ~positions:false <> [] then
-    failwith @@ Printf.sprintf "unsolved metavariables:\n%s"
-      (unsolved ~positions:true |> List.map (fun (x, pos, m) -> Printf.sprintf "- %s: %s in the declaration of %s" (Pos.opt_to_string pos) (V.Meta.to_string m) x) |> String.concat "\n");
-  elaborated := []
+  List.iter (fun (x, pos, t) -> check x (lazy pos) (Lazy.force t)) (List.rev !elaborated);
+  if !unsolved <> [] then failwith @@ "unsolved metavariables:\n" ^ String.concat "\n" (List.rev !unsolved)
 
 (** Crispness of a let with given qualifiers (other qualifiers only make sense for declarations). *)
 let let_crispness ~t q =
@@ -1443,8 +1436,7 @@ and import_module ?pos m =
                     if List.mem_assoc m tm then failwith @@ Printf.sprintf "%s: module %s contains a field %s, this is expected to cause problems" (Pos.opt_to_string pos) m m;
                     solve_deferred ();
                     (* When there are unification problems left, those will be reported by [finalize_unify]. *)
-                    if Unification.is_empty () then check_metas ();
-                    elaborated := !elaborated @ parent_elaborated;
+                    elaborated := if Unification.is_empty () then (check_metas (); parent_elaborated) else !elaborated @ parent_elaborated;
                     let record = T.Record (`Recursive, tm) in
                     let global = V.Global.fresh m (lazy (V.eval env record)) in
                     let ty = V.RecordType ty in
