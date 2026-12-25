@@ -1,0 +1,18 @@
+-- metavariables can be solved by later uses
+postulate A ∷ U
+postulate a ∷ A
+
+l = nil
+
+m : list A
+m = l
+
+-- functions applied with lax arrows are elaborated twice: the metavariables of the discarded elaboration are not errors
+const ∷ {X Y ∷ U} → X → Y →ᵣ X
+const x y = x
+
+t : A
+t = const _ a
+
+u : t ≡ a
+u = refl
