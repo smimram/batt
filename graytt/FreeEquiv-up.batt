@@ -6,12 +6,11 @@
 -- for lax maps (free-equiv-lax-up). Proof: the oplax universal property of the two pushouts that
 -- define E.
 --
--- Postulates relied on: objectwise-equiv, pushout-up, univalence.
+-- Postulates relied on: pushout-up, univalence.
 --
 
 open import Stdlib
 open import FreeEquiv
-open import Pushout-up
 
 --
 -- Oplax maps out of E
@@ -53,7 +52,7 @@ free-equiv→coconeᵣ Y =
 private
 free-equiv₁₃-glueᵣ ∷ (Y ∷ U) → (⊤ →ᵣ Y) → free-equiv₀₂-coconeᵣ Y → U
 free-equiv₁₃-glueᵣ Y α c =
-  (λ x . α tt) ≡{simplex 1 →ᵣ Y} (λ x . coconeᵣ-snd {simplex 1} {⊤} {simplex 3} (λ _ . tt) edge₀₂ Y c (edge₁₃ x))
+  (λ x . α tt) ≡{simplex 1 →ᵣ Y} (λ x . fst _ (snd _ c) (edge₁₃ x))
 
 -- outer cocones, with the map out of E₀₂ replaced by an inner cocone
 private
@@ -200,7 +199,7 @@ free-equiv→coconeₗ Y =
 private
 free-equiv₁₃-glueₗ ∷ (Y ∷ U) → (⊤ →ₗ Y) → free-equiv₀₂-coconeₗ Y → U
 free-equiv₁₃-glueₗ Y α c =
-  (λ x . α tt) ≡{simplex 1 →ₗ Y} (λ x . coconeₗ-snd {simplex 1} {⊤} {simplex 3} (λ _ . tt) edge₀₂ Y c (edge₁₃ x))
+  (λ x . α tt) ≡{simplex 1 →ₗ Y} (λ x . fst _ (snd _ c) (edge₁₃ x))
 
 -- outer cocones, with the map out of E₀₂ replaced by an inner cocone
 private

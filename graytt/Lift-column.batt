@@ -11,7 +11,7 @@
 -- a column (cocart-column, the connection being a column), with left and bottom sides identities up
 -- to paths; so its top side, the family of targets, is its right side ℓ_1 (key-identity-gen).
 --
--- Postulates: objectwise-equiv, pushout-up, univalence, truncation, is-set-𝕀.
+-- Postulates: pushout-up, univalence, truncation, is-set-𝕀.
 --
 
 open import Stdlib
@@ -144,9 +144,7 @@ lift-targets-cocartesian {A} rA F rF c {a} u f p =
   let K : top-fam ≡ kX (lc 𝕀1) =
     key-identity-gen {X} rF (a , u) EL EG (arr-hom (kX (lc 𝕀1))) (arr-hom top-fam) (fam-arr-sq kX lc) col in
   -- the targets of the lifts are the pushforwards
-  let H : 𝕀 →ᵣ path X = λ i .
-    (top-fam i , push-fam F sA sF c u f p i ,
-     Σ-subst-path F (top-fam i)
-       (lift-tgt {A} F sA sF {a} {f i} (conn f i , p , refl) u (lc i) (cocart-lift-over {A} F sA sF c {a} {f i} (conn f i , p , refl) u))) in
-  let Q : top-fam ≡ push-fam F sA sF c u f p = htpyᵣ→path 𝕀 X H in
+  let Q : top-fam ≡ push-fam F sA sF c u f p = funextᵣ (λ i .
+    Σ-subst-path F (top-fam i)
+      (lift-tgt {A} F sA sF {a} {f i} (conn f i , p , refl) u (lc i) (cocart-lift-over {A} F sA sF c {a} {f i} (conn f i , p , refl) u))) in
   is-cocartesian-cell-path {X} {A} sF sA (fst F) {push-fam F sA sF c u f p} {kX (lc 𝕀1)} (trans (sym Q) K) (snd _ (lc 𝕀1))

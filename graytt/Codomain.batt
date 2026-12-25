@@ -8,7 +8,7 @@
 -- 2-simplex σ with first edges t and u. It is cocartesian by the fold lemma and cancellation, since
 -- Γ_t ; χ_σ = Γ_{u ∘ t} (lift-sq-cocart). Lifts are unique since 𝕀 →ᵣ A is univalent.
 --
--- Postulates relied on: fold-lemma, objectwise-equiv, pushout-up, univalence, truncation, is-set-𝕀.
+-- Postulates relied on: fold-lemma, pushout-up, univalence, truncation, is-set-𝕀.
 --
 
 open import Stdlib

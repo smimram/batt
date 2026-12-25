@@ -15,7 +15,7 @@
 -- squares holding on total spaces. Squares with given vertical sides are homs between arrows, so
 -- θ' gives an isomorphism of arrᵣ X, hence a path.
 --
--- Postulates: those of the exchange law (objectwise-equiv, univalence, truncation, is-set-𝕀).
+-- Postulates: those of the exchange law (univalence, truncation, is-set-𝕀).
 --
 
 open import Stdlib

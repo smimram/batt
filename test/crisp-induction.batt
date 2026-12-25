@@ -1,0 +1,13 @@
+-- path induction when both the endpoint and the path are crisp
+crispJ ∷ {A ∷ U} (x ∷ A) (P : (y ∷ A) (p ∷ x ≡ y) → U) → P x refl → (y ∷ A) (p ∷ x ≡ y) → P y p
+crispJ x P r refl = r
+
+-- a crisp argument with a non-crisp induction hypothesis
+iter ∷ {A : U} → (A → A) → A → (n ∷ ℕ) → A
+iter f a zero = a
+iter f a (succ n) = f rec
+
+-- the induction hypothesis is crisp in a crisp context
+cube ∷ (n ∷ ℕ) → U
+cube zero = ⊤
+cube (succ n) = 𝕀 ⨂ rec

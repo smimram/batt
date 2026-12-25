@@ -18,7 +18,7 @@
 -- (Γ'_t is the coconnection), the identifications of the composites of their rows and columns
 -- being read off 2-simplices of arrows by the same fillers as for fold-sq, transposed.
 --
--- Postulates: those of the exchange law (objectwise-equiv, univalence, truncation, is-set-𝕀).
+-- Postulates: those of the exchange law (univalence, truncation, is-set-𝕀).
 --
 
 open import Stdlib

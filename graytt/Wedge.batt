@@ -8,6 +8,7 @@
 -- is an equivalence. We show that it implies the oplax and the lax ones, for every crisp X:
 --   wedge-oplax-up : is-equiv (wedge→coconeᵣ : (W →ᵣ X) → Σ (f : A →ᵣ X) (g : B →ᵣ X) . f a ≡ g b)
 --   wedge-lax-up   : is-equiv (wedge→coconeₗ : (W →ₗ X) → Σ (f : A →ₗ X) (g : B →ₗ X) . f a ≡ g b)
+-- by the same property of pushouts (is-pushout→is-pushoutᵣ, is-pushout→is-pushoutₗ).
 --
 
 open import Stdlib
@@ -39,19 +40,53 @@ wedge→cocone {W} {A} {B} inl inr a b p X f = ((λ a . f (inl a)) , (λ b . f (
 wedge-cart-up ∷ {W A B : U} (inl : A → W) (inr : B → W) (a : A) (b : B) (γ : inl a ≡ inr b) → TYPE
 wedge-cart-up {W} {A} {B} inl inr a b γ = (Y : U) → is-equiv (wedge→cocone inl inr a b γ Y)
 
--- naturality of the restriction in the target
-wedge-cocone-post ∷ {A B : U} {a : A} {b : B} {Y Z : U} (g : Y → Z) → wedge-cocone a b Y → wedge-cocone a b Z
-wedge-cocone-post {A} {B} {a} {b} {Y} {Z} g (f , r) =
-  ((λ a . g (f a)) , (λ b' . g (fst {B → Y} (λ h . f a ≡ h b) r b')) , cong g (snd {B → Y} (λ h . f a ≡ h b) r))
+--
+-- wedges as pushouts
+--
+-- A wedge is the pushout of its two maps from the point, up to the identification of the paths
+-- between maps out of the point with the paths between their values.
+--
 
-wedge→cocone-post ∷ {W A B : U} (inl : A → W) (inr : B → W) (a : A) (b : B) (γ : inl a ≡ inr b)
-  {Y Z : U} (g : Y → Z) (k : W → Y) →
-  wedge→cocone inl inr a b γ Z (λ s . g (k s)) ≡ wedge-cocone-post {A} {B} {a} {b} {Y} {Z} g
-    (wedge→cocone inl inr a b γ Y k)
-wedge→cocone-post {W} {A} {B} inl inr a b γ {Y} {Z} g k =
-  cong {g (k (inl a)) ≡ g (k (inr b))} {wedge-cocone a b Z}
-    (λ z . ((λ a . g (k (inl a))) , (λ b . g (k (inr b))) , z))
-    (cong-comp {W} {Y} {Z} g k γ)
+-- the gluing path, as a path of functions
+private
+wedge-glue ∷ {W : U} {x y : W} → x ≡ y → (λ _ . x) ≡{⊤ → W} (λ _ . y)
+wedge-glue {W} γ = cong {W} {⊤ → W} (λ w . λ _ . w) γ
+
+-- evaluation at tt
+private
+is-equiv-ev-tt ∷ (Z : U) → is-equiv {⊤ → Z} {Z} (λ h . h tt)
+is-equiv-ev-tt Z =
+  (((λ z . λ _ . z) , (λ z . refl)) , ((λ z . λ _ . z) , (λ h . funext-htpy {⊤} {λ _ . Z} (λ _ . h tt) h (λ tt . refl))))
+
+private
+cocone→wedge-cocone ∷ {A B : U} (a : A) (b : B) (Z : U) → cocone {⊤} {A} {B} (λ _ . a) (λ _ . b) Z → wedge-cocone {A} {B} a b Z
+cocone→wedge-cocone {A} {B} a b Z w =
+  (fst _ w , fst _ (snd _ w) , cong {⊤ → Z} {Z} (λ h . h tt) (snd _ (snd _ w)))
+
+private
+is-equiv-cocone→wedge-cocone ∷ {A B : U} (a : A) (b : B) (Z : U) → is-equiv (cocone→wedge-cocone {A} {B} a b Z)
+is-equiv-cocone→wedge-cocone {A} {B} a b Z =
+  let P : (A → Z) → (B → Z) → U = λ α β . (λ _ . α a) ≡{⊤ → Z} (λ _ . β b) in
+  let F : (α : A → Z) (β : B → Z) → P α β → α a ≡ β b = λ α β p . cong {⊤ → Z} {Z} (λ h . h tt) p in
+  let G : (α : A → Z) → (Σ (β : B → Z) . P α β) → Σ (β : B → Z) . α a ≡ β b = λ α . tot {B → Z} {P α} {λ β . α a ≡ β b} (F α) in
+  is-equiv-htpy {cocone {⊤} {A} {B} (λ _ . a) (λ _ . b) Z} {wedge-cocone {A} {B} a b Z}
+    {tot {A → Z} {λ α . Σ (β : B → Z) . P α β} {λ α . Σ (β : B → Z) . α a ≡ β b} G} {cocone→wedge-cocone {A} {B} a b Z}
+    (fun (α , w) → let k : (w : Σ (β : B → Z) . P α β) → (α , G α w) ≡{wedge-cocone {A} {B} a b Z} cocone→wedge-cocone {A} {B} a b Z (α , w) = fun (β , p) → refl in k w)
+    (is-equiv-tot {A → Z} {λ α . Σ (β : B → Z) . P α β} {λ α . Σ (β : B → Z) . α a ≡ β b} G
+      (λ α . is-equiv-tot {B → Z} {P α} {λ β . α a ≡ β b} (F α)
+        (λ β . ap-equiv {⊤ → Z} {Z} (λ h . h tt) (is-equiv-ev-tt Z) (λ _ . α a) (λ _ . β b))))
+
+private
+wedge-is-pushout ∷ {W A B : U} (inl : A → W) (inr : B → W) (a : A) (b : B) (γ : inl a ≡ inr b) →
+  wedge-cart-up inl inr a b γ → is-pushout {⊤} {A} {B} {W} (λ _ . a) (λ _ . b) inl inr (wedge-glue γ)
+wedge-is-pushout {W} {A} {B} inl inr a b γ up Z =
+  let r : (W → Z) → cocone {⊤} {A} {B} (λ _ . a) (λ _ . b) Z = cocone-restr {⊤} {A} {B} {W} (λ _ . a) (λ _ . b) inl inr (wedge-glue γ) Z in
+  let e : (h : W → Z) {x y : W} (γ : x ≡ y) → cong h γ ≡ cong {⊤ → Z} {Z} (λ h . h tt) (cong {⊤ → W} {⊤ → Z} (post {⊤} {W} {Z} h) (wedge-glue γ)) =
+    λ h γ . J _ (λ y γ . cong h γ ≡ cong {⊤ → Z} {Z} (λ h . h tt) (cong {⊤ → W} {⊤ → Z} (post {⊤} {W} {Z} h) (wedge-glue γ))) refl γ in
+  is-equiv-cancel-l (cocone→wedge-cocone {A} {B} a b Z) r (is-equiv-cocone→wedge-cocone {A} {B} a b Z)
+    (is-equiv-htpy {W → Z} {wedge-cocone {A} {B} a b Z} {wedge→cocone inl inr a b γ Z} {λ h . cocone→wedge-cocone {A} {B} a b Z (r h)}
+      (λ h . cong {h (inl a) ≡ h (inr b)} {wedge-cocone {A} {B} a b Z} (λ p . ((λ a . h (inl a)) , (λ b . h (inr b)) , p)) (e h γ))
+      (up Z))
 
 --
 -- the oplax universal property
@@ -119,212 +154,66 @@ wedge→coconeᵣ ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A
 wedge→coconeᵣ {W} {A} {B} inl inr a b γ X φ =
   (preᵣ {A} {W} {X} φ inl , preᵣ {B} {W} {X} φ inr , congᵣ {W} {X} φ {inl a} {inr b} γ)
 
--- the universal oplax cocone, as a cartesian cocone with values in Q →ₗ X
+-- the same for oplax maps
 private
-wedge-univ-glue-funᵣ ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (X ∷ U) →
-  (λ w . wedge-coconeᵣ-fst w a) ≡{wedge-coconeᵣ a b X → X} (λ w . wedge-coconeᵣ-snd w b)
-wedge-univ-glue-funᵣ {A} {B} a b X =
-  funext-htpy {wedge-coconeᵣ a b X} {λ _ . X}
-    (λ w . wedge-coconeᵣ-fst w a) (λ w . wedge-coconeᵣ-snd w b) (wedge-coconeᵣ-glue {A} {B} {a} {b} {X})
+is-equiv-ev-ttᵣ ∷ (Z : U) → is-equiv {⊤ →ᵣ Z} {Z} (λ h . h tt)
+is-equiv-ev-ttᵣ Z =
+  (((λ z . λ _ . z) , (λ z . refl)) , ((λ z . λ _ . z) , (λ h . funextᵣ {⊤} {Z} {λ _ . h tt} {h} (λ tt . refl))))
 
 private
-wedge-univ-glueᵣ ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (X ∷ U) →
-  (λ w . wedge-coconeᵣ-fst w a) ≡{wedge-coconeᵣ a b X →ₗ X} (λ w . wedge-coconeᵣ-snd w b)
-wedge-univ-glueᵣ {A} {B} a b X =
-  cong {wedge-coconeᵣ a b X → X} {wedge-coconeᵣ a b X →ₗ X} (arr→arrₗ {wedge-coconeᵣ a b X} {X})
-    (wedge-univ-glue-funᵣ a b X)
+cocone→wedge-coconeᵣ ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (Z ∷ U) → coconeᵣ {⊤} {A} {B} (λ _ . a) (λ _ . b) Z → wedge-coconeᵣ {A} {B} a b Z
+cocone→wedge-coconeᵣ {A} {B} a b Z w =
+  (fst _ w , fst _ (snd _ w) , cong {⊤ →ᵣ Z} {Z} (λ h . h tt) (snd _ (snd _ w)))
 
 private
-wedge-univ-coconeᵣ ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (X ∷ U) → wedge-cocone a b (wedge-coconeᵣ a b X →ₗ X)
-wedge-univ-coconeᵣ {A} {B} a b X =
-  ((λ a' . λ w . wedge-coconeᵣ-fst {A} {B} {a} {b} {X} w a') ,
-      (λ b' . λ w . wedge-coconeᵣ-snd {A} {B} {a} {b} {X} w b') , wedge-univ-glueᵣ a b X)
-
--- the inverse: extend the universal cocone, then apply it to w
-private
-wedge-univ-extᵣ ∷ {W : U} {A B ∷ U} (inl : A → W) (inr : B → W) (a ∷ A) (b ∷ B) (γ : inl a ≡ inr b)
-  (up : wedge-cart-up inl inr a b γ) (X ∷ U) →
-  W → (wedge-coconeᵣ a b X →ₗ X)
-wedge-univ-extᵣ {W} {A} {B} inl inr a b γ up X =
-  section-map (wedge→cocone inl inr a b γ (wedge-coconeᵣ a b X →ₗ X))
-    (is-equiv-sec (wedge→cocone inl inr a b γ (wedge-coconeᵣ a b X →ₗ X)) (up (wedge-coconeᵣ a b X →ₗ X)))
-    (wedge-univ-coconeᵣ a b X)
+is-equiv-cocone→wedge-coconeᵣ ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (Z ∷ U) → is-equiv (cocone→wedge-coconeᵣ {A} {B} a b Z)
+is-equiv-cocone→wedge-coconeᵣ {A} {B} a b Z =
+  let P : (A →ᵣ Z) → (B →ᵣ Z) → U = λ α β . (λ _ . α a) ≡{⊤ →ᵣ Z} (λ _ . β b) in
+  let F : (α : A →ᵣ Z) (β : B →ᵣ Z) → P α β → α a ≡ β b = λ α β p . cong {⊤ →ᵣ Z} {Z} (λ h . h tt) p in
+  let G : (α : A →ᵣ Z) → (Σ (β : B →ᵣ Z) . P α β) → Σ (β : B →ᵣ Z) . α a ≡ β b = λ α . tot {B →ᵣ Z} {P α} {λ β . α a ≡ β b} (F α) in
+  is-equiv-htpy {coconeᵣ {⊤} {A} {B} (λ _ . a) (λ _ . b) Z} {wedge-coconeᵣ {A} {B} a b Z}
+    {tot {A →ᵣ Z} {λ α . Σ (β : B →ᵣ Z) . P α β} {λ α . Σ (β : B →ᵣ Z) . α a ≡ β b} G} {cocone→wedge-coconeᵣ {A} {B} a b Z}
+    (fun (α , w) → let k : (w : Σ (β : B →ᵣ Z) . P α β) → (α , G α w) ≡{wedge-coconeᵣ {A} {B} a b Z} cocone→wedge-coconeᵣ {A} {B} a b Z (α , w) = fun (β , p) → refl in k w)
+    (is-equiv-tot {A →ᵣ Z} {λ α . Σ (β : B →ᵣ Z) . P α β} {λ α . Σ (β : B →ᵣ Z) . α a ≡ β b} G
+      (λ α . is-equiv-tot {B →ᵣ Z} {P α} {λ β . α a ≡ β b} (F α)
+        (λ β . ap-equiv {⊤ →ᵣ Z} {Z} (λ h . h tt) (is-equiv-ev-ttᵣ Z) (λ _ . α a) (λ _ . β b))))
 
 private
-wedge-univ-ext-restrᵣ ∷ {W : U} {A B ∷ U} (inl : A → W) (inr : B → W) (a ∷ A) (b ∷ B) (γ : inl a ≡ inr b)
-  (up : wedge-cart-up inl inr a b γ) (X ∷ U) →
-  wedge→cocone inl inr a b γ (wedge-coconeᵣ a b X →ₗ X) (wedge-univ-extᵣ inl inr a b γ up X)
-    ≡ wedge-univ-coconeᵣ a b X
-wedge-univ-ext-restrᵣ {W} {A} {B} inl inr a b γ up X =
-  snd (is-section (wedge→cocone inl inr a b γ (wedge-coconeᵣ a b X →ₗ X)))
-    (is-equiv-sec (wedge→cocone inl inr a b γ (wedge-coconeᵣ a b X →ₗ X)) (up (wedge-coconeᵣ a b X →ₗ X)))
-    (wedge-univ-coconeᵣ a b X)
-
-cocone→wedgeᵣ ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b)
-  (up ∷ wedge-cart-up inl inr a b γ) (X ∷ U) →
-  wedge-coconeᵣ a b X → (W →ᵣ X)
-cocone→wedgeᵣ {W} {A} {B} inl inr a b γ up X w =
-  let e ∷ W → (wedge-coconeᵣ a b X →ₗ X) = wedge-univ-extᵣ inl inr a b γ up X in
-  λ s . e s w
-
---
--- first round trip: restricting the inverse of w gives back w
---
-
--- a crisp cartesian cocone with values in Q →ₗ X, evaluated at a point w : Q
-private
-wedge-cocone-evalᵣ ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (X ∷ U) (d ∷ wedge-cocone a b (wedge-coconeᵣ a b X →ₗ X)) →
-  wedge-coconeᵣ a b X → wedge-coconeᵣ a b X
-wedge-cocone-evalᵣ {A} {B} a b X d w =
-  ((λ a . wedge-cocone-fst d a w) , (λ b . wedge-cocone-snd d b w) ,
-   happlyₗ-at {wedge-coconeᵣ a b X} {X} {wedge-cocone-fst d a} {wedge-cocone-snd d b} (wedge-cocone-glue d) w)
-
--- restricting λ s . e s w is evaluating the restriction of e at w
-private
-wedge→coconeᵣ-eval ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b) (X ∷ U)
-  (e ∷ W → (wedge-coconeᵣ a b X →ₗ X)) (w : wedge-coconeᵣ a b X) →
-  wedge→coconeᵣ inl inr a b γ X (λ s . e s w)
-    ≡ wedge-cocone-evalᵣ a b X (wedge→cocone inl inr a b γ (wedge-coconeᵣ a b X →ₗ X) e) w
-wedge→coconeᵣ-eval {W} {A} {B} inl inr a b γ X e w =
-  cong {e (inl a) w ≡ e (inr b) w} {wedge-coconeᵣ a b X}
-    (λ z . ((λ a . e (inl a) w) , (λ b . e (inr b) w) , z))
-    (congᵣ-family {W} {wedge-coconeᵣ a b X} {X} γ e w)
-
-private
-wedge-cocone-evalᵣ-path ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (X ∷ U) {d d' ∷ wedge-cocone a b (wedge-coconeᵣ a b X →ₗ X)}
-  (p : d ≡ d') (w : wedge-coconeᵣ a b X) → wedge-cocone-evalᵣ a b X d w ≡ wedge-cocone-evalᵣ a b X d' w
-wedge-cocone-evalᵣ-path {A} {B} a b X {d} refl w = refl
-
--- evaluating the universal cocone at w gives back w
-private
-wedge-univ-glue-evᵣ ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (X ∷ U) (w : wedge-coconeᵣ a b X) →
-  happlyₗ-at {wedge-coconeᵣ a b X} {X} {λ w . wedge-coconeᵣ-fst w a} {λ w . wedge-coconeᵣ-snd w b}
-    (wedge-univ-glueᵣ a b X) w ≡ wedge-coconeᵣ-glue {A} {B} {a} {b} {X} w
-wedge-univ-glue-evᵣ {A} {B} a b X w =
-  trans (happlyₗ-at-κ {wedge-coconeᵣ a b X} {X} {λ w . wedge-coconeᵣ-fst w a} {λ w . wedge-coconeᵣ-snd w b}
-           (wedge-univ-glue-funᵣ a b X) w)
-    (happly {wedge-coconeᵣ a b X} {λ w . wedge-coconeᵣ-fst w a ≡ wedge-coconeᵣ-snd w b}
-       {happly {wedge-coconeᵣ a b X} {λ _ . X} {λ w . wedge-coconeᵣ-fst w a} {λ w . wedge-coconeᵣ-snd w b}
-         (wedge-univ-glue-funᵣ a b X)}
-       {wedge-coconeᵣ-glue {A} {B} {a} {b} {X}}
-       (happly-funext-htpy {wedge-coconeᵣ a b X} {λ _ . X}
-         (λ w . wedge-coconeᵣ-fst w a) (λ w . wedge-coconeᵣ-snd w b) (wedge-coconeᵣ-glue {A} {B} {a} {b} {X})) w)
-
-private
-wedge-univ-cocone-evalᵣ-aux2 ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (X ∷ U) (f : A →ᵣ X) (g : B →ᵣ X) (q : f a ≡ g b) →
-  wedge-cocone-evalᵣ a b X (wedge-univ-coconeᵣ a b X) (f , g , q) ≡ (f , g , q)
-wedge-univ-cocone-evalᵣ-aux2 {A} {B} a b X f g q =
-  cong {f a ≡ g b} {wedge-coconeᵣ a b X} (λ z . (f , g , z)) (wedge-univ-glue-evᵣ a b X (f , g , q))
-
-private
-wedge-univ-cocone-evalᵣ-aux1 ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (X ∷ U) (f : A →ᵣ X) (r : Σ (g : B →ᵣ X) . f a ≡ g b) →
-  wedge-cocone-evalᵣ a b X (wedge-univ-coconeᵣ a b X) (f , r) ≡ (f , r)
-wedge-univ-cocone-evalᵣ-aux1 {A} {B} a b X f (g , q) = wedge-univ-cocone-evalᵣ-aux2 a b X f g q
-
-private
-wedge-univ-cocone-evalᵣ ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (X ∷ U) (w : wedge-coconeᵣ a b X) →
-  wedge-cocone-evalᵣ a b X (wedge-univ-coconeᵣ a b X) w ≡ w
-wedge-univ-cocone-evalᵣ {A} {B} a b X (f , r) = wedge-univ-cocone-evalᵣ-aux1 a b X f r
-
-wedge→coconeᵣ-sec ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b)
-  (up ∷ wedge-cart-up inl inr a b γ) (X ∷ U)
-  (w : wedge-coconeᵣ a b X) → wedge→coconeᵣ inl inr a b γ X (cocone→wedgeᵣ inl inr a b γ up X w) ≡ w
-wedge→coconeᵣ-sec {W} {A} {B} inl inr a b γ up X w =
-  trans (wedge→coconeᵣ-eval inl inr a b γ X (wedge-univ-extᵣ inl inr a b γ up X) w)
-    (trans (wedge-cocone-evalᵣ-path a b X (wedge-univ-ext-restrᵣ inl inr a b γ up X) w)
-        (wedge-univ-cocone-evalᵣ a b X w))
-
---
--- second round trip: the inverse of the restriction of φ is φ
---
-
--- precomposition with the restriction, from the family on Q to the family on W →ᵣ X
-private
-wedge-pre-restrᵣ ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b) (X ∷ U) →
-  (wedge-coconeᵣ a b X →ₗ X) → ((W →ᵣ X) →ₗ X)
-wedge-pre-restrᵣ {W} {A} {B} inl inr a b γ X h = λ φ . h (wedge→coconeᵣ inl inr a b γ X φ)
-
--- evaluation: the universal family on W →ᵣ X
-private
-wedge-ev-familyᵣ ∷ {W ∷ U} (X ∷ U) → W → ((W →ᵣ X) →ₗ X)
-wedge-ev-familyᵣ {W} X s = λ φ . φ s
-
--- the key coherence: precomposing the universal glue with the restriction gives the glue of
--- the evaluation family (both are determined by their pointwise values, by happly-injectivity)
-private
-wedge-univ-glue-preᵣ ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b) (X ∷ U) →
-  cong {wedge-coconeᵣ a b X → X} {(W →ᵣ X) → X} (λ m . λ φ . m (wedge→coconeᵣ inl inr a b γ X φ))
-    (wedge-univ-glue-funᵣ a b X)
-    ≡ evᵣ-path {W} {X} γ
-wedge-univ-glue-preᵣ {W} {A} {B} inl inr a b γ X =
-  retraction-inj (happly {W →ᵣ X} {λ _ . X} {λ φ . φ (inl a)} {λ φ . φ (inr b)})
-    (is-equiv-ret (happly {W →ᵣ X} {λ _ . X} {λ φ . φ (inl a)} {λ φ . φ (inr b)})
-      (is-equiv-happly {W →ᵣ X} {λ _ . X} (λ φ . φ (inl a)) (λ φ . φ (inr b))))
-    {cong {wedge-coconeᵣ a b X → X} {(W →ᵣ X) → X}
-        (λ m . λ φ . m (wedge→coconeᵣ inl inr a b γ X φ)) (wedge-univ-glue-funᵣ a b X)}
-    {evᵣ-path {W} {X} γ}
-    (trans (happly-cong-pre {W →ᵣ X} {wedge-coconeᵣ a b X} {X} (wedge→coconeᵣ inl inr a b γ X)
-              {λ w . wedge-coconeᵣ-fst w a} {λ w . wedge-coconeᵣ-snd w b} (wedge-univ-glue-funᵣ a b X))
-      (trans (cong {(w : wedge-coconeᵣ a b X) → wedge-coconeᵣ-fst w a ≡ wedge-coconeᵣ-snd w b}
-                   {(φ : W →ᵣ X) → φ (inl a) ≡ φ (inr b)}
-                   (λ h . λ φ . h (wedge→coconeᵣ inl inr a b γ X φ))
-                   (happly-funext-htpy {wedge-coconeᵣ a b X} {λ _ . X}
-                     (λ w . wedge-coconeᵣ-fst w a) (λ w . wedge-coconeᵣ-snd w b) (wedge-coconeᵣ-glue {A} {B} {a} {b} {X})))
-        (sym (happly-evᵣ-path {W} {X} γ))))
-
--- the universal cocone, precomposed with the restriction, is the cocone of the evaluation family
-private
-wedge-univ-cocone-preᵣ ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b) (X ∷ U) →
-  wedge-cocone-post (wedge-pre-restrᵣ inl inr a b γ X) (wedge-univ-coconeᵣ a b X) ≡ wedge→cocone
-    inl inr a b γ ((W →ᵣ X) →ₗ X) (wedge-ev-familyᵣ X)
-wedge-univ-cocone-preᵣ {W} {A} {B} inl inr a b γ X =
-  let κQ ∷ (wedge-coconeᵣ a b X → X) → (wedge-coconeᵣ a b X →ₗ X) = arr→arrₗ {wedge-coconeᵣ a b X} {X} in
-  let κF ∷ ((W →ᵣ X) → X) → ((W →ᵣ X) →ₗ X) = arr→arrₗ {W →ᵣ X} {X} in
-  let pre ∷ (wedge-coconeᵣ a b X → X) → ((W →ᵣ X) → X) = λ m . λ φ . m (wedge→coconeᵣ inl inr a b γ X φ) in
-  cong {wedge-ev-familyᵣ X (inl a) ≡ wedge-ev-familyᵣ X (inr b)} {wedge-cocone a b ((W →ᵣ X) →ₗ X)}
-    (λ z . ((λ a . wedge-ev-familyᵣ X (inl a)) , (λ b . wedge-ev-familyᵣ X (inr b)) , z))
-    (trans (sym (cong-comp {wedge-coconeᵣ a b X → X} {wedge-coconeᵣ a b X →ₗ X} {(W →ᵣ X) →ₗ X}
-                  (wedge-pre-restrᵣ inl inr a b γ X) κQ (wedge-univ-glue-funᵣ a b X)))
-      (trans (cong-comp {wedge-coconeᵣ a b X → X} {(W →ᵣ X) → X} {(W →ᵣ X) →ₗ X} κF pre
-            (wedge-univ-glue-funᵣ a b X))
-        (trans (cong {(λ φ . φ (inl a)) ≡{(W →ᵣ X) → X} (λ φ . φ (inr b))} {κF (λ φ . φ (inl a)) ≡ κF (λ φ . φ (inr b))}
-                     (λ p . cong {(W →ᵣ X) → X} {(W →ᵣ X) →ₗ X} κF p) (wedge-univ-glue-preᵣ inl inr a b γ X))
-          (sym (cong-evᵣ-path {W} {X} γ)))))
-
--- the two families on W →ᵣ X agree, by injectivity of the cartesian comparison map
-private
-wedge-univ-ext-evᵣ ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b)
-  (up : wedge-cart-up inl inr a b γ) (X ∷ U) →
-  (λ s . wedge-pre-restrᵣ inl inr a b γ X (wedge-univ-extᵣ inl inr a b γ up X s))
-    ≡{W → ((W →ᵣ X) →ₗ X)} wedge-ev-familyᵣ X
-wedge-univ-ext-evᵣ {W} {A} {B} inl inr a b γ up X =
-  retraction-inj {W → ((W →ᵣ X) →ₗ X)} {wedge-cocone a b ((W →ᵣ X) →ₗ X)}
-    (wedge→cocone inl inr a b γ ((W →ᵣ X) →ₗ X))
-    (is-equiv-ret (wedge→cocone inl inr a b γ ((W →ᵣ X) →ₗ X)) (up ((W →ᵣ X) →ₗ X)))
-    {λ s . wedge-pre-restrᵣ inl inr a b γ X (wedge-univ-extᵣ inl inr a b γ up X s)} {wedge-ev-familyᵣ X}
-    (trans (wedge→cocone-post inl inr a b γ {wedge-coconeᵣ a b X →ₗ X} {(W →ᵣ X) →ₗ X}
-              (wedge-pre-restrᵣ inl inr a b γ X) (wedge-univ-extᵣ inl inr a b γ up X))
-      (trans (cong {wedge-cocone a b (wedge-coconeᵣ a b X →ₗ X)} {wedge-cocone a b ((W →ᵣ X) →ₗ X)}
-                   (wedge-cocone-post {A} {B} {a} {b} {wedge-coconeᵣ a b X →ₗ X} {(W →ᵣ X) →ₗ X}
-                       (wedge-pre-restrᵣ inl inr a b γ X))
-                   (wedge-univ-ext-restrᵣ inl inr a b γ up X))
-        (wedge-univ-cocone-preᵣ inl inr a b γ X)))
-
-wedge→coconeᵣ-retr ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b)
-  (up ∷ wedge-cart-up inl inr a b γ) (X ∷ U)
-  (φ : W →ᵣ X) → cocone→wedgeᵣ inl inr a b γ up X (wedge→coconeᵣ inl inr a b γ X φ) ≡ φ
-wedge→coconeᵣ-retr {W} {A} {B} inl inr a b γ up X φ =
-  familyᵣ-path {W} {W →ᵣ X} {X}
-    {λ s . wedge-pre-restrᵣ inl inr a b γ X (wedge-univ-extᵣ inl inr a b γ up X s)} {wedge-ev-familyᵣ X}
-    (wedge-univ-ext-evᵣ inl inr a b γ up X) φ
+congᵣ-wedge-glue ∷ {W X ∷ U} (φ : W →ᵣ X) {x y ∷ W} (γ ∷ x ≡ y) →
+  cong {⊤ →ᵣ X} {X} (λ h . h tt) (congᵣ {⊤ → W} {⊤ →ᵣ X} (preᵣ {⊤} {W} {X} φ) (wedge-glue γ)) ≡ congᵣ {W} {X} φ γ
+congᵣ-wedge-glue {W} {X} φ {x} refl = refl
 
 -- the oplax universal property of a wedge
 wedge-oplax-up ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b)
   (up ∷ wedge-cart-up inl inr a b γ) (X ∷ U) →
   is-equiv (wedge→coconeᵣ inl inr a b γ X)
 wedge-oplax-up {W} {A} {B} inl inr a b γ up X =
-  ((cocone→wedgeᵣ inl inr a b γ up X , wedge→coconeᵣ-sec inl inr a b γ up X) ,
-   (cocone→wedgeᵣ inl inr a b γ up X , wedge→coconeᵣ-retr inl inr a b γ up X))
+  let r ∷ (W →ᵣ X) → coconeᵣ {⊤} {A} {B} (λ _ . a) (λ _ . b) X = cocone-restrᵣ {⊤} {A} {B} {W} (λ _ . a) (λ _ . b) inl inr (wedge-glue γ) X in
+  is-equiv-htpy {W →ᵣ X} {wedge-coconeᵣ {A} {B} a b X} {λ φ . cocone→wedge-coconeᵣ {A} {B} a b X (r φ)} {wedge→coconeᵣ inl inr a b γ X}
+    (λ φ . cong {φ (inl a) ≡ φ (inr b)} {wedge-coconeᵣ {A} {B} a b X} (λ p . ((λ a . φ (inl a)) , (λ b . φ (inr b)) , p)) (congᵣ-wedge-glue {W} {X} φ γ))
+    (is-equiv-circ (cocone→wedge-coconeᵣ {A} {B} a b X) r (is-equiv-cocone→wedge-coconeᵣ {A} {B} a b X)
+      (is-pushout→is-pushoutᵣ {⊤} {A} {B} {W} (λ _ . a) (λ _ . b) inl inr (wedge-glue γ) (wedge-is-pushout inl inr a b γ up) X))
+
+-- its inverse
+cocone→wedgeᵣ ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b)
+  (up ∷ wedge-cart-up inl inr a b γ) (X ∷ U) →
+  wedge-coconeᵣ a b X → (W →ᵣ X)
+cocone→wedgeᵣ {W} {A} {B} inl inr a b γ up X =
+  section-map (wedge→coconeᵣ inl inr a b γ X) (is-equiv-sec (wedge→coconeᵣ inl inr a b γ X) (wedge-oplax-up inl inr a b γ up X))
+
+wedge→coconeᵣ-sec ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b)
+  (up ∷ wedge-cart-up inl inr a b γ) (X ∷ U)
+  (w : wedge-coconeᵣ a b X) → wedge→coconeᵣ inl inr a b γ X (cocone→wedgeᵣ inl inr a b γ up X w) ≡ w
+wedge→coconeᵣ-sec {W} {A} {B} inl inr a b γ up X =
+  snd _ (is-equiv-sec (wedge→coconeᵣ inl inr a b γ X) (wedge-oplax-up inl inr a b γ up X))
+
+wedge→coconeᵣ-retr ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b)
+  (up ∷ wedge-cart-up inl inr a b γ) (X ∷ U)
+  (φ : W →ᵣ X) → cocone→wedgeᵣ inl inr a b γ up X (wedge→coconeᵣ inl inr a b γ X φ) ≡ φ
+wedge→coconeᵣ-retr {W} {A} {B} inl inr a b γ up X φ =
+  let c : (W →ᵣ X) → wedge-coconeᵣ a b X = wedge→coconeᵣ inl inr a b γ X in
+  retraction-inj c (is-equiv-ret c (wedge-oplax-up inl inr a b γ up X)) {cocone→wedgeᵣ inl inr a b γ up X (c φ)} {φ}
+    (wedge→coconeᵣ-sec inl inr a b γ up X (c φ))
 
 --
 -- the lax universal property
@@ -334,241 +223,48 @@ wedge-oplax-up {W} {A} {B} inl inr a b γ up X =
 wedge-coconeₗ ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (X ∷ U) → U
 wedge-coconeₗ {A} {B} a b X = Σ (f : A →ₗ X) . Σ (g : B →ₗ X) . f a ≡ g b
 
-wedge-coconeₗ-fst ∷ {A B ∷ U} {a ∷ A} {b ∷ B} {X ∷ U} → wedge-coconeₗ a b X → (A →ₗ X)
-wedge-coconeₗ-fst (f , r) = f
-
-wedge-coconeₗ-snd ∷ {A B ∷ U} {a ∷ A} {b ∷ B} {X ∷ U} → wedge-coconeₗ a b X → (B →ₗ X)
-wedge-coconeₗ-snd {A} {B} {a} {b} {X} (f , r) = fst {B →ₗ X} (λ g . f a ≡ g b) r
-
-wedge-coconeₗ-glue ∷ {A B ∷ U} {a ∷ A} {b ∷ B} {X ∷ U} (w : wedge-coconeₗ a b X) →
-  wedge-coconeₗ-fst w a ≡ wedge-coconeₗ-snd w b
-wedge-coconeₗ-glue {A} {B} {a} {b} {X} (f , r) = snd {B →ₗ X} (λ g . f a ≡ g b) r
-
--- a path of lax cocones from paths of the two maps and a coherence of the glue
-wedge-coconeₗ-path ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (X ∷ U) (f : A →ₗ X) (g : B →ₗ X) (q : f a ≡ g b)
-  (f' : A →ₗ X) (Pf : f ≡ f') (g' : B →ₗ X) (Pg : g ≡ g') (q' : f' a ≡ g' b) →
-  trans q (happlyₗ {B} {X} {g} {g'} Pg b) ≡ trans (happlyₗ {A} {X} {f} {f'} Pf a) q' →
-  (f , g , q) ≡{wedge-coconeₗ a b X} (f' , g' , q')
-wedge-coconeₗ-path {A} {B} a b X f g q f' Pf =
-  J f (λ f' Pf . (g' : B →ₗ X) (Pg : g ≡ g') (q' : f' a ≡ g' b) →
-        trans q (happlyₗ {B} {X} {g} {g'} Pg b) ≡ trans (happlyₗ {A} {X} {f} {f'} Pf a) q' →
-        (f , g , q) ≡{wedge-coconeₗ a b X} (f' , g' , q'))
-    (λ g' Pg . J g (λ g' Pg . (q' : f a ≡ g' b) →
-        trans q (happlyₗ {B} {X} {g} {g'} Pg b) ≡ trans (happlyₗ {A} {X} {f} {f} refl a) q' →
-        (f , g , q) ≡{wedge-coconeₗ a b X} (f , g' , q'))
-      (λ q' θ . cong {f a ≡ g b} {wedge-coconeₗ a b X} (λ z . (f , g , z)) (trans θ (trans-refl-l q')))
-      Pg)
-    Pf
-
 -- restriction of an lax map out of the wedge
 wedge→coconeₗ ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b) (X ∷ U) →
   (W →ₗ X) → wedge-coconeₗ a b X
 wedge→coconeₗ {W} {A} {B} inl inr a b γ X φ =
   (preₗ {A} {W} {X} φ inl , preₗ {B} {W} {X} φ inr , congₗ {W} {X} φ {inl a} {inr b} γ)
 
--- the universal lax cocone, as a cartesian cocone with values in Q →ᵣ X
+-- the same for lax maps
 private
-wedge-univ-glue-funₗ ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (X ∷ U) →
-  (λ w . wedge-coconeₗ-fst w a) ≡{wedge-coconeₗ a b X → X} (λ w . wedge-coconeₗ-snd w b)
-wedge-univ-glue-funₗ {A} {B} a b X =
-  funext-htpy {wedge-coconeₗ a b X} {λ _ . X}
-    (λ w . wedge-coconeₗ-fst w a) (λ w . wedge-coconeₗ-snd w b) (wedge-coconeₗ-glue {A} {B} {a} {b} {X})
+is-equiv-ev-ttₗ ∷ (Z : U) → is-equiv {⊤ →ₗ Z} {Z} (λ h . h tt)
+is-equiv-ev-ttₗ Z =
+  (((λ z . λ _ . z) , (λ z . refl)) , ((λ z . λ _ . z) , (λ h . funextₗ {⊤} {Z} {λ _ . h tt} {h} (λ tt . refl))))
 
 private
-wedge-univ-glueₗ ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (X ∷ U) →
-  (λ w . wedge-coconeₗ-fst w a) ≡{wedge-coconeₗ a b X →ᵣ X} (λ w . wedge-coconeₗ-snd w b)
-wedge-univ-glueₗ {A} {B} a b X =
-  cong {wedge-coconeₗ a b X → X} {wedge-coconeₗ a b X →ᵣ X} (arr→arrᵣ {wedge-coconeₗ a b X} {X})
-    (wedge-univ-glue-funₗ a b X)
+cocone→wedge-coconeₗ ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (Z ∷ U) → coconeₗ {⊤} {A} {B} (λ _ . a) (λ _ . b) Z → wedge-coconeₗ {A} {B} a b Z
+cocone→wedge-coconeₗ {A} {B} a b Z w =
+  (fst _ w , fst _ (snd _ w) , cong {⊤ →ₗ Z} {Z} (λ h . h tt) (snd _ (snd _ w)))
 
 private
-wedge-univ-coconeₗ ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (X ∷ U) → wedge-cocone a b (wedge-coconeₗ a b X →ᵣ X)
-wedge-univ-coconeₗ {A} {B} a b X =
-  ((λ a' . λ w . wedge-coconeₗ-fst {A} {B} {a} {b} {X} w a') ,
-      (λ b' . λ w . wedge-coconeₗ-snd {A} {B} {a} {b} {X} w b') , wedge-univ-glueₗ a b X)
-
--- the inverse: extend the universal cocone, then apply it to w
-private
-wedge-univ-extₗ ∷ {W : U} {A B ∷ U} (inl : A → W) (inr : B → W) (a ∷ A) (b ∷ B) (γ : inl a ≡ inr b)
-  (up : wedge-cart-up inl inr a b γ) (X ∷ U) →
-  W → (wedge-coconeₗ a b X →ᵣ X)
-wedge-univ-extₗ {W} {A} {B} inl inr a b γ up X =
-  section-map (wedge→cocone inl inr a b γ (wedge-coconeₗ a b X →ᵣ X))
-    (is-equiv-sec (wedge→cocone inl inr a b γ (wedge-coconeₗ a b X →ᵣ X)) (up (wedge-coconeₗ a b X →ᵣ X)))
-    (wedge-univ-coconeₗ a b X)
+is-equiv-cocone→wedge-coconeₗ ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (Z ∷ U) → is-equiv (cocone→wedge-coconeₗ {A} {B} a b Z)
+is-equiv-cocone→wedge-coconeₗ {A} {B} a b Z =
+  let P : (A →ₗ Z) → (B →ₗ Z) → U = λ α β . (λ _ . α a) ≡{⊤ →ₗ Z} (λ _ . β b) in
+  let F : (α : A →ₗ Z) (β : B →ₗ Z) → P α β → α a ≡ β b = λ α β p . cong {⊤ →ₗ Z} {Z} (λ h . h tt) p in
+  let G : (α : A →ₗ Z) → (Σ (β : B →ₗ Z) . P α β) → Σ (β : B →ₗ Z) . α a ≡ β b = λ α . tot {B →ₗ Z} {P α} {λ β . α a ≡ β b} (F α) in
+  is-equiv-htpy {coconeₗ {⊤} {A} {B} (λ _ . a) (λ _ . b) Z} {wedge-coconeₗ {A} {B} a b Z}
+    {tot {A →ₗ Z} {λ α . Σ (β : B →ₗ Z) . P α β} {λ α . Σ (β : B →ₗ Z) . α a ≡ β b} G} {cocone→wedge-coconeₗ {A} {B} a b Z}
+    (fun (α , w) → let k : (w : Σ (β : B →ₗ Z) . P α β) → (α , G α w) ≡{wedge-coconeₗ {A} {B} a b Z} cocone→wedge-coconeₗ {A} {B} a b Z (α , w) = fun (β , p) → refl in k w)
+    (is-equiv-tot {A →ₗ Z} {λ α . Σ (β : B →ₗ Z) . P α β} {λ α . Σ (β : B →ₗ Z) . α a ≡ β b} G
+      (λ α . is-equiv-tot {B →ₗ Z} {P α} {λ β . α a ≡ β b} (F α)
+        (λ β . ap-equiv {⊤ →ₗ Z} {Z} (λ h . h tt) (is-equiv-ev-ttₗ Z) (λ _ . α a) (λ _ . β b))))
 
 private
-wedge-univ-ext-restrₗ ∷ {W : U} {A B ∷ U} (inl : A → W) (inr : B → W) (a ∷ A) (b ∷ B) (γ : inl a ≡ inr b)
-  (up : wedge-cart-up inl inr a b γ) (X ∷ U) →
-  wedge→cocone inl inr a b γ (wedge-coconeₗ a b X →ᵣ X) (wedge-univ-extₗ inl inr a b γ up X)
-    ≡ wedge-univ-coconeₗ a b X
-wedge-univ-ext-restrₗ {W} {A} {B} inl inr a b γ up X =
-  snd (is-section (wedge→cocone inl inr a b γ (wedge-coconeₗ a b X →ᵣ X)))
-    (is-equiv-sec (wedge→cocone inl inr a b γ (wedge-coconeₗ a b X →ᵣ X)) (up (wedge-coconeₗ a b X →ᵣ X)))
-    (wedge-univ-coconeₗ a b X)
-
-cocone→wedgeₗ ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b)
-  (up ∷ wedge-cart-up inl inr a b γ) (X ∷ U) →
-  wedge-coconeₗ a b X → (W →ₗ X)
-cocone→wedgeₗ {W} {A} {B} inl inr a b γ up X w =
-  let e ∷ W → (wedge-coconeₗ a b X →ᵣ X) = wedge-univ-extₗ inl inr a b γ up X in
-  λ s . e s w
-
---
--- first round trip: restricting the inverse of w gives back w
---
-
--- a crisp cartesian cocone with values in Q →ᵣ X, evaluated at a point w : Q
-private
-wedge-cocone-evalₗ ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (X ∷ U) (d ∷ wedge-cocone a b (wedge-coconeₗ a b X →ᵣ X)) →
-  wedge-coconeₗ a b X → wedge-coconeₗ a b X
-wedge-cocone-evalₗ {A} {B} a b X d w =
-  ((λ a . wedge-cocone-fst d a w) , (λ b . wedge-cocone-snd d b w) ,
-   happlyᵣ-at {wedge-coconeₗ a b X} {X} {wedge-cocone-fst d a} {wedge-cocone-snd d b} (wedge-cocone-glue d) w)
-
--- restricting λ s . e s w is evaluating the restriction of e at w
-private
-wedge→coconeₗ-eval ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b) (X ∷ U)
-  (e ∷ W → (wedge-coconeₗ a b X →ᵣ X)) (w : wedge-coconeₗ a b X) →
-  wedge→coconeₗ inl inr a b γ X (λ s . e s w)
-    ≡ wedge-cocone-evalₗ a b X (wedge→cocone inl inr a b γ (wedge-coconeₗ a b X →ᵣ X) e) w
-wedge→coconeₗ-eval {W} {A} {B} inl inr a b γ X e w =
-  cong {e (inl a) w ≡ e (inr b) w} {wedge-coconeₗ a b X}
-    (λ z . ((λ a . e (inl a) w) , (λ b . e (inr b) w) , z))
-    (congₗ-family {W} {wedge-coconeₗ a b X} {X} γ e w)
-
-private
-wedge-cocone-evalₗ-path ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (X ∷ U) {d d' ∷ wedge-cocone a b (wedge-coconeₗ a b X →ᵣ X)}
-  (p : d ≡ d') (w : wedge-coconeₗ a b X) → wedge-cocone-evalₗ a b X d w ≡ wedge-cocone-evalₗ a b X d' w
-wedge-cocone-evalₗ-path {A} {B} a b X {d} refl w = refl
-
--- evaluating the universal cocone at w gives back w
-private
-wedge-univ-glue-evₗ ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (X ∷ U) (w : wedge-coconeₗ a b X) →
-  happlyᵣ-at {wedge-coconeₗ a b X} {X} {λ w . wedge-coconeₗ-fst w a} {λ w . wedge-coconeₗ-snd w b}
-    (wedge-univ-glueₗ a b X) w ≡ wedge-coconeₗ-glue {A} {B} {a} {b} {X} w
-wedge-univ-glue-evₗ {A} {B} a b X w =
-  trans (happlyᵣ-at-κ {wedge-coconeₗ a b X} {X} {λ w . wedge-coconeₗ-fst w a} {λ w . wedge-coconeₗ-snd w b}
-           (wedge-univ-glue-funₗ a b X) w)
-    (happly {wedge-coconeₗ a b X} {λ w . wedge-coconeₗ-fst w a ≡ wedge-coconeₗ-snd w b}
-       {happly {wedge-coconeₗ a b X} {λ _ . X} {λ w . wedge-coconeₗ-fst w a} {λ w . wedge-coconeₗ-snd w b}
-         (wedge-univ-glue-funₗ a b X)}
-       {wedge-coconeₗ-glue {A} {B} {a} {b} {X}}
-       (happly-funext-htpy {wedge-coconeₗ a b X} {λ _ . X}
-         (λ w . wedge-coconeₗ-fst w a) (λ w . wedge-coconeₗ-snd w b) (wedge-coconeₗ-glue {A} {B} {a} {b} {X})) w)
-
-private
-wedge-univ-cocone-evalₗ-aux2 ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (X ∷ U) (f : A →ₗ X) (g : B →ₗ X) (q : f a ≡ g b) →
-  wedge-cocone-evalₗ a b X (wedge-univ-coconeₗ a b X) (f , g , q) ≡ (f , g , q)
-wedge-univ-cocone-evalₗ-aux2 {A} {B} a b X f g q =
-  cong {f a ≡ g b} {wedge-coconeₗ a b X} (λ z . (f , g , z)) (wedge-univ-glue-evₗ a b X (f , g , q))
-
-private
-wedge-univ-cocone-evalₗ-aux1 ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (X ∷ U) (f : A →ₗ X) (r : Σ (g : B →ₗ X) . f a ≡ g b) →
-  wedge-cocone-evalₗ a b X (wedge-univ-coconeₗ a b X) (f , r) ≡ (f , r)
-wedge-univ-cocone-evalₗ-aux1 {A} {B} a b X f (g , q) = wedge-univ-cocone-evalₗ-aux2 a b X f g q
-
-private
-wedge-univ-cocone-evalₗ ∷ {A B ∷ U} (a ∷ A) (b ∷ B) (X ∷ U) (w : wedge-coconeₗ a b X) →
-  wedge-cocone-evalₗ a b X (wedge-univ-coconeₗ a b X) w ≡ w
-wedge-univ-cocone-evalₗ {A} {B} a b X (f , r) = wedge-univ-cocone-evalₗ-aux1 a b X f r
-
-wedge→coconeₗ-sec ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b)
-  (up ∷ wedge-cart-up inl inr a b γ) (X ∷ U)
-  (w : wedge-coconeₗ a b X) → wedge→coconeₗ inl inr a b γ X (cocone→wedgeₗ inl inr a b γ up X w) ≡ w
-wedge→coconeₗ-sec {W} {A} {B} inl inr a b γ up X w =
-  trans (wedge→coconeₗ-eval inl inr a b γ X (wedge-univ-extₗ inl inr a b γ up X) w)
-    (trans (wedge-cocone-evalₗ-path a b X (wedge-univ-ext-restrₗ inl inr a b γ up X) w)
-        (wedge-univ-cocone-evalₗ a b X w))
-
---
--- second round trip: the inverse of the restriction of φ is φ
---
-
--- precomposition with the restriction, from the family on Q to the family on W →ₗ X
-private
-wedge-pre-restrₗ ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b) (X ∷ U) →
-  (wedge-coconeₗ a b X →ᵣ X) → ((W →ₗ X) →ᵣ X)
-wedge-pre-restrₗ {W} {A} {B} inl inr a b γ X h = λ φ . h (wedge→coconeₗ inl inr a b γ X φ)
-
--- evaluation: the universal family on W →ₗ X
-private
-wedge-ev-familyₗ ∷ {W ∷ U} (X ∷ U) → W → ((W →ₗ X) →ᵣ X)
-wedge-ev-familyₗ {W} X s = λ φ . φ s
-
--- the key coherence: precomposing the universal glue with the restriction gives the glue of
--- the evaluation family (both are determined by their pointwise values, by happly-injectivity)
-private
-wedge-univ-glue-preₗ ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b) (X ∷ U) →
-  cong {wedge-coconeₗ a b X → X} {(W →ₗ X) → X} (λ m . λ φ . m (wedge→coconeₗ inl inr a b γ X φ))
-    (wedge-univ-glue-funₗ a b X)
-    ≡ evₗ-path {W} {X} γ
-wedge-univ-glue-preₗ {W} {A} {B} inl inr a b γ X =
-  retraction-inj (happly {W →ₗ X} {λ _ . X} {λ φ . φ (inl a)} {λ φ . φ (inr b)})
-    (is-equiv-ret (happly {W →ₗ X} {λ _ . X} {λ φ . φ (inl a)} {λ φ . φ (inr b)})
-      (is-equiv-happly {W →ₗ X} {λ _ . X} (λ φ . φ (inl a)) (λ φ . φ (inr b))))
-    {cong {wedge-coconeₗ a b X → X} {(W →ₗ X) → X}
-        (λ m . λ φ . m (wedge→coconeₗ inl inr a b γ X φ)) (wedge-univ-glue-funₗ a b X)}
-    {evₗ-path {W} {X} γ}
-    (trans (happly-cong-pre {W →ₗ X} {wedge-coconeₗ a b X} {X} (wedge→coconeₗ inl inr a b γ X)
-              {λ w . wedge-coconeₗ-fst w a} {λ w . wedge-coconeₗ-snd w b} (wedge-univ-glue-funₗ a b X))
-      (trans (cong {(w : wedge-coconeₗ a b X) → wedge-coconeₗ-fst w a ≡ wedge-coconeₗ-snd w b}
-                   {(φ : W →ₗ X) → φ (inl a) ≡ φ (inr b)}
-                   (λ h . λ φ . h (wedge→coconeₗ inl inr a b γ X φ))
-                   (happly-funext-htpy {wedge-coconeₗ a b X} {λ _ . X}
-                     (λ w . wedge-coconeₗ-fst w a) (λ w . wedge-coconeₗ-snd w b) (wedge-coconeₗ-glue {A} {B} {a} {b} {X})))
-        (sym (happly-evₗ-path {W} {X} γ))))
-
--- the universal cocone, precomposed with the restriction, is the cocone of the evaluation family
-private
-wedge-univ-cocone-preₗ ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b) (X ∷ U) →
-  wedge-cocone-post (wedge-pre-restrₗ inl inr a b γ X) (wedge-univ-coconeₗ a b X) ≡ wedge→cocone
-    inl inr a b γ ((W →ₗ X) →ᵣ X) (wedge-ev-familyₗ X)
-wedge-univ-cocone-preₗ {W} {A} {B} inl inr a b γ X =
-  let κQ ∷ (wedge-coconeₗ a b X → X) → (wedge-coconeₗ a b X →ᵣ X) = arr→arrᵣ {wedge-coconeₗ a b X} {X} in
-  let κF ∷ ((W →ₗ X) → X) → ((W →ₗ X) →ᵣ X) = arr→arrᵣ {W →ₗ X} {X} in
-  let pre ∷ (wedge-coconeₗ a b X → X) → ((W →ₗ X) → X) = λ m . λ φ . m (wedge→coconeₗ inl inr a b γ X φ) in
-  cong {wedge-ev-familyₗ X (inl a) ≡ wedge-ev-familyₗ X (inr b)} {wedge-cocone a b ((W →ₗ X) →ᵣ X)}
-    (λ z . ((λ a . wedge-ev-familyₗ X (inl a)) , (λ b . wedge-ev-familyₗ X (inr b)) , z))
-    (trans (sym (cong-comp {wedge-coconeₗ a b X → X} {wedge-coconeₗ a b X →ᵣ X} {(W →ₗ X) →ᵣ X}
-                  (wedge-pre-restrₗ inl inr a b γ X) κQ (wedge-univ-glue-funₗ a b X)))
-      (trans (cong-comp {wedge-coconeₗ a b X → X} {(W →ₗ X) → X} {(W →ₗ X) →ᵣ X} κF pre
-            (wedge-univ-glue-funₗ a b X))
-        (trans (cong {(λ φ . φ (inl a)) ≡{(W →ₗ X) → X} (λ φ . φ (inr b))} {κF (λ φ . φ (inl a)) ≡ κF (λ φ . φ (inr b))}
-                     (λ p . cong {(W →ₗ X) → X} {(W →ₗ X) →ᵣ X} κF p) (wedge-univ-glue-preₗ inl inr a b γ X))
-          (sym (cong-evₗ-path {W} {X} γ)))))
-
--- the two families on W →ₗ X agree, by injectivity of the cartesian comparison map
-private
-wedge-univ-ext-evₗ ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b)
-  (up : wedge-cart-up inl inr a b γ) (X ∷ U) →
-  (λ s . wedge-pre-restrₗ inl inr a b γ X (wedge-univ-extₗ inl inr a b γ up X s))
-    ≡{W → ((W →ₗ X) →ᵣ X)} wedge-ev-familyₗ X
-wedge-univ-ext-evₗ {W} {A} {B} inl inr a b γ up X =
-  retraction-inj {W → ((W →ₗ X) →ᵣ X)} {wedge-cocone a b ((W →ₗ X) →ᵣ X)}
-    (wedge→cocone inl inr a b γ ((W →ₗ X) →ᵣ X))
-    (is-equiv-ret (wedge→cocone inl inr a b γ ((W →ₗ X) →ᵣ X)) (up ((W →ₗ X) →ᵣ X)))
-    {λ s . wedge-pre-restrₗ inl inr a b γ X (wedge-univ-extₗ inl inr a b γ up X s)} {wedge-ev-familyₗ X}
-    (trans (wedge→cocone-post inl inr a b γ {wedge-coconeₗ a b X →ᵣ X} {(W →ₗ X) →ᵣ X}
-              (wedge-pre-restrₗ inl inr a b γ X) (wedge-univ-extₗ inl inr a b γ up X))
-      (trans (cong {wedge-cocone a b (wedge-coconeₗ a b X →ᵣ X)} {wedge-cocone a b ((W →ₗ X) →ᵣ X)}
-                   (wedge-cocone-post {A} {B} {a} {b} {wedge-coconeₗ a b X →ᵣ X} {(W →ₗ X) →ᵣ X}
-                       (wedge-pre-restrₗ inl inr a b γ X))
-                   (wedge-univ-ext-restrₗ inl inr a b γ up X))
-        (wedge-univ-cocone-preₗ inl inr a b γ X)))
-
-wedge→coconeₗ-retr ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b)
-  (up ∷ wedge-cart-up inl inr a b γ) (X ∷ U)
-  (φ : W →ₗ X) → cocone→wedgeₗ inl inr a b γ up X (wedge→coconeₗ inl inr a b γ X φ) ≡ φ
-wedge→coconeₗ-retr {W} {A} {B} inl inr a b γ up X φ =
-  familyₗ-path {W} {W →ₗ X} {X}
-    {λ s . wedge-pre-restrₗ inl inr a b γ X (wedge-univ-extₗ inl inr a b γ up X s)} {wedge-ev-familyₗ X}
-    (wedge-univ-ext-evₗ inl inr a b γ up X) φ
+congₗ-wedge-glue ∷ {W X ∷ U} (φ : W →ₗ X) {x y ∷ W} (γ ∷ x ≡ y) →
+  cong {⊤ →ₗ X} {X} (λ h . h tt) (congₗ {⊤ → W} {⊤ →ₗ X} (preₗ {⊤} {W} {X} φ) (wedge-glue γ)) ≡ congₗ {W} {X} φ γ
+congₗ-wedge-glue {W} {X} φ {x} refl = refl
 
 -- the lax universal property of a wedge
 wedge-lax-up ∷ {W A B ∷ U} (inl ∷ A → W) (inr ∷ B → W) (a ∷ A) (b ∷ B) (γ ∷ inl a ≡ inr b)
   (up ∷ wedge-cart-up inl inr a b γ) (X ∷ U) →
   is-equiv (wedge→coconeₗ inl inr a b γ X)
 wedge-lax-up {W} {A} {B} inl inr a b γ up X =
-  ((cocone→wedgeₗ inl inr a b γ up X , wedge→coconeₗ-sec inl inr a b γ up X) ,
-   (cocone→wedgeₗ inl inr a b γ up X , wedge→coconeₗ-retr inl inr a b γ up X))
+  let r ∷ (W →ₗ X) → coconeₗ {⊤} {A} {B} (λ _ . a) (λ _ . b) X = cocone-restrₗ {⊤} {A} {B} {W} (λ _ . a) (λ _ . b) inl inr (wedge-glue γ) X in
+  is-equiv-htpy {W →ₗ X} {wedge-coconeₗ {A} {B} a b X} {λ φ . cocone→wedge-coconeₗ {A} {B} a b X (r φ)} {wedge→coconeₗ inl inr a b γ X}
+    (λ φ . cong {φ (inl a) ≡ φ (inr b)} {wedge-coconeₗ {A} {B} a b X} (λ p . ((λ a . φ (inl a)) , (λ b . φ (inr b)) , p)) (congₗ-wedge-glue {W} {X} φ γ))
+    (is-equiv-circ (cocone→wedge-coconeₗ {A} {B} a b X) r (is-equiv-cocone→wedge-coconeₗ {A} {B} a b X)
+      (is-pushout→is-pushoutₗ {⊤} {A} {B} {W} (λ _ . a) (λ _ . b) inl inr (wedge-glue γ) (wedge-is-pushout inl inr a b γ up) X))

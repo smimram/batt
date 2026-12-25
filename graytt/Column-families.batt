@@ -9,7 +9,7 @@
 -- iff pointwise composition is an equivalence on the families of pairs over lc ending at n
 -- (is-column→fib, fib→is-column).
 --
--- Postulates: those of the exchange law (objectwise-equiv, univalence, truncation, is-set-𝕀).
+-- Postulates: those of the exchange law (univalence, truncation, is-set-𝕀).
 --
 
 open import Stdlib

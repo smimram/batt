@@ -452,10 +452,10 @@ let unify ~pos k (t:value) (u:value) =
           let a = rename r a in
           let b = rename (lift r) @@ V.capp b (V.var r.dom) in
           Pi (i, c, x, a, b)
-        | Arr (s, a, b) ->
+        | Arr (s, a, ((x,_,_) as b)) ->
           let a = rename r a in
-          let b = rename r b in
-          Arr (s, a, b)
+          let b = rename (lift r) @@ V.capp b (V.var r.dom) in
+          Arr (s, x, a, b)
         | Abs ((x,_,_) as t) ->
           let t = V.capp t (V.var r.dom) in
           Abs (Explicit, x, rename (lift r) t)
@@ -616,7 +616,7 @@ let unify ~pos k (t:value) (u:value) =
     | Arr (s, a, b), Arr (s', a', b') ->
       if s <> s' then raise Unification;
       unify k a a';
-      unify k b b'
+      unify (k+1) (V.capp b (V.var k)) (V.capp b' (V.var k))
     | Flat a, Flat a' -> unify k a a'
     | Flatten t, Flatten t' -> unify k t t'
     | Flat_ind (t, l), Flat_ind (t', l') ->
@@ -822,6 +822,10 @@ let let_crispness ~t q =
   if List.exists (fun q -> q <> (T.Crisp : T.qualifier)) q then error ~t "qualifier not supported in let";
   T.crispness_of_qualifiers q
 
+(** Crispness of the induction hypothesis when eliminating an argument of crispness [c] in context [ctx]. Even when the argument is crisp, the hypothesis is the result of the elimination, which might depend on the non-crisp variables of the context, so that it is only crisp when there are none (otherwise, we could show that every type is discrete, see test/fail/crisp-nat-hypothesis.batt). *)
+let ih_crispness (c:V.crispness) ((_,b):context) : V.crispness =
+  if c = Crisp && b = Bunch.Empty then Crisp else Normal
+
 (** Check that term has given type and elaborate it. Here, [k] is the current level (the number of bound variables, which is the length of [env] minus the number of definitions), values use de Bruijn levels and the elaborated terms use de Bruijn indices in [env]. *)
 let rec check k env ctx (t:term) (a:value) : term =
   if !Common.show_debug then debug "CHECK %s : %s\n%!" (string_of_term env t) (string_of_value k env a);
@@ -845,7 +849,7 @@ let rec check k env ctx (t:term) (a:value) : term =
     let k = k+1 in
     let env = (x,xv)::env in
     let ctx = Context.ext_tens ctx s env x a in
-    let t = check k env ctx t b in
+    let t = check k env ctx t (V.capp b xv) in
     Abs (i, x, t)
   | Let (q, x, a, t, u), b ->
     let c = let_crispness ~t:t0 q in
@@ -894,7 +898,7 @@ let rec check k env ctx (t:term) (a:value) : term =
       let bctx = Bunch.tens ~side bctx (Bunch.Prod (Bunch.Decl (x, Env.lastn env 1, a1), Bunch.Decl (y, Env.last env, V.capp a2 x'))) in
       cctx, bctx
     in
-    let t = check k env ctx t b in
+    let t = check k env ctx t (V.capp b (Pair (x', y'))) in
     Pair_ind (x, y, t)
   | TensPair (t, u), Tens (a, b) ->
     let ctxa, ctxb = Context.split ~t:t0 ~vars:(names k env) ~env k (FV.term t) (FV.term u) ctx in
@@ -941,7 +945,7 @@ let rec check k env ctx (t:term) (a:value) : term =
       let bctx = Bunch.tens ~side bctx (Bunch.Tens (Bunch.Decl (x, Env.lastn env 1, a1), Bunch.Decl (y, Env.last env, a2))) in
       cctx, bctx
     in
-    let t = check k env ctx t b in
+    let t = check k env ctx t (V.capp b (TensPair (x', y'))) in
     Tens_ind (x, y, t)
   | IndType_ind (`Empty, []), Pi (Explicit, _, a, _)
   | IndType_ind (`Empty, []), Arr (_, a, _) ->
@@ -953,7 +957,7 @@ let rec check k env ctx (t:term) (a:value) : term =
     IndType_ind (`Unit, [t])
   | IndType_ind (`Unit, [t]), Arr (_, a, b) ->
     unify k env t a (IndType (`Unit, []));
-    let t = check k env ctx t b in
+    let t = check k env ctx t (V.capp b (IndTerm (`Unit, []))) in
     IndType_ind (`Unit, [t])    
   | IndType_ind (`Bool, [tf;tt]), Pi (Explicit, _, a, b) ->
     unify k env t a (IndType (`Bool, []));
@@ -962,8 +966,8 @@ let rec check k env ctx (t:term) (a:value) : term =
     IndType_ind (`Bool, [tf;tt])
   | IndType_ind (`Bool, [tf;tt]), Arr (_, a, b) ->
     unify k env t a (IndType (`Bool, []));
-    let tf = check k env ctx tf b in
-    let tt = check k env ctx tt b in
+    let tf = check k env ctx tf (V.capp b (IndTerm (`Bool false, []))) in
+    let tt = check k env ctx tt (V.capp b (IndTerm (`Bool true, []))) in
     IndType_ind (`Bool, [tf;tt])
   | IndType_ind (`Nat, [tz;ts]), Pi (Explicit, c, a, b) ->
     unify k env t a (IndType (`Nat, []));
@@ -971,7 +975,7 @@ let rec check k env ctx (t:term) (a:value) : term =
     (* The type (n : ℕ) → C n → C (succ n) of the step. *)
     let s =
       let env = ["C", V.Abs b] in
-      V.eval env @@ T.Pi (Explicit, c, "n", IndType (`Nat, []), T.Pi (Explicit, c, "_", T.app (Var "C") (Var "n"), T.app (Var "C") (IndTerm (`Succ, [Var "n"]))))
+      V.eval env @@ T.Pi (Explicit, c, "n", IndType (`Nat, []), T.Pi (Explicit, ih_crispness c ctx, "_", T.app (Var "C") (Var "n"), T.app (Var "C") (IndTerm (`Succ, [Var "n"]))))
     in
     let ts = check k env ctx ts s in
     IndType_ind (`Nat, [tz;ts])
@@ -993,7 +997,7 @@ let rec check k env ctx (t:term) (a:value) : term =
       V.eval env @@
       T.Pi (Explicit, c, "x", Var "A",
             T.Pi (Explicit, c, "l", IndType (`List, [Var "A"]),
-                  T.Pi (Explicit, c, "_", T.app (Var "C") (Var "l"), T.app (Var "C") (IndTerm (`Cons, [Var "x"; Var "l"])))))
+                  T.Pi (Explicit, ih_crispness c ctx, "_", T.app (Var "C") (Var "l"), T.app (Var "C") (IndTerm (`Cons, [Var "x"; Var "l"])))))
     in
     let tc = check k env ctx tc s in
     IndType_ind (`List, [tn;tc])
@@ -1021,7 +1025,7 @@ let rec check k env ctx (t:term) (a:value) : term =
     let xv = V.var k in
     let k = k+1 in
     let env = (x,xv)::env in
-    let t = check k env (Context.ext_crisp ctx env x a) t b in
+    let t = check k env (Context.ext_crisp ctx env x a) t (V.capp b (Flatten xv)) in
     Flat_ind (x, t)
   | Refl t, Eq (a, u, u') ->
     let t = check k env ctx t a in
@@ -1034,22 +1038,30 @@ let rec check k env ctx (t:term) (a:value) : term =
         error ~t:t0 "reflexivity cannot prove %s ≡ %s" (string_of_value k env u) (string_of_value k env u')
     );
     Refl t
-  | J r, Pi (_, _, a, b) ->
-    (* we should make sure that b := {y : a} (p : x ≡ y) → P[x,y,p] *)
+  | J r, Pi (_, cy, a, b) ->
+    (* The type should be of the form {y : a} (p : x ≡ y) → P[y,p], where x does not depend on y, and p is crisp when y is. *)
     let unpi ?icit k a =
       let a0 = a in
       match V.force a with
-      | Pi (icit', _, a, b) when icit = None || Some icit' = icit -> a, b
+      | Pi (icit', c, a, b) when icit = None || Some icit' = icit -> c, a, b
       | _ -> error ~t "got %s but function type expected" (string_of_value k env a0)
     in
     let x =
-      let y, k = V.var k, k+1 in
-      let b', _ = unpi k (V.capp b y) in
+      let y, k' = V.var k, k+1 in
+      let cp, b', _ = unpi k' (V.capp b y) in
       match b' with
-      | Eq (a', x, y') when y' = y -> unify_base ~pos k a a'; x
+      | Eq (a', x, y') when y' = y ->
+        (* Otherwise, every path between crisp points would be crisp (see test/fail/crisp-path-induction.batt). *)
+        if cy = Crisp && cp = Normal then error ~t:t0 "the path has to be crisp in order to match on it, since its endpoint is crisp";
+        unify_base ~pos k' a a';
+        (* Make sure that x does not depend on y, by unifying it with a metavariable applied to the other variables only (otherwise, we could prove axiom K, see test/fail/path-induction-loop.batt). *)
+        let x0 = V.Meta (V.Meta.fresh (), List.init k (fun i -> V.var (k-1-i))) in
+        (try unify_base ~pos k' x0 x
+         with Unification -> error ~t:t0 "cannot match on a path whose two endpoints depend on the matched variable");
+        x0
       | _ -> error ~t "identity type expected"
     in
-    let c = V.capp (snd @@ unpi ~icit:Explicit k @@ V.capp b x) (Refl x) in
+    let c = V.capp (let _, _, p = unpi ~icit:Explicit k @@ V.capp b x in p) (Refl x) in
     let r = check k env ctx r c in
     J r
   | Opaque o, a ->
@@ -1165,10 +1177,16 @@ and infer k env ctx (t:term) : term * value =
     let a, la = check_type k env (Context.crisp ctx) a in
     let b, lb = check_type k env (Context.crisp ctx) b in
     Tens (a, b), Type (max la lb)
-  | Arr (s, a, b) ->
+  | Arr (s, x, a, b) ->
     let a, la = check_type k env (Context.crisp ctx) a in
-    let b, lb = check_type k env (if !Common.crisp_arr_target then Context.crisp ctx else ctx) b in
-    Arr (s, a, b), Type (max la lb)
+    let av = V.eval env a in
+    let xv = V.var k in
+    let k = k+1 in
+    let env = (x,xv)::env in
+    let ctx = if !Common.crisp_arr_target then Context.crisp ctx else ctx in
+    let ctx = Context.ext_tens ctx s env x av in
+    let b, lb = check_type k env ctx b in
+    Arr (s, x, a, b), Type (max la lb)
   | Flat a ->
     let a, la = check_type k env (Context.crisp ctx) a in
     Flat a, Type la
@@ -1212,7 +1230,7 @@ and infer k env ctx (t:term) : term * value =
           in
           let t = check k env ctxt t1 (Arr (s, a, b)) in
           let u = check k env ctxu u a in
-          App (t, Explicit, u), b
+          App (t, Explicit, u), V.capp b (V.eval env u)
         | a -> error ~t:t0 "%s is applied to %s but has type %s, which is not a function type" (string_of_term env t1) (string_of_term env u) (string_of_value k env a)
       )
     )
