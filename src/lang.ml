@@ -726,6 +726,7 @@ module Solution = struct
       ty : value option; (** the expected type ([None] means that it should be a type, in any universe) *)
       normal : Declarations.t; (** the non-crisp toplevel declarations in scope where it was created *)
       pos : Pos.t option; (** position, only used for errors *)
+      blocked : V.meta option; (** metavariable which has to be solved before the solution can be checked *)
     }
 
   (** Non-crisp toplevel declarations currently in scope. The ones of records and modules are forgotten once those are checked: they can then only be accessed as fields, which can be used in crisp positions (records are crisp). *)
@@ -737,8 +738,8 @@ module Solution = struct
   (** Whether we are currently checking a solution, as opposed to a term given by the user. Solutions are obtained by reification of values, and are thus normal forms where applications to implicit arguments are explicit, but not marked as such. *)
   let checking = ref false
 
-  (** Raised when the type of a solution cannot be determined because of a hole or an unsolved metavariable. *)
-  exception Unknown
+  (** Raised when the type of a solution cannot be determined because of a hole or an unsolved metavariable (which is given in this case). *)
+  exception Unknown of V.meta option
 
   (** Name for the variable at given level in solutions (this cannot be the name of a variable of the user). *)
   let name k = "#" ^ string_of_int k
@@ -855,7 +856,7 @@ let fresh_meta ~ctx ~k ?pos ~ty env =
   in
   let vars = aux [] 0 env in
   let t = T.apps (T.Meta (`Generated m.id)) vars in
-  Solution.pending := { meta = m; term = t; k; env; ctx; ty; normal = !Solution.normal; pos } :: !Solution.pending;
+  Solution.pending := { meta = m; term = t; k; env; ctx; ty; normal = !Solution.normal; pos; blocked = None } :: !Solution.pending;
   t
 
 (** Toplevel environment and context, which contain the builtins. *)
@@ -1199,7 +1200,7 @@ let rec check k env ctx (t:term) (a:value) : term =
     let x = check k env ctx x b in
     let l = check k env ctx l a in
     IndTerm (`Cons, [x; l])
-  | Hole _, _ when !Solution.checking -> raise Solution.Unknown
+  | Hole _, _ when !Solution.checking -> raise (Solution.Unknown None)
   | Pi _, Type m
   | Sigma _, Type m
   | Arr _, Type m
@@ -1415,7 +1416,8 @@ and infer k env ctx (t:term) : term * value =
       | Some a -> t, Lazy.force a
       | None -> error "the type of %s is not known" (T.string_of_opaque o)
     )
-  | (Meta (`Generated _) | Hole _) when !Solution.checking -> raise Solution.Unknown
+  | Meta (`Generated id) when !Solution.checking -> raise (Solution.Unknown (Some (V.Meta.get id)))
+  | Hole _ when !Solution.checking -> raise (Solution.Unknown None)
   | Import m ->
     if List.mem m !importing then error ~t "cyclic import of module %s (%s)" m (String.concat " -> " (List.rev (m :: !importing)));
     let md = import_module ?pos:(T.Position.find_opt t) m in
@@ -1470,7 +1472,10 @@ and check_solutions () =
   solve_deferred ();
   (* When there are unification problems left, those will be reported by [finalize_unify]. *)
   if Unification.is_empty () then
-    let solved, unsolved = List.partition (fun (s:Solution.t) -> s.meta.value <> None) !Solution.pending in
+    let solved, unsolved =
+      let solved (m:V.meta) = m.value <> None in
+      List.partition (fun (s:Solution.t) -> solved s.meta && Option.fold ~none:true ~some:solved s.blocked) !Solution.pending
+    in
     Solution.pending := unsolved;
     if solved <> [] then
       (
@@ -1495,7 +1500,7 @@ and with_solution : 'a. Solution.t -> (int -> V.environment -> context -> term -
 and solution_level s =
   let state = Unification.save () in
   try Some (with_solution s (fun k env ctx t -> snd @@ check_type k env ctx t))
-  with Solution.Unknown | Failure _ -> Unification.restore state; None
+  with Solution.Unknown _ | Failure _ -> Unification.restore state; None
 
 (** Check that the solution of a metavariable has the expected type. *)
 and check_solution s =
@@ -1507,7 +1512,9 @@ and check_solution s =
          | None -> ignore @@ check_type k env ctx t
       )
   with
-  | Solution.Unknown -> ()
+  (* Check again once the metavariable is solved, which might happen when checking other solutions (see test/fail/meta-blocked.batt). *)
+  | Solution.Unknown (Some m) -> Solution.pending := { s with blocked = Some m } :: !Solution.pending
+  | Solution.Unknown None -> ()
   | Failure e ->
     let ty = match s.ty with Some a -> Printf.sprintf "of type %s" (string_of_value s.k s.env a) | None -> "standing for a type" in
     failwith @@ Printf.sprintf "%s: incorrect value %s for an argument %s: %s" (Pos.opt_to_string s.pos) (V.to_string ~vars:(names s.k s.env) s.k (V.eval s.env s.term)) ty e
