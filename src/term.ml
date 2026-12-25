@@ -207,7 +207,7 @@ module FV = struct
     | J r -> term r
     | Var x -> singleton x
     | Var' _ -> assert false
-    | Let (_c, _x, a, t, u) -> union (term a) @@ union (term t) (term u)
+    | Let (_c, x, a, t, u) -> union (term a) @@ union (term t) (remove x (term u))
     | Opaque _ -> empty
     | Global _ -> empty
     | Hole _ -> empty
