@@ -1,0 +1,6 @@
+-- the source of the path cannot depend on the matched endpoint: this is axiom K, which contradicts univalence
+transp ∷ {A B : U} → A ≡ B → A → B
+transp {A} refl a = a
+
+K ∷ (y : U) (p : y ≡ y) (R : y → y → U) → ((b : y) → R b b) → (a : y) → R (transp p a) a
+K = fun refl → fun R → fun r → fun a → r a

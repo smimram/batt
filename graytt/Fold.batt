@@ -26,7 +26,7 @@
 -- and Cofold-hom.batt, imported qualified so that the square library does not leak into the files
 -- using the fold lemmas.
 --
--- Postulates: none of their own; those of the exchange law (objectwise-equiv, univalence,
+-- Postulates: none of their own; those of the exchange law (univalence,
 -- truncation, is-set-𝕀).
 --
 

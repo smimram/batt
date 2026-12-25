@@ -68,21 +68,6 @@ recₗ = uncurryₗ
 recᵣ ∷ {A B ∷ U} {C : U} → (A →ᵣ B →ᵣ C) → (A ⨂ B →ᵣ C)
 recᵣ = uncurryᵣ
 
--- propositional η-rule for lax functions out of a tensor: since f is crisp, the
--- pointwise equality can be proved by matching on the point, and funextₗ gives the path
-etaₗ ∷ {A B C ∷ U} (f ∷ A ⨂ B →ₗ C) → f ≡ (λ (a ⊗ b) → f (a ⊗ b))
-etaₗ {A} {B} {C} f =
-  let g ∷ A ⨂ B →ₗ C = λ (a ⊗ b) → f (a ⊗ b) in
-  let h ∷ (z : A ⨂ B) → f z ≡ g z = fun (a ⊗ b) → refl in
-  path-eq (funextₗ (A ⨂ B) C (λ z → (f z , g z , h z)))
-
--- propositional η-rule for oplax functions out of a tensor
-etaᵣ ∷ {A B C ∷ U} (f ∷ A ⨂ B →ᵣ C) → f ≡ (λ (a ⊗ b) → f (a ⊗ b))
-etaᵣ {A} {B} {C} f =
-  let g ∷ A ⨂ B →ᵣ C = λ (a ⊗ b) → f (a ⊗ b) in
-  let h ∷ (z : A ⨂ B) → f z ≡ g z = fun (a ⊗ b) → refl in
-  path-eq (funextᵣ (A ⨂ B) C (λ z → (f z , g z , h z)))
-
 -- -- version of assoc using curry-l/r
 -- assoc ∷ {A B C ∷ U} → (A ⨂ B) ⨂ C → A ⨂ (B ⨂ C)
 -- assoc {A} {B} {C} =
@@ -131,96 +116,18 @@ tens-uncurry-curry-crispₗ {A} {B} {C} g =
   Funext.funext-htpy {A ⨂ B} {λ _ . C} (tens-uncurry-crispₗ {A} {B} {C} (curryₗ' {A} {B} {C} g)) g
     (λ x . let h : (x : A ⨂ B) → tens-uncurry-crispₗ {A} {B} {C} (curryₗ' {A} {B} {C} g) x ≡ g x = fun (a ⊗ b) → refl in h x)
 
--- Two crisp maps out of a tensor are equal as soon as their curried versions are. The point is that,
--- in a curried version, one of the components is a cartesian argument, which can be eliminated with
--- an arbitrary motive: in a map A ⨂ B → C, a component cannot be eliminated (e.g. by matching
--- (a ⊗ b) and then generalizing over a with (a : A) → …) since the motive would have to mention
--- a ⊗ b for a cartesian a, which is not separated from b by a tensor.
--- NOTE: this could be simplified with dependent lax arrows (with non-crisp codomains): the component
--- could then be generalized over with a lax binder, e.g. (a : A) →ₗ P (a ⊗ b), and eliminated
--- directly, without going through currying and function extensionality.
+-- Functions out of a tensor have no judgmental η-rule (it would fail in the intended homotopical
+-- models), but it holds propositionally: the pointwise equality is a dependent lax (resp. oplax)
+-- function, proved by matching on the point. With --unsafe-eta, it holds by refl.
 
-tens-extᵣ ∷ {A B C ∷ U} (f g ∷ A ⨂ B → C) (p ∷ curryᵣ' {A} {B} {C} f ≡ curryᵣ' {A} {B} {C} g) → f ≡ g
-tens-extᵣ {A} {B} {C} f g p =
-  trans (sym (tens-uncurry-curry-crispᵣ {A} {B} {C} f))
-    (trans (crisp-cong {A → B →ᵣ C} {A ⨂ B → C} (tens-uncurry-crispᵣ {A} {B} {C}) p) (tens-uncurry-curry-crispᵣ {A} {B} {C} g))
-
-tens-extₗ ∷ {A B C ∷ U} (f g ∷ A ⨂ B → C) (p ∷ curryₗ' {A} {B} {C} f ≡ curryₗ' {A} {B} {C} g) → f ≡ g
-tens-extₗ {A} {B} {C} f g p =
-  trans (sym (tens-uncurry-curry-crispₗ {A} {B} {C} f))
-    (trans (crisp-cong {B → A →ₗ C} {A ⨂ B → C} (tens-uncurry-crispₗ {A} {B} {C}) p) (tens-uncurry-curry-crispₗ {A} {B} {C} g))
-
--- Commuting conversions: an application commutes with the eliminator of lax (resp. oplax)
--- functions out of a tensor. The argument c is oplax (resp. lax), since the point x is on its
--- left (resp. right). They only hold propositionally: the pointwise equality is an equality
--- between two crisp maps out of x ⊗ c (resp. c ⊗ x), proved by tens-extᵣ (resp. tens-extₗ),
--- since after currying x is a cartesian argument, which can be eliminated. This gives a lax
--- (resp. oplax) homotopy with values in free paths, from which funextₗ (resp. funextᵣ)
--- produces the path.
--- NOTE: with dependent (op)lax arrows (branch dependent-arr), the pointwise equality could be
--- stated directly, as a dependent lax (resp. oplax) function in which c is free, e.g.
---   (x : A ⨂ B) →ᵣ recᵣ f x c ≡ recᵣ (λ a b → f a b c) x
--- and proved by matching x as (a ⊗ b), both sides then reducing to f a b c (so by refl),
--- without packaging the point nor going through tens-extᵣ/ₗ (this was checked on that branch).
-
--- the two sides of the pointwise commuting conversion
-cc-apₗ-src ∷ {A B C D ∷ U} (f ∷ B →ₗ A →ₗ C →ᵣ D) → (A ⨂ B) ⨂ C → D
-cc-apₗ-src {A} {B} {C} {D} f (x ⊗ c) = recₗ f x c
-
-cc-apₗ-tgt ∷ {A B C D ∷ U} (f ∷ B →ₗ A →ₗ C →ᵣ D) → (A ⨂ B) ⨂ C → D
-cc-apₗ-tgt {A} {B} {C} {D} f (x ⊗ c) = recₗ (λ b a → f b a c) x
-
-cc-apₗ-pt ∷ {A B C D ∷ U} (f ∷ B →ₗ A →ₗ C →ᵣ D) → cc-apₗ-src {A} {B} {C} {D} f ≡ cc-apₗ-tgt {A} {B} {C} {D} f
-cc-apₗ-pt {A} {B} {C} {D} f =
-  let X ∷ U = A ⨂ B in
-  let p ∷ (x : X) → curryᵣ' {X} {C} {D} (cc-apₗ-src {A} {B} {C} {D} f) x ≡ curryᵣ' {X} {C} {D} (cc-apₗ-tgt {A} {B} {C} {D} f) x =
-    fun (a ⊗ b) → refl in
-  tens-extᵣ {X} {C} {D} (cc-apₗ-src {A} {B} {C} {D} f) (cc-apₗ-tgt {A} {B} {C} {D} f) (funext-htpy {X} {λ _ . C →ᵣ D} _ _ p)
-
-cc-apₗ ∷ {A B C D ∷ U} (f ∷ B →ₗ A →ₗ C →ᵣ D) (c : C) → (λ x → recₗ f x c) ≡{A ⨂ B →ₗ D} recₗ (λ b a → f b a c)
-cc-apₗ {A} {B} {C} {D} f c =
-  path-eq (funextₗ (A ⨂ B) D (λ x → (recₗ f x c , recₗ (λ b a → f b a c) x , happly (cc-apₗ-pt {A} {B} {C} {D} f) (x ⊗ c))))
-
--- the two sides of the pointwise commuting conversion
-cc-apᵣ-src ∷ {A B C D ∷ U} (f ∷ A →ᵣ B →ᵣ C →ₗ D) → C ⨂ (A ⨂ B) → D
-cc-apᵣ-src {A} {B} {C} {D} f (c ⊗ x) = recᵣ f x c
-
-cc-apᵣ-tgt ∷ {A B C D ∷ U} (f ∷ A →ᵣ B →ᵣ C →ₗ D) → C ⨂ (A ⨂ B) → D
-cc-apᵣ-tgt {A} {B} {C} {D} f (c ⊗ x) = recᵣ (λ a b → f a b c) x
-
-cc-apᵣ-pt ∷ {A B C D ∷ U} (f ∷ A →ᵣ B →ᵣ C →ₗ D) → cc-apᵣ-src {A} {B} {C} {D} f ≡ cc-apᵣ-tgt {A} {B} {C} {D} f
-cc-apᵣ-pt {A} {B} {C} {D} f =
-  let X ∷ U = A ⨂ B in
-  let p ∷ (x : X) → curryₗ' {C} {X} {D} (cc-apᵣ-src {A} {B} {C} {D} f) x ≡ curryₗ' {C} {X} {D} (cc-apᵣ-tgt {A} {B} {C} {D} f) x =
-    fun (a ⊗ b) → refl in
-  tens-extₗ {C} {X} {D} (cc-apᵣ-src {A} {B} {C} {D} f) (cc-apᵣ-tgt {A} {B} {C} {D} f) (funext-htpy {X} {λ _ . C →ₗ D} _ _ p)
-
-cc-apᵣ ∷ {A B C D ∷ U} (f ∷ A →ᵣ B →ᵣ C →ₗ D) (c : C) → (λ x → recᵣ f x c) ≡{A ⨂ B →ᵣ D} recᵣ (λ a b → f a b c)
-cc-apᵣ {A} {B} {C} {D} f c =
-  path-eq (funextᵣ (A ⨂ B) D (λ x → (recᵣ f x c , recᵣ (λ a b → f a b c) x , happly (cc-apᵣ-pt {A} {B} {C} {D} f) (c ⊗ x))))
-
--- Functions out of a tensor have no judgmental η-rule (it would fail in the
--- intended homotopical models), but it holds propositionally. For a crisp
--- function, this is etaₗ (resp. etaᵣ). For an arbitrary f, we apply it to the
--- crisp generic function F z g = g z, evaluate the resulting path at f
--- (familyₗ-pathₗ, resp. familyᵣ-pathᵣ), and commute the application with the
--- eliminator (cc-apₗ, resp. cc-apᵣ). With --unsafe-eta, everything here holds
--- by refl.
-
-uncurry-curryₗ ∷ {A B C ∷ U} (f : A ⨂ B →ₗ C) → uncurryₗ (curryₗ f) ≡ f
-uncurry-curryₗ {A} {B} {C} f =
-  let F ∷ A ⨂ B →ₗ ((A ⨂ B →ₗ C) →ᵣ C) = λ z g → g z in
-  sym (trans (familyₗ-pathₗ {A ⨂ B} {A ⨂ B →ₗ C} {C} {F} {λ (a ⊗ b) → F (a ⊗ b)} (etaₗ F) f)
-             (cc-apₗ {A} {B} {A ⨂ B →ₗ C} {C} (curryₗ F) f))
+uncurry-curryₗ ∷ {A B ∷ U} {C : U} (f : A ⨂ B →ₗ C) → uncurryₗ (curryₗ f) ≡ f
+uncurry-curryₗ {A} {B} {C} f = funextₗ {A ⨂ B} {C} {uncurryₗ (curryₗ f)} {f} (λ (a ⊗ b) . refl)
 
 curry-uncurryₗ ∷ {A B ∷ U} {C : U} (f : B →ₗ A →ₗ C) → curryₗ (uncurryₗ f) ≡ f
 curry-uncurryₗ f = refl
 
-uncurry-curryᵣ ∷ {A B C ∷ U} (f : A ⨂ B →ᵣ C) → uncurryᵣ (curryᵣ f) ≡ f
-uncurry-curryᵣ {A} {B} {C} f =
-  let F ∷ A ⨂ B →ᵣ ((A ⨂ B →ᵣ C) →ₗ C) = λ z g → g z in
-  sym (trans (familyᵣ-pathᵣ {A ⨂ B} {A ⨂ B →ᵣ C} {C} {F} {λ (a ⊗ b) → F (a ⊗ b)} (etaᵣ F) f)
-             (cc-apᵣ {A} {B} {A ⨂ B →ᵣ C} {C} (curryᵣ F) f))
+uncurry-curryᵣ ∷ {A B ∷ U} {C : U} (f : A ⨂ B →ᵣ C) → uncurryᵣ (curryᵣ f) ≡ f
+uncurry-curryᵣ {A} {B} {C} f = funextᵣ {A ⨂ B} {C} {uncurryᵣ (curryᵣ f)} {f} (λ (a ⊗ b) . refl)
 
 curry-uncurryᵣ ∷ {A B ∷ U} {C : U} (f : A →ᵣ B →ᵣ C) → curryᵣ (uncurryᵣ f) ≡ f
 curry-uncurryᵣ f = refl
@@ -239,17 +146,14 @@ curry-equivᵣ =
 
 --- Unit and associativity
 
--- The round trips below are proved with tens-extᵣ/ₗ (see above): we curry so that the component to
--- eliminate (the unit, or the inner tensor) is a cartesian argument.
+-- In the round trips below, a component of a tensor (the unit, or the inner tensor) has to be
+-- eliminated: after matching the tensor, we generalize over the other one with a dependent oplax
+-- (resp. lax) function, so that it is on the right (resp. on the left) of the eliminated one.
 
 counit-unit-left ∷ {A ∷ U} (x : ⊤ ⨂ A) → counit-left (unit-left x) ≡ x
-counit-unit-left {A} x =
-  let f ∷ ⊤ ⨂ A → ⊤ ⨂ A = λ y . counit-left (unit-left y) in
-  let g ∷ ⊤ ⨂ A → ⊤ ⨂ A = λ y . y in
-  let p ∷ (t : ⊤) → curryᵣ' {⊤} {A} {⊤ ⨂ A} f t ≡ curryᵣ' {⊤} {A} {⊤ ⨂ A} g t =
-    Unit.ind (λ t . curryᵣ' {⊤} {A} {⊤ ⨂ A} f t ≡ curryᵣ' {⊤} {A} {⊤ ⨂ A} g t) refl
-  in
-  happly (tens-extᵣ {⊤} {A} {⊤ ⨂ A} f g (Funext.funext-htpy {⊤} {λ _ . A →ᵣ ⊤ ⨂ A} _ _ p)) x
+counit-unit-left {A} (t ⊗ a) =
+  let h ∷ (t : ⊤) → (a : A) →ᵣ counit-left (unit-left (t ⊗ a)) ≡ (t ⊗ a) = λ tt a . refl in
+  h t a
 
 unit-left-equiv ∷ {A ∷ U} → ⊤ ⨂ A ≃ A
 unit-left-equiv =
@@ -258,13 +162,9 @@ unit-left-equiv =
    (counit-left , counit-unit-left))
 
 counit-unit-right ∷ {A ∷ U} (x : A ⨂ ⊤) → counit-right (unit-right x) ≡ x
-counit-unit-right {A} x =
-  let f ∷ A ⨂ ⊤ → A ⨂ ⊤ = λ y . counit-right (unit-right y) in
-  let g ∷ A ⨂ ⊤ → A ⨂ ⊤ = λ y . y in
-  let p ∷ (t : ⊤) → curryₗ' {A} {⊤} {A ⨂ ⊤} f t ≡ curryₗ' {A} {⊤} {A ⨂ ⊤} g t =
-    Unit.ind (λ t . curryₗ' {A} {⊤} {A ⨂ ⊤} f t ≡ curryₗ' {A} {⊤} {A ⨂ ⊤} g t) refl
-  in
-  happly (tens-extₗ {A} {⊤} {A ⨂ ⊤} f g (Funext.funext-htpy {⊤} {λ _ . A →ₗ A ⨂ ⊤} _ _ p)) x
+counit-unit-right {A} (a ⊗ t) =
+  let h ∷ (t : ⊤) → (a : A) →ₗ counit-right (unit-right (a ⊗ t)) ≡ (a ⊗ t) = λ tt a . refl in
+  h t a
 
 unit-right-equiv ∷ {A ∷ U} → A ⨂ ⊤ ≃ A
 unit-right-equiv =
@@ -273,20 +173,14 @@ unit-right-equiv =
    (counit-right , counit-unit-right))
 
 assoc-coassoc ∷ {A B C ∷ U} (x : A ⨂ (B ⨂ C)) → assoc (coassoc x) ≡ x
-assoc-coassoc {A} {B} {C} x =
-  let D ∷ U = A ⨂ (B ⨂ C) in
-  let f ∷ D → D = λ y . assoc (coassoc y) in
-  let g ∷ D → D = λ y . y in
-  let p ∷ (bc : B ⨂ C) → curryₗ' {A} {B ⨂ C} {D} f bc ≡ curryₗ' {A} {B ⨂ C} {D} g bc = fun (b ⊗ c) → refl in
-  happly (tens-extₗ {A} {B ⨂ C} {D} f g (Funext.funext-htpy {B ⨂ C} {λ _ . A →ₗ D} _ _ p)) x
+assoc-coassoc {A} {B} {C} (a ⊗ bc) =
+  let h ∷ (bc : B ⨂ C) → (a : A) →ₗ assoc (coassoc (a ⊗ bc)) ≡ (a ⊗ bc) = λ (b ⊗ c) a . refl in
+  h bc a
 
 coassoc-assoc ∷ {A B C ∷ U} (x : (A ⨂ B) ⨂ C) → coassoc (assoc x) ≡ x
-coassoc-assoc {A} {B} {C} x =
-  let D ∷ U = (A ⨂ B) ⨂ C in
-  let f ∷ D → D = λ y . coassoc (assoc y) in
-  let g ∷ D → D = λ y . y in
-  let p ∷ (ab : A ⨂ B) → curryᵣ' {A ⨂ B} {C} {D} f ab ≡ curryᵣ' {A ⨂ B} {C} {D} g ab = fun (a ⊗ b) → refl in
-  happly (tens-extᵣ {A ⨂ B} {C} {D} f g (Funext.funext-htpy {A ⨂ B} {λ _ . C →ᵣ D} _ _ p)) x
+coassoc-assoc {A} {B} {C} (ab ⊗ c) =
+  let h ∷ (ab : A ⨂ B) → (c : C) →ᵣ coassoc (assoc (ab ⊗ c)) ≡ (ab ⊗ c) = λ (a ⊗ b) c . refl in
+  h ab c
 
 assoc-equiv ∷ {A B C ∷ U} → (A ⨂ B) ⨂ C ≃ A ⨂ (B ⨂ C)
 assoc-equiv {A} {B} {C} = (assoc , (coassoc , assoc-coassoc) , (coassoc , coassoc-assoc))

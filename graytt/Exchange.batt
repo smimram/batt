@@ -24,7 +24,6 @@ open import Segal
 open import Composition
 open import Composable
 open import Simplex-edges
-open import Pullback-up
 open import HomSquare
 
 open Square
@@ -331,9 +330,8 @@ row-ind {A} sA P k r s =
 -- by a 2-simplex of arrows Ξ0 (row-ind). The upper row is generalized along a path Eb between its
 -- bottom sides and the top sides of the lower one, and is then given by a 2-simplex of arrows Ξ1
 -- (row-ind). Since composable pairs of homs are 2-simplices (edges-2), the path Eb is given by a
--- path between the top of Ξ0 and the bottom of Ξ1 (emb-ind), so that Ξ0 and Ξ1 form an oplax cone
--- over Δ², i.e. a 2-simplex of composable pairs of cells (pullback-oplax-up), which is given by a
--- primitive grid.
+-- path between the top of Ξ0 and the bottom of Ξ1 (emb-ind), so that Ξ0 and Ξ1 form a
+-- 2-simplex of composable pairs of cells (glued-indᵣ), which is given by a primitive grid.
 --
 
 -- the boundary of a grid
@@ -368,77 +366,6 @@ emb-ind {S} {T} e ee {a} {b} R k E =
   let c : is-contr (fib e (e b)) = is-contr-fib e ee (e b) in
   let P : (a , E) ≡{fib e (e b)} (b , refl) = is-contr-eq c (a , E) (b , refl) in
   subst R (sym (fib-snd-path e E P)) (k (cong {fib e (e b)} {S} (λ w . fst _ w) P))
-
--- oplax cones over Δ² for tgtᵣ and srcᵣ: a lower and an upper 2-simplex of arrows, glued along a
--- homotopy
-private
-cone2 ∷ (A : U) → U
-cone2 A = pullback-coneᵣ (simplex 2) {arrᵣ A} {arrᵣ A} {A} tgtᵣ srcᵣ
-
-private
-c2-lower ∷ {A : U} → cone2 A → simplex 2 →ᵣ arrᵣ A
-c2-lower {A} κ = pullback-coneᵣ-fst (simplex 2) {arrᵣ A} {arrᵣ A} {A} tgtᵣ srcᵣ κ
-
-private
-c2-upper ∷ {A : U} → cone2 A → simplex 2 →ᵣ arrᵣ A
-c2-upper {A} κ = pullback-coneᵣ-snd (simplex 2) {arrᵣ A} {arrᵣ A} {A} tgtᵣ srcᵣ κ
-
--- the path between the top of the lower 2-simplex and the bottom of the upper one
-private
-c2-path ∷ {A : U} (κ : cone2 A) → postᵣ {simplex 2} {arrᵣ A} {A} tgtᵣ (c2-lower κ) ≡ postᵣ {simplex 2} {arrᵣ A} {A} srcᵣ (c2-upper κ)
-c2-path {A} κ =
-  trans (sym (Product.fst (snd (pullback-coneᵣ-paths (simplex 2) {arrᵣ A} {arrᵣ A} {A} tgtᵣ srcᵣ) κ)))
-    (trans (path-eq (Funext.funextᵣ (simplex 2) A (pullback-coneᵣ-htpy (simplex 2) {arrᵣ A} {arrᵣ A} {A} tgtᵣ srcᵣ κ)))
-      (Product.snd (snd (pullback-coneᵣ-paths (simplex 2) {arrᵣ A} {arrᵣ A} {A} tgtᵣ srcᵣ) κ)))
-
--- the homotopy of a path between 2-simplices, and its endpoints
-private
-s2-htpy ∷ {A : U} {f k : simplex 2 →ᵣ A} → f ≡ k → simplex 2 →ᵣ path A
-s2-htpy {A} {f} {k} P = Funext.happlyᵣ (simplex 2) A (f , k , P)
-
-private
-s2-htpy-src ∷ {A : U} (f : simplex 2 →ᵣ A) {k : simplex 2 →ᵣ A} (P : f ≡ k) → postᵣ {simplex 2} {path A} {A} path-src (s2-htpy P) ≡ f
-s2-htpy-src {A} f {k} P = J f (λ k P . postᵣ {simplex 2} {path A} {A} path-src (s2-htpy P) ≡ f) refl P
-
-private
-s2-htpy-tgt ∷ {A : U} (f : simplex 2 →ᵣ A) {k : simplex 2 →ᵣ A} (P : f ≡ k) → postᵣ {simplex 2} {path A} {A} path-tgt (s2-htpy P) ≡ k
-s2-htpy-tgt {A} f {k} P = J f (λ k P . postᵣ {simplex 2} {path A} {A} path-tgt (s2-htpy P) ≡ k) refl P
-
--- the cone of two 2-simplices of arrows glued along a path
-private
-cone2-of ∷ {A : U} (Ξ0 Ξ1 : simplex 2 →ᵣ arrᵣ A) → postᵣ {simplex 2} {arrᵣ A} {A} tgtᵣ Ξ0 ≡ postᵣ {simplex 2} {arrᵣ A} {A} srcᵣ Ξ1 → cone2 A
-cone2-of {A} Ξ0 Ξ1 P =
-  ((Ξ0 , Ξ1 , s2-htpy P) , s2-htpy-src (postᵣ {simplex 2} {arrᵣ A} {A} tgtᵣ Ξ0) P , s2-htpy-tgt (postᵣ {simplex 2} {arrᵣ A} {A} tgtᵣ Ξ0) P)
-
--- the injectivity of a map with a retraction sends refl to refl
-private
-retraction-inj-refl ∷ {X Y : U} (f : X → Y) (r : retraction f) (x : X) → retraction-inj f r {x} {x} refl ≡ refl
-retraction-inj-refl {X} {Y} f (g , η) x = trans (cong (trans (sym (η x))) (trans-refl-l (η x))) (trans-sym-l (η x))
-
--- the funext path of a constant homotopy is refl
-private
-funext-cst ∷ {A ∷ U} (f : simplex 2 →ᵣ A) → path-eq (Funext.funextᵣ (simplex 2) A (λ a . (f a , f a , refl))) ≡ refl
-funext-cst {A} f =
-  let e ∷ is-equiv (postᵣ {simplex 2} (path-src {A})) = postᵣ-equiv (simplex 2) (path-src {A}) (is-equiv-path-src A) in
-  cong (cong (postᵣ {simplex 2} (path-tgt {A})))
-    (retraction-inj-refl (postᵣ {simplex 2} (path-src {A})) (is-equiv-ret (postᵣ {simplex 2} (path-src {A})) e) (λ a . (f a , f a , refl)))
-
--- the path of the cone of a path is that path
-private
-c2-path-of ∷ {A ∷ U} (f : simplex 2 →ᵣ A) {k : simplex 2 →ᵣ A} (P : f ≡ k) →
-  trans (sym (s2-htpy-src f P)) (trans (path-eq (Funext.funextᵣ (simplex 2) A (s2-htpy P))) (s2-htpy-tgt f P)) ≡ P
-c2-path-of {A} f {k} P =
-  J f (λ k P . trans (sym (s2-htpy-src f P)) (trans (path-eq (Funext.funextᵣ (simplex 2) A (s2-htpy P))) (s2-htpy-tgt f P)) ≡ P)
-    (cong {f ≡ f} {f ≡ f} (λ q . trans refl q) (funext-cst f)) P
-
--- cone induction over Δ²: cones are 2-simplices of composable pairs of cells
-private
-cone2-ind ∷ {A ∷ U} (Q : cone2 A → U) → ((Ψ : simplex 2 →ᵣ cell-pairs A) → Q (pullback→coneᵣ (simplex 2) {arrᵣ A} {arrᵣ A} {A} tgtᵣ srcᵣ Ψ)) →
-  (κ : cone2 A) → Q κ
-cone2-ind {A} Q q κ =
-  let f : (simplex 2 →ᵣ cell-pairs A) → cone2 A = pullback→coneᵣ (simplex 2) {arrᵣ A} {arrᵣ A} {A} tgtᵣ srcᵣ in
-  let s : section f = is-equiv-sec f (pullback-oplax-up (simplex 2) {arrᵣ A} {arrᵣ A} {A} tgtᵣ srcᵣ) in
-  subst Q (snd _ s κ) (q (section-map f s κ))
 
 -- the composable pair of the first two edges of a 2-simplex, and a filler of a composable pair
 private
@@ -484,17 +411,13 @@ upper-S {A} P Ξ0 Ξ1 Q = upper-Q P Ξ0 (fst _ (row-of Ξ1)) (cong (edges-2 {A})
 grid-ind ∷ {A ∷ U} (sA : is-segalᵣ A) (P : (γ : grid-bdry A) → grid-squares γ → U) →
   ((Θ : simplex 2 →ᵣ (simplex 2 →ᵣ A)) → P (grid-of Θ) (grid-sqs Θ)) → (γ : grid-bdry A) (s : grid-squares γ) → P γ s
 grid-ind {A} sA P k (r0 , r1) (s0 , s1) =
-  let pc : (simplex 2 →ᵣ cell-pairs A) → cone2 A = pullback→coneᵣ (simplex 2) {arrᵣ A} {arrᵣ A} {A} tgtᵣ srcᵣ in
-  -- for the cones, by cone induction: they are given by primitive grids, glued along refl
-  let kc : (κ : cone2 A) → upper-S P (c2-lower κ) (c2-upper κ) (c2-path κ) =
-    cone2-ind (λ κ . upper-S P (c2-lower κ) (c2-upper κ) (c2-path κ))
-      (cells-ind sA (λ Ψ . upper-S P (c2-lower (pc Ψ)) (c2-upper (pc Ψ)) (c2-path (pc Ψ)))
-        (λ Θ . subst (upper-S P (λ s . λ j . Θ s (Simplex2.edge₀₁ j)) (λ s . λ j . Θ s (Simplex2.edge₁₂ j)))
-                 (sym (cong {_ ≡ _} {_ ≡ _} (λ q . trans refl q) (funext-cst (λ s . Θ s (Simplex2.edge₀₁ 𝕀1)))))
-                 (k Θ))) in
-  -- for two 2-simplices of arrows glued along a path, they form a cone
+  -- for two 2-simplices of arrows glued along a path: they form a 2-simplex of composable pairs of
+  -- cells, i.e. a primitive grid, glued along refl
   let kS : (Ξ0 Ξ1 : simplex 2 →ᵣ arrᵣ A) (Q : postᵣ {simplex 2} {arrᵣ A} {A} tgtᵣ Ξ0 ≡ postᵣ {simplex 2} {arrᵣ A} {A} srcᵣ Ξ1) → upper-S P Ξ0 Ξ1 Q =
-    λ Ξ0 Ξ1 Q . subst (upper-S P Ξ0 Ξ1) (c2-path-of (postᵣ {simplex 2} {arrᵣ A} {A} tgtᵣ Ξ0) Q) (kc (cone2-of Ξ0 Ξ1 Q)) in
+    glued-indᵣ (simplex 2) {arrᵣ A} {arrᵣ A} {A} tgtᵣ srcᵣ (upper-S P)
+      (cells-ind sA (λ Ψ . upper-S P (λ s . fst _ (Ψ s)) (λ s . fst _ (snd _ (Ψ s))) (funextᵣ (λ s . snd _ (snd _ (Ψ s)))))
+        (λ Θ . subst (upper-S P (λ s . λ j . Θ s (Simplex2.edge₀₁ j)) (λ s . λ j . Θ s (Simplex2.edge₁₂ j)))
+                 (sym (funextᵣ-refl (λ s . Θ s (Simplex2.edge₀₁ 𝕀1)))) (k Θ))) in
   -- for the upper row, by row induction, the path between the composable pairs being the image of
   -- a path between 2-simplices
   let ku : (Ξ0 : simplex 2 →ᵣ arrᵣ A) (r : row-bdry A) (s : row-squares r) (Eb : row-top (row-of Ξ0) ≡ fst _ r) → upper-Q P Ξ0 (fst _ r) Eb (snd _ r) s =

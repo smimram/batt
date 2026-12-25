@@ -25,7 +25,7 @@ type t =
   | Sigma of t * closure
   | Pair of t * t
   | Pair_ind of closure2 * spine
-  | Arr of side * t * t
+  | Arr of side * t * closure
   | Tens of t * t
   | TensPair of t * t
   | Tens_ind of closure2 * spine
@@ -204,13 +204,13 @@ let rec eval (env:environment) : Term.t -> t = function
   | IndType (a, l) -> IndType (a, List.map (eval env) l)
   | IndTerm (t,l) -> IndTerm (t, List.map (eval env) l)
   | IndType_ind (ind, args) -> IndType_ind (ind, List.map (eval env) args, [])
-  | Pi (i, c, x, a, t) -> Pi (i, c, eval env a, (x, t, env))
+  | Pi (i, c, x, a, b) -> Pi (i, c, eval env a, (x, b, env))
   | Abs (_, x, t) -> Abs (x, t, env)
   | App (t, _, u) -> app (eval env t) (eval env u)
   | Sigma (x, a, t) -> Sigma (eval env a, (x, t, env))
   | Pair (t, u) -> Pair (eval env t, eval env u)
   | Pair_ind (x, y, t) -> Pair_ind ((x, y, t, env), [])
-  | Arr (s, a, b) -> Arr (s, eval env a, eval env b)
+  | Arr (s, x, a, b) -> Arr (s, eval env a, (x, b, env))
   | Tens (a, b) -> Tens (eval env a, eval env b)
   | TensPair (t, u) -> TensPair (eval env t, eval env u)
   | Tens_ind (x, y, t) -> Tens_ind ((x, y, t, env), [])
@@ -410,7 +410,7 @@ and reify names k v : Term.t =
   | Sigma (a, ((x,_,_) as b)) -> Sigma (bind x k, reify names k a, reify names (k+1) (capp b (var k)))
   | Pair (t, u) -> Pair (reify names k t, reify names k u)
   | Pair_ind ((x,y,_,_) as t, l) -> spine l @@ Pair_ind (bind x k, bind y (k+1), reify names (k+2) @@ capp2 t (var k) (var (k+1)))
-  | Arr (s, a, b) -> Arr (s, reify names k a, reify names k b)
+  | Arr (s, a, ((x,_,_) as b)) -> Arr (s, bind x k, reify names k a, reify names (k+1) (capp b (var k)))
   | Tens (a, b) -> Tens (reify names k a, reify names k b)
   | TensPair (t, u) -> TensPair (reify names k t, reify names k u)
   | Tens_ind ((x,y,_,_) as t, l) -> spine l @@ Tens_ind (bind x k, bind y (k+1), reify names (k+2) @@ capp2 t (var k) (var (k+1)))

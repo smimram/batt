@@ -19,7 +19,7 @@
 -- and columns, read off 2-simplices of arrows. The 2-simplex is extended by w (u , u ∧ v)
 -- (cofold-pt), so that the unit laws appearing on shared sides are those of HomSquare.batt.
 --
--- Postulates: those of the exchange law (objectwise-equiv, univalence, truncation, is-set-𝕀).
+-- Postulates: those of the exchange law (univalence, truncation, is-set-𝕀).
 --
 
 open import Stdlib

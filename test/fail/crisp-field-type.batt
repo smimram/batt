@@ -1,0 +1,12 @@
+-- the type of a crisp field cannot depend on a non-crisp variable
+postulate A ∷ U
+postulate P ∷ A → U
+
+f ∷ (x : A) → ⊤
+f x =
+  let r : ⊤ = (record
+    postulate p ∷ P x
+    q ∷ ⊤
+    q = tt
+  end).q in
+  r
