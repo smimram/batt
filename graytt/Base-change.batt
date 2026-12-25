@@ -7,7 +7,7 @@
 -- Proof: by the hom types of the pullback (Pullback-hom.batt), the gap map becomes composition with a
 -- transported identity, an isomorphism.
 --
--- Postulates relied on: objectwise-equiv, univalence, truncation, is-set-𝕀.
+-- Postulates relied on: univalence, truncation, is-set-𝕀.
 --
 
 open import Stdlib

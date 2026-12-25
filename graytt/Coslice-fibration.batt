@@ -11,7 +11,7 @@
 -- so it lifts to a/A (coslice-lift); it is cocartesian there by base change (a/A is a pullback) and
 -- the composite lemma (is-cocartesian-circ, Fibration.batt), and lifts are unique since a/A is univalent.
 --
--- Postulates relied on: fold-lemma, objectwise-equiv, pushout-up, univalence, truncation, is-set-𝕀.
+-- Postulates relied on: fold-lemma, pushout-up, univalence, truncation, is-set-𝕀.
 --
 
 open import Stdlib

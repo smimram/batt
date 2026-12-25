@@ -13,11 +13,10 @@
 -- extensionality): the families in pb-tot above a family of Σ T are the families in pb-tot' above
 -- its image (families-pb-fib-top).
 --
--- Postulates: objectwise-equiv, univalence (through the oplax universal property of pullbacks).
+-- Postulates: univalence (through the oplax universal property of pullbacks).
 --
 
 open import Stdlib
-open import Pullback-up
 open import Square-fibres
 
 -- the total space of T
@@ -171,53 +170,12 @@ is-equiv-families-pb-glued {C} T T' pc G =
   let Tt ∷ U = pb-tot' T' G in
   let r ∷ B → A = pb-base-map T T' pc in
   let src ∷ Tt → A = pb-pr' T' G in
-  let Gl : U = Σ (lc : 𝕀 →ᵣ B) . Σ (Φ : 𝕀 →ᵣ Tt) . postᵣ r lc ≡ postᵣ src Φ in
-  let Ht : U = Σ (lc : 𝕀 →ᵣ B) . Σ (Φ : 𝕀 →ᵣ Tt) . Htpyᵣ 𝕀 A (postᵣ r lc) (postᵣ src Φ) in
+  let E ∷ U = pb-tot T T' pc G in
   let Co : U = pullback-coneᵣ 𝕀 {B} {Tt} {A} r src in
-  let hL : (lc : 𝕀 →ᵣ B) → (Σ (Φ : 𝕀 →ᵣ Tt) . postᵣ r lc ≡ postᵣ src Φ) →
-           Σ (Φ : 𝕀 →ᵣ Tt) . Htpyᵣ 𝕀 A (postᵣ r lc) (postᵣ src Φ) = λ lc .
-    tot {𝕀 →ᵣ Tt} {λ Φ . postᵣ r lc ≡ postᵣ src Φ} {λ Φ . Htpyᵣ 𝕀 A (postᵣ r lc) (postᵣ src Φ)}
-      (λ Φ . happlyᵣ-fib 𝕀 A (postᵣ r lc) (postᵣ src Φ)) in
-  let h : Gl → Ht =
-    tot {𝕀 →ᵣ B} {λ lc . Σ (Φ : 𝕀 →ᵣ Tt) . postᵣ r lc ≡ postᵣ src Φ}
-      {λ lc . Σ (Φ : 𝕀 →ᵣ Tt) . Htpyᵣ 𝕀 A (postᵣ r lc) (postᵣ src Φ)} hL in
-  let eh : is-equiv h =
-    is-equiv-tot {𝕀 →ᵣ B} {λ lc . Σ (Φ : 𝕀 →ᵣ Tt) . postᵣ r lc ≡ postᵣ src Φ}
-      {λ lc . Σ (Φ : 𝕀 →ᵣ Tt) . Htpyᵣ 𝕀 A (postᵣ r lc) (postᵣ src Φ)} hL
-      (λ lc . is-equiv-tot {𝕀 →ᵣ Tt} {λ Φ . postᵣ r lc ≡ postᵣ src Φ}
-               {λ Φ . Htpyᵣ 𝕀 A (postᵣ r lc) (postᵣ src Φ)}
-               (λ Φ . happlyᵣ-fib 𝕀 A (postᵣ r lc) (postᵣ src Φ))
-               (λ Φ . is-equiv-happlyᵣ-fib 𝕀 A (postᵣ r lc) (postᵣ src Φ))) in
-  let c : Co → Ht = λ w .
-    (Product.fst (fst _ w) , (Product.fst (Product.snd (fst _ w)) , (Product.snd (Product.snd (fst _ w)) , snd _ w))) in
-  let c-inv : Ht → Co = λ w .
-    ((fst _ w , fst _ (snd _ w) , fst _ (snd _ (snd _ w))) , snd _ (snd _ (snd _ w))) in
-  let ec : is-equiv c =
-    is-iso→is-equiv c (c-inv ,
-      (fun (lc , w) →
-        let k1 : (w : Σ (Φ : 𝕀 →ᵣ Tt) . Htpyᵣ 𝕀 A (postᵣ r lc) (postᵣ src Φ)) → c (c-inv (lc , w)) ≡{Ht} (lc , w) = fun (Φ , w') →
-          let k2 : (w' : Htpyᵣ 𝕀 A (postᵣ r lc) (postᵣ src Φ)) → c (c-inv (lc , (Φ , w'))) ≡{Ht} (lc , (Φ , w')) =
-            fun (H , pq) → refl in
-          k2 w' in
-        k1 w) ,
-      (fun (d , pq) →
-        let k1 : (d : pullback-coneᵣ-data 𝕀 B Tt A) (pq : pullback-coneᵣ-paths 𝕀 {B} {Tt} {A} r src d) →
-            c-inv (c (d , pq)) ≡{Co} (d , pq) = fun (lc , d') →
-          let k2 : (d' : (𝕀 →ᵣ Tt) × (𝕀 →ᵣ path A)) (pq : pullback-coneᵣ-paths 𝕀 {B} {Tt} {A} r src (lc , d')) →
-              c-inv (c ((lc , d') , pq)) ≡{Co} ((lc , d') , pq) = fun (Φ , H) → λ pq . refl in
-          k2 d' in
-        k1 d pq)) in
-  let f : (𝕀 →ᵣ pb-tot T T' pc G) → Ht = λ Ψ .
-    c (pullback→coneᵣ 𝕀 {B} {Tt} {A} r src (postᵣ (pb-tot→pb T T' pc G) Ψ)) in
-  let ef : is-equiv f =
-    is-equiv-circ {𝕀 →ᵣ pb-tot T T' pc G} {Co} {Ht} c
-      (λ Ψ . pullback→coneᵣ 𝕀 {B} {Tt} {A} r src (postᵣ (pb-tot→pb T T' pc G) Ψ)) ec
-      (is-equiv-circ {𝕀 →ᵣ pb-tot T T' pc G} {𝕀 →ᵣ pullback {B} {Tt} {A} r src} {Co}
-        (pullback→coneᵣ 𝕀 {B} {Tt} {A} r src) (postᵣ {𝕀} (pb-tot→pb T T' pc G))
-        (pullback-oplax-up 𝕀 {B} {Tt} {A} r src)
-        (postᵣ-equiv 𝕀 (pb-tot→pb T T' pc G) (is-equiv-pb-tot→pb T T' pc G))) in
-  is-equiv-cancel-l h (families-pb-glued T T' pc G) eh
-    (is-equiv-htpy {𝕀 →ᵣ pb-tot T T' pc G} {Ht} {f} {λ Ψ . h (families-pb-glued T T' pc G Ψ)} (λ Ψ . refl) ef)
+  let e : E → pullback {B} {Tt} {A} r src = pb-tot→pb T T' pc G in
+  is-equiv-cancel-l (glued→coneᵣ 𝕀 {B} {Tt} {A} r src) (families-pb-glued T T' pc G) (is-equiv-glued→coneᵣ 𝕀 {B} {Tt} {A} r src)
+    (is-equiv-circ {𝕀 →ᵣ E} {𝕀 →ᵣ pullback {B} {Tt} {A} r src} {Co} (pullback→coneᵣ 𝕀 {B} {Tt} {A} r src) (postᵣ {𝕀} e)
+      (pullback-oplax-up 𝕀 {B} {Tt} {A} r src) (postᵣ-equiv 𝕀 e (is-equiv-pb-tot→pb T T' pc G)))
 
 -- the maps induced on the fibres of the projections of families are equivalences
 families-pb-fib-top ∷ {C ∷ U} (T T' ∷ C → U) (pc ∷ (c : C) → T c → T' c) (G ∷ (c : C) → T' c → U) (lc : 𝕀 →ᵣ pb-base T) →

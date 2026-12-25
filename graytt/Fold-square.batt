@@ -19,7 +19,7 @@
 -- comp-v-simplex). The 2-simplex is extended to the whole square by w (u ∨ v , v) (fold-pt),
 -- so that these 2-simplices of arrows exist for all pairs (t , k) of edges.
 --
--- Postulates: those of the exchange law (objectwise-equiv, univalence, truncation, is-set-𝕀).
+-- Postulates: those of the exchange law (univalence, truncation, is-set-𝕀).
 --
 
 open import Stdlib

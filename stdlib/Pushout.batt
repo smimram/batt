@@ -47,7 +47,7 @@ postulate pushout-up ∷ {X A B : Type} → (f : X → A) (g : X → B) (Y : Typ
 --- is a pushout (is-pushout) when restricting maps P → Z to cocones under X (with a path of functions
 --- as commutation) is an equivalence for every crisp Z. Its oplax and lax universal properties
 --- (is-pushoutᵣ, is-pushoutₗ) are the analogous statements for oplax and lax maps out of P; they follow
---- from the cartesian one by the objectwise equivalence axiom (graytt/Pushout-up.batt).
+--- from the cartesian one (is-pushout→is-pushoutᵣ, is-pushout→is-pushoutₗ).
 ---
 
 -- cartesian cocones, with a path of functions
@@ -78,30 +78,6 @@ cocone-restrᵣ {X} {A} {B} {P} f g i j q Y h =
 is-pushoutᵣ ∷ {X A B P ∷ U} (f ∷ X → A) (g ∷ X → B) (i ∷ A → P) (j ∷ B → P) (q ∷ (λ x . i (f x)) ≡{X → P} (λ x . j (g x))) → TYPE
 is-pushoutᵣ {X} {A} {B} {P} f g i j q = (Y ∷ U) → is-equiv (cocone-restrᵣ {X} {A} {B} {P} f g i j q Y)
 
--- components of an oplax cocone, and η
-coconeᵣ-fst ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → coconeᵣ {X} {A} {B} f g Y → A →ᵣ Y
-coconeᵣ-fst {X} {A} {B} f g Y w = fst {A →ᵣ Y} (λ α . Σ (β : B →ᵣ Y) . (λ x . α (f x)) ≡{X →ᵣ Y} (λ x . β (g x))) w
-
-coconeᵣ-snd ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → coconeᵣ {X} {A} {B} f g Y → B →ᵣ Y
-coconeᵣ-snd {X} {A} {B} f g Y w =
-  fst {B →ᵣ Y} (λ β . (λ x . coconeᵣ-fst {X} {A} {B} f g Y w (f x)) ≡{X →ᵣ Y} (λ x . β (g x)))
-    (snd {A →ᵣ Y} (λ α . Σ (β : B →ᵣ Y) . (λ x . α (f x)) ≡{X →ᵣ Y} (λ x . β (g x))) w)
-
-coconeᵣ-glue ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) (w : coconeᵣ {X} {A} {B} f g Y) →
-  (λ x . coconeᵣ-fst {X} {A} {B} f g Y w (f x)) ≡{X →ᵣ Y} (λ x . coconeᵣ-snd {X} {A} {B} f g Y w (g x))
-coconeᵣ-glue {X} {A} {B} f g Y w =
-  snd {B →ᵣ Y} (λ β . (λ x . coconeᵣ-fst {X} {A} {B} f g Y w (f x)) ≡{X →ᵣ Y} (λ x . β (g x)))
-    (snd {A →ᵣ Y} (λ α . Σ (β : B →ᵣ Y) . (λ x . α (f x)) ≡{X →ᵣ Y} (λ x . β (g x))) w)
-
-coconeᵣ-eta ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) (w : coconeᵣ {X} {A} {B} f g Y) →
-  (coconeᵣ-fst {X} {A} {B} f g Y w , coconeᵣ-snd {X} {A} {B} f g Y w , coconeᵣ-glue {X} {A} {B} f g Y w) ≡{coconeᵣ {X} {A} {B} f g Y} w
-coconeᵣ-eta {X} {A} {B} f g Y (α , r) =
-  let k : (r : Σ (β : B →ᵣ Y) . (λ x . α (f x)) ≡{X →ᵣ Y} (λ x . β (g x))) →
-      (α , fst {B →ᵣ Y} (λ β . (λ x . α (f x)) ≡{X →ᵣ Y} (λ x . β (g x))) r , snd {B →ᵣ Y} (λ β . (λ x . α (f x)) ≡{X →ᵣ Y} (λ x . β (g x))) r)
-        ≡{coconeᵣ {X} {A} {B} f g Y} (α , r) =
-    fun (β , p) → refl in
-  k r
-
 -- lax cocones: a pair of lax maps whose restrictions to X are equal in X →ₗ Y
 coconeₗ ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → U
 coconeₗ {X} {A} {B} f g Y = Σ (α : A →ₗ Y) . Σ (β : B →ₗ Y) . (λ x . α (f x)) ≡{X →ₗ Y} (λ x . β (g x))
@@ -116,29 +92,329 @@ cocone-restrₗ {X} {A} {B} {P} f g i j q Y h =
 is-pushoutₗ ∷ {X A B P ∷ U} (f ∷ X → A) (g ∷ X → B) (i ∷ A → P) (j ∷ B → P) (q ∷ (λ x . i (f x)) ≡{X → P} (λ x . j (g x))) → TYPE
 is-pushoutₗ {X} {A} {B} {P} f g i j q = (Y ∷ U) → is-equiv (cocone-restrₗ {X} {A} {B} {P} f g i j q Y)
 
--- components of a lax cocone, and η
-coconeₗ-fst ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → coconeₗ {X} {A} {B} f g Y → A →ₗ Y
-coconeₗ-fst {X} {A} {B} f g Y w = fst {A →ₗ Y} (λ α . Σ (β : B →ₗ Y) . (λ x . α (f x)) ≡{X →ₗ Y} (λ x . β (g x))) w
+--
+-- The oplax universal property
+--
 
-coconeₗ-snd ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → coconeₗ {X} {A} {B} f g Y → B →ₗ Y
-coconeₗ-snd {X} {A} {B} f g Y w =
-  fst {B →ₗ Y} (λ β . (λ x . coconeₗ-fst {X} {A} {B} f g Y w (f x)) ≡{X →ₗ Y} (λ x . β (g x)))
-    (snd {A →ₗ Y} (λ α . Σ (β : B →ₗ Y) . (λ x . α (f x)) ≡{X →ₗ Y} (λ x . β (g x))) w)
+-- the path between two families given by a family of lax homotopies, and its inverse
+private
+fam-htpyᵣ ∷ {X Q Y ∷ U} (k k' ∷ X → Q →ₗ Y) → k ≡ k' → (x : X) → Htpyₗ Q Y (k x) (k' x)
+fam-htpyᵣ {X} {Q} {Y} k k' p x = happlyₗ-fib Q Y (k x) (k' x) (happly {X} {λ _ . Q →ₗ Y} p x)
 
-coconeₗ-glue ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) (w : coconeₗ {X} {A} {B} f g Y) →
-  (λ x . coconeₗ-fst {X} {A} {B} f g Y w (f x)) ≡{X →ₗ Y} (λ x . coconeₗ-snd {X} {A} {B} f g Y w (g x))
-coconeₗ-glue {X} {A} {B} f g Y w =
-  snd {B →ₗ Y} (λ β . (λ x . coconeₗ-fst {X} {A} {B} f g Y w (f x)) ≡{X →ₗ Y} (λ x . β (g x)))
-    (snd {A →ₗ Y} (λ α . Σ (β : B →ₗ Y) . (λ x . α (f x)) ≡{X →ₗ Y} (λ x . β (g x))) w)
+private
+fam-pathᵣ ∷ {X Q Y ∷ U} (k k' ∷ X → Q →ₗ Y) → ((x : X) → Htpyₗ Q Y (k x) (k' x)) → k ≡ k'
+fam-pathᵣ {X} {Q} {Y} k k' h = funext-htpy {X} {λ _ . Q →ₗ Y} k k' (λ x . funextₗ {Q} {Y} {k x} {k' x} (h x))
 
-coconeₗ-eta ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) (w : coconeₗ {X} {A} {B} f g Y) →
-  (coconeₗ-fst {X} {A} {B} f g Y w , coconeₗ-snd {X} {A} {B} f g Y w , coconeₗ-glue {X} {A} {B} f g Y w) ≡{coconeₗ {X} {A} {B} f g Y} w
-coconeₗ-eta {X} {A} {B} f g Y (α , r) =
-  let k : (r : Σ (β : B →ₗ Y) . (λ x . α (f x)) ≡{X →ₗ Y} (λ x . β (g x))) →
-      (α , fst {B →ₗ Y} (λ β . (λ x . α (f x)) ≡{X →ₗ Y} (λ x . β (g x))) r , snd {B →ₗ Y} (λ β . (λ x . α (f x)) ≡{X →ₗ Y} (λ x . β (g x))) r)
-        ≡{coconeₗ {X} {A} {B} f g Y} (α , r) =
-    fun (β , p) → refl in
-  k r
+private
+fam-htpy-pathᵣ ∷ {X Q Y ∷ U} (k k' ∷ X → Q →ₗ Y) (h : (x : X) → Htpyₗ Q Y (k x) (k' x)) →
+  fam-htpyᵣ {X} {Q} {Y} k k' (fam-pathᵣ {X} {Q} {Y} k k' h) ≡ h
+fam-htpy-pathᵣ {X} {Q} {Y} k k' h =
+  trans (cong {(x : X) → k x ≡ k' x} {(x : X) → Htpyₗ Q Y (k x) (k' x)} (λ e . λ x . happlyₗ-fib Q Y (k x) (k' x) (e x))
+          (happly-funext-htpy {X} {λ _ . Q →ₗ Y} k k' (λ x . funextₗ {Q} {Y} {k x} {k' x} (h x))))
+    (funext-htpy {X} {λ x . Htpyₗ Q Y (k x) (k' x)} (λ x . happlyₗ-fib Q Y (k x) (k' x) (funextₗ {Q} {Y} {k x} {k' x} (h x))) h
+      (λ x . happly-funextₗ {Q} {Y} {k x} {k' x} (h x)))
+
+private
+fam-path-reflᵣ ∷ {X Q Y ∷ U} (k ∷ X → Q →ₗ Y) → fam-pathᵣ {X} {Q} {Y} k k (λ x . λ w . refl) ≡ refl
+fam-path-reflᵣ {X} {Q} {Y} k =
+  trans (cong (funext-htpy {X} {λ _ . Q →ₗ Y} k k)
+          (funext-htpy {X} {λ x . k x ≡ k x} (λ x . funextₗ {Q} {Y} {k x} {k x} (λ w . refl)) (λ x . refl) (λ x . funextₗ-refl {Q} {Y} (k x))))
+    (funext-htpy-happly {X} {λ _ . Q →ₗ Y} {k} {k} refl)
+
+private
+ev-fam-htpyᵣ ∷ {X Q Y ∷ U} {k k' ∷ X → Q →ₗ Y} (p ∷ k ≡ k') (w : Q) →
+  familyᵣ-path {X} {Q} {Y} {k} {k'} p w ≡ funextᵣ {X} {Y} {λ x . k x w} {λ x . k' x w} (λ x . fam-htpyᵣ {X} {Q} {Y} k k' p x w)
+ev-fam-htpyᵣ {X} {Q} {Y} {k} refl w = sym (funextᵣ-refl {X} {Y} (λ x . k x w))
+
+private
+funext-famᵣ ∷ {X Q Y ∷ U} (k k' ∷ X → Q →ₗ Y) {h h' ∷ (x : X) → Htpyₗ Q Y (k x) (k' x)} (t ∷ h ≡ h') (w : Q) →
+  funextᵣ {X} {Y} {λ x . k x w} {λ x . k' x w} (λ x . h x w) ≡ funextᵣ {X} {Y} {λ x . k x w} {λ x . k' x w} (λ x . h' x w)
+funext-famᵣ {X} {Q} {Y} k k' {h} refl w = refl
+
+-- evaluating the path given by lax homotopies is oplax function extensionality
+private
+ev-fam-pathᵣ ∷ {X Q Y ∷ U} (k k' ∷ X → Q →ₗ Y) (h ∷ (x : X) → Htpyₗ Q Y (k x) (k' x)) (w : Q) →
+  familyᵣ-path {X} {Q} {Y} {k} {k'} (fam-pathᵣ {X} {Q} {Y} k k' h) w ≡ funextᵣ {X} {Y} {λ x . k x w} {λ x . k' x w} (λ x . h x w)
+ev-fam-pathᵣ {X} {Q} {Y} k k' h w =
+  trans (ev-fam-htpyᵣ {X} {Q} {Y} {k} {k'} (fam-pathᵣ {X} {Q} {Y} k k' h) w) (funext-famᵣ {X} {Q} {Y} k k' (fam-htpy-pathᵣ {X} {Q} {Y} k k' h) w)
+
+-- the maps and the homotopy of the universal oplax cocone, with values in maps out of oplax cocones
+private
+univ-inlᵣ ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → A → coconeᵣ {X} {A} {B} f g Y →ₗ Y
+univ-inlᵣ f g Y a = λ w . fst _ w a
+
+private
+univ-inrᵣ ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → B → coconeᵣ {X} {A} {B} f g Y →ₗ Y
+univ-inrᵣ f g Y b = λ w . fst _ (snd _ w) b
+
+private
+univ-glueᵣ ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) (x : X) →
+  Htpyₗ (coconeᵣ {X} {A} {B} f g Y) Y (univ-inlᵣ {X} {A} {B} f g Y (f x)) (univ-inrᵣ {X} {A} {B} f g Y (g x))
+univ-glueᵣ {X} {A} {B} f g Y x = λ w .
+  happlyᵣ-fib X Y (λ x . fst _ w (f x)) (λ x . fst _ (snd _ w) (g x)) (snd _ (snd _ w)) x
+
+private
+univ-coconeᵣ ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → cocone {X} {A} {B} f g (coconeᵣ {X} {A} {B} f g Y →ₗ Y)
+univ-coconeᵣ {X} {A} {B} f g Y =
+  let Q ∷ U = coconeᵣ {X} {A} {B} f g Y in
+  let l ∷ A → Q →ₗ Y = univ-inlᵣ {X} {A} {B} f g Y in
+  let r ∷ B → Q →ₗ Y = univ-inrᵣ {X} {A} {B} f g Y in
+  (l , r , fam-pathᵣ {X} {Q} {Y} (λ x . l (f x)) (λ x . r (g x)) (univ-glueᵣ {X} {A} {B} f g Y))
+
+-- evaluation of a cocone in lax maps at a point, which is an oplax cocone
+private
+ev-coconeᵣ ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) {Q Y ∷ U} → (d ∷ cocone {X} {A} {B} f g (Q →ₗ Y)) → Q → coconeᵣ {X} {A} {B} f g Y
+ev-coconeᵣ {X} {A} {B} f g {Q} {Y} d w =
+  ((λ a . fst _ d a w) , (λ b . fst _ (snd _ d) b w) ,
+   familyᵣ-path {X} {Q} {Y} {λ x . fst _ d (f x)} {λ x . fst _ (snd _ d) (g x)} (snd _ (snd _ d)) w)
+
+private
+ev-cocone-pathᵣ ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) {Q Y ∷ U} {d d' ∷ cocone {X} {A} {B} f g (Q →ₗ Y)} (p ∷ d ≡ d') (w : Q) →
+  ev-coconeᵣ {X} {A} {B} f g {Q} {Y} d w ≡ ev-coconeᵣ {X} {A} {B} f g {Q} {Y} d' w
+ev-cocone-pathᵣ {X} {A} {B} f g {Q} {Y} {d} refl w = refl
+
+-- evaluating the universal cocone at a cocone gives this cocone
+private
+ev-univ-coconeᵣ ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) (w : coconeᵣ {X} {A} {B} f g Y) →
+  ev-coconeᵣ {X} {A} {B} f g (univ-coconeᵣ {X} {A} {B} f g Y) w ≡ w
+ev-univ-coconeᵣ {X} {A} {B} f g Y =
+  let Q ∷ U = coconeᵣ {X} {A} {B} f g Y in
+  let e : (w : Q) → familyᵣ-path {X} {Q} {Y} (snd _ (snd _ (univ-coconeᵣ {X} {A} {B} f g Y))) w ≡ snd _ (snd _ w) = λ w .
+    trans (ev-fam-pathᵣ {X} {Q} {Y} (λ x . univ-inlᵣ {X} {A} {B} f g Y (f x)) (λ x . univ-inrᵣ {X} {A} {B} f g Y (g x)) (univ-glueᵣ {X} {A} {B} f g Y) w)
+      (funext-happlyᵣ {X} {Y} {λ x . fst _ w (f x)} {λ x . fst _ (snd _ w) (g x)} (snd _ (snd _ w))) in
+  fun (α , w) → let k : (w : Σ (β : B →ᵣ Y) . (λ x . α (f x)) ≡{X →ᵣ Y} (λ x . β (g x))) →
+      ev-coconeᵣ {X} {A} {B} f g (univ-coconeᵣ {X} {A} {B} f g Y) (α , w) ≡ (α , w) =
+    fun (β , p) → cong {(λ x . α (f x)) ≡{X →ᵣ Y} (λ x . β (g x))} {Q} (λ p . (α , β , p)) (e (α , β , p)) in k w
+
+-- reindexing the families of lax maps
+private
+fam-htpy-preᵣ ∷ {X Q R Y ∷ U} (r ∷ R → Q) {k k' ∷ X → Q →ₗ Y} (p ∷ k ≡ k') →
+  cong {X → Q →ₗ Y} {X → R →ₗ Y} (λ k . λ x . λ z . k x (r z)) p
+    ≡ fam-pathᵣ {X} {R} {Y} (λ x . λ z . k x (r z)) (λ x . λ z . k' x (r z)) (λ x . λ z . fam-htpyᵣ {X} {Q} {Y} k k' p x (r z))
+fam-htpy-preᵣ {X} {Q} {R} {Y} r {k} refl = sym (fam-path-reflᵣ {X} {R} {Y} (λ x . λ z . k x (r z)))
+
+private
+fam-path-preᵣ ∷ {X Q R Y ∷ U} (r ∷ R → Q) (k k' ∷ X → Q →ₗ Y) (h ∷ (x : X) → Htpyₗ Q Y (k x) (k' x)) →
+  cong {X → Q →ₗ Y} {X → R →ₗ Y} (λ k . λ x . λ z . k x (r z)) (fam-pathᵣ {X} {Q} {Y} k k' h)
+    ≡ fam-pathᵣ {X} {R} {Y} (λ x . λ z . k x (r z)) (λ x . λ z . k' x (r z)) (λ x . λ z . h x (r z))
+fam-path-preᵣ {X} {Q} {R} {Y} r k k' h =
+  trans (fam-htpy-preᵣ {X} {Q} {R} {Y} r {k} {k'} (fam-pathᵣ {X} {Q} {Y} k k' h))
+    (cong {(x : X) → Htpyₗ Q Y (k x) (k' x)}
+      (λ h . fam-pathᵣ {X} {R} {Y} (λ x . λ z . k x (r z)) (λ x . λ z . k' x (r z)) (λ x . λ z . h x (r z)))
+      (fam-htpy-pathᵣ {X} {Q} {Y} k k' h))
+
+-- the images of a crisp path of functions under evaluated families
+private
+cong-evᵣ ∷ {X P Q Y ∷ U} (E ∷ P → Q →ₗ Y) {u v ∷ X → P} (q ∷ u ≡ v) (w : Q) →
+  congᵣ {X → P} {X →ᵣ Y} (preᵣ {X} {P} {Y} (λ s . E s w)) q
+    ≡ familyᵣ-path {X} {Q} {Y} {λ x . E (u x)} {λ x . E (v x)} (cong (post {X} {P} {Q →ₗ Y} E) q) w
+cong-evᵣ {X} {P} {Q} {Y} E {u} refl w = refl
+
+private
+fam-path-evᵣ ∷ {X P Y ∷ U} {u v ∷ X → P} (q ∷ u ≡ v) →
+  fam-pathᵣ {X} {P →ᵣ Y} {Y} (λ x . λ φ . φ (u x)) (λ x . λ φ . φ (v x))
+      (λ x . λ φ . happlyᵣ-fib X Y (λ x . φ (u x)) (λ x . φ (v x)) (congᵣ {X → P} {X →ᵣ Y} (preᵣ {X} {P} {Y} φ) q) x)
+    ≡ cong (post {X} {P} {(P →ᵣ Y) →ₗ Y} (λ s . λ φ . φ s)) q
+fam-path-evᵣ {X} {P} {Y} {u} refl = fam-path-reflᵣ {X} {P →ᵣ Y} {Y} (λ x . λ φ . φ (u x))
+
+-- the oplax universal property of a square with the cartesian universal property
+--
+-- Proof. The cartesian universal property extends the universal cocone to a map E from P to the
+-- lax maps Q →ₗ Y out of the type Q of oplax cocones, and the inverse of the restriction sends w
+-- to λ s . E s w. Restricting it gives back the evaluation of the universal cocone at w, i.e. w.
+-- Conversely, the families of lax maps out of P →ᵣ Y sending φ to E s (restr φ) and to φ s are equal by
+-- the uniqueness part of the cartesian universal property.
+is-pushout→is-pushoutᵣ ∷ {X A B P ∷ U} (f ∷ X → A) (g ∷ X → B) (i ∷ A → P) (j ∷ B → P) (q ∷ (λ x . i (f x)) ≡{X → P} (λ x . j (g x)))
+  (up ∷ is-pushout {X} {A} {B} {P} f g i j q) → is-pushoutᵣ {X} {A} {B} {P} f g i j q
+is-pushout→is-pushoutᵣ {X} {A} {B} {P} f g i j q up = λ Y .
+  let Q ∷ U = coconeᵣ {X} {A} {B} f g Y in
+  let R ∷ U = P →ᵣ Y in
+  let restr ∷ R → Q = cocone-restrᵣ {X} {A} {B} {P} f g i j q Y in
+  let cr ∷ (Z ∷ U) → (P → Z) → cocone {X} {A} {B} f g Z = λ Z . cocone-restr {X} {A} {B} {P} f g i j q Z in
+  let univ ∷ cocone {X} {A} {B} f g (Q →ₗ Y) = univ-coconeᵣ {X} {A} {B} f g Y in
+  let E ∷ P → Q →ₗ Y = section-map (cr (Q →ₗ Y)) (is-equiv-sec (cr (Q →ₗ Y)) (up (Q →ₗ Y))) univ in
+  let eE ∷ cr (Q →ₗ Y) E ≡ univ = snd _ (is-equiv-sec (cr (Q →ₗ Y)) (up (Q →ₗ Y))) univ in
+  let inv ∷ Q → R = λ w . λ s . E s w in
+  let sec ∷ (w : Q) → restr (inv w) ≡ w = λ w .
+    trans (cong {(λ x . E (i (f x)) w) ≡{X →ᵣ Y} (λ x . E (j (g x)) w)} {Q} (λ p . ((λ a . E (i a) w) , (λ b . E (j b) w) , p)) (cong-evᵣ {X} {P} {Q} {Y} E q w))
+      (trans (ev-cocone-pathᵣ {X} {A} {B} f g {Q} {Y} eE w) (ev-univ-coconeᵣ {X} {A} {B} f g Y w)) in
+  let E' ∷ P → R →ₗ Y = λ s . λ φ . E s (restr φ) in
+  let V ∷ P → R →ₗ Y = λ s . λ φ . φ s in
+  let pr ∷ cocone {X} {A} {B} f g (Q →ₗ Y) → cocone {X} {A} {B} f g (R →ₗ Y) = λ d .
+    ((λ a . λ φ . fst _ d a (restr φ)) , (λ b . λ φ . fst _ (snd _ d) b (restr φ)) ,
+     cong {X → Q →ₗ Y} {X → R →ₗ Y} (λ k . λ x . λ φ . k x (restr φ)) (snd _ (snd _ d))) in
+  let EV ∷ E' ≡ V =
+    retraction-inj (cr (R →ₗ Y)) (is-equiv-ret (cr (R →ₗ Y)) (up (R →ₗ Y))) {E'} {V}
+      (trans
+        (cong {(λ x . E' (i (f x))) ≡{X → R →ₗ Y} (λ x . E' (j (g x)))} {cocone {X} {A} {B} f g (R →ₗ Y)} (λ p . ((λ a . E' (i a)) , (λ b . E' (j b)) , p))
+          (cong-comp {X → P} {X → Q →ₗ Y} {X → R →ₗ Y} (λ k . λ x . λ φ . k x (restr φ)) (post {X} {P} {Q →ₗ Y} E) q))
+        (trans (cong pr eE)
+          (cong {(λ x . V (i (f x))) ≡{X → R →ₗ Y} (λ x . V (j (g x)))} {cocone {X} {A} {B} f g (R →ₗ Y)} (λ p . ((λ a . V (i a)) , (λ b . V (j b)) , p))
+            (trans (fam-path-preᵣ {X} {Q} {R} {Y} restr (λ x . univ-inlᵣ {X} {A} {B} f g Y (f x)) (λ x . univ-inrᵣ {X} {A} {B} f g Y (g x)) (univ-glueᵣ {X} {A} {B} f g Y))
+              (fam-path-evᵣ {X} {P} {Y} q))))) in
+  ((inv , sec) , (inv , λ φ . familyᵣ-path {P} {R} {Y} {E'} {V} EV φ))
+
+--
+-- The lax universal property
+--
+
+-- the path between two families given by a family of oplax homotopies, and its inverse
+private
+fam-htpyₗ ∷ {X Q Y ∷ U} (k k' ∷ X → Q →ᵣ Y) → k ≡ k' → (x : X) → Htpyᵣ Q Y (k x) (k' x)
+fam-htpyₗ {X} {Q} {Y} k k' p x = happlyᵣ-fib Q Y (k x) (k' x) (happly {X} {λ _ . Q →ᵣ Y} p x)
+
+private
+fam-pathₗ ∷ {X Q Y ∷ U} (k k' ∷ X → Q →ᵣ Y) → ((x : X) → Htpyᵣ Q Y (k x) (k' x)) → k ≡ k'
+fam-pathₗ {X} {Q} {Y} k k' h = funext-htpy {X} {λ _ . Q →ᵣ Y} k k' (λ x . funextᵣ {Q} {Y} {k x} {k' x} (h x))
+
+private
+fam-htpy-pathₗ ∷ {X Q Y ∷ U} (k k' ∷ X → Q →ᵣ Y) (h : (x : X) → Htpyᵣ Q Y (k x) (k' x)) →
+  fam-htpyₗ {X} {Q} {Y} k k' (fam-pathₗ {X} {Q} {Y} k k' h) ≡ h
+fam-htpy-pathₗ {X} {Q} {Y} k k' h =
+  trans (cong {(x : X) → k x ≡ k' x} {(x : X) → Htpyᵣ Q Y (k x) (k' x)} (λ e . λ x . happlyᵣ-fib Q Y (k x) (k' x) (e x))
+          (happly-funext-htpy {X} {λ _ . Q →ᵣ Y} k k' (λ x . funextᵣ {Q} {Y} {k x} {k' x} (h x))))
+    (funext-htpy {X} {λ x . Htpyᵣ Q Y (k x) (k' x)} (λ x . happlyᵣ-fib Q Y (k x) (k' x) (funextᵣ {Q} {Y} {k x} {k' x} (h x))) h
+      (λ x . happly-funextᵣ {Q} {Y} {k x} {k' x} (h x)))
+
+private
+fam-path-reflₗ ∷ {X Q Y ∷ U} (k ∷ X → Q →ᵣ Y) → fam-pathₗ {X} {Q} {Y} k k (λ x . λ w . refl) ≡ refl
+fam-path-reflₗ {X} {Q} {Y} k =
+  trans (cong (funext-htpy {X} {λ _ . Q →ᵣ Y} k k)
+          (funext-htpy {X} {λ x . k x ≡ k x} (λ x . funextᵣ {Q} {Y} {k x} {k x} (λ w . refl)) (λ x . refl) (λ x . funextᵣ-refl {Q} {Y} (k x))))
+    (funext-htpy-happly {X} {λ _ . Q →ᵣ Y} {k} {k} refl)
+
+private
+ev-fam-htpyₗ ∷ {X Q Y ∷ U} {k k' ∷ X → Q →ᵣ Y} (p ∷ k ≡ k') (w : Q) →
+  familyₗ-path {X} {Q} {Y} {k} {k'} p w ≡ funextₗ {X} {Y} {λ x . k x w} {λ x . k' x w} (λ x . fam-htpyₗ {X} {Q} {Y} k k' p x w)
+ev-fam-htpyₗ {X} {Q} {Y} {k} refl w = sym (funextₗ-refl {X} {Y} (λ x . k x w))
+
+private
+funext-famₗ ∷ {X Q Y ∷ U} (k k' ∷ X → Q →ᵣ Y) {h h' ∷ (x : X) → Htpyᵣ Q Y (k x) (k' x)} (t ∷ h ≡ h') (w : Q) →
+  funextₗ {X} {Y} {λ x . k x w} {λ x . k' x w} (λ x . h x w) ≡ funextₗ {X} {Y} {λ x . k x w} {λ x . k' x w} (λ x . h' x w)
+funext-famₗ {X} {Q} {Y} k k' {h} refl w = refl
+
+-- evaluating the path given by oplax homotopies is lax function extensionality
+private
+ev-fam-pathₗ ∷ {X Q Y ∷ U} (k k' ∷ X → Q →ᵣ Y) (h ∷ (x : X) → Htpyᵣ Q Y (k x) (k' x)) (w : Q) →
+  familyₗ-path {X} {Q} {Y} {k} {k'} (fam-pathₗ {X} {Q} {Y} k k' h) w ≡ funextₗ {X} {Y} {λ x . k x w} {λ x . k' x w} (λ x . h x w)
+ev-fam-pathₗ {X} {Q} {Y} k k' h w =
+  trans (ev-fam-htpyₗ {X} {Q} {Y} {k} {k'} (fam-pathₗ {X} {Q} {Y} k k' h) w) (funext-famₗ {X} {Q} {Y} k k' (fam-htpy-pathₗ {X} {Q} {Y} k k' h) w)
+
+-- the maps and the homotopy of the universal lax cocone, with values in maps out of lax cocones
+private
+univ-inlₗ ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → A → coconeₗ {X} {A} {B} f g Y →ᵣ Y
+univ-inlₗ f g Y a = λ w . fst _ w a
+
+private
+univ-inrₗ ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → B → coconeₗ {X} {A} {B} f g Y →ᵣ Y
+univ-inrₗ f g Y b = λ w . fst _ (snd _ w) b
+
+private
+univ-glueₗ ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) (x : X) →
+  Htpyᵣ (coconeₗ {X} {A} {B} f g Y) Y (univ-inlₗ {X} {A} {B} f g Y (f x)) (univ-inrₗ {X} {A} {B} f g Y (g x))
+univ-glueₗ {X} {A} {B} f g Y x = λ w .
+  happlyₗ-fib X Y (λ x . fst _ w (f x)) (λ x . fst _ (snd _ w) (g x)) (snd _ (snd _ w)) x
+
+private
+univ-coconeₗ ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) → cocone {X} {A} {B} f g (coconeₗ {X} {A} {B} f g Y →ᵣ Y)
+univ-coconeₗ {X} {A} {B} f g Y =
+  let Q ∷ U = coconeₗ {X} {A} {B} f g Y in
+  let l ∷ A → Q →ᵣ Y = univ-inlₗ {X} {A} {B} f g Y in
+  let r ∷ B → Q →ᵣ Y = univ-inrₗ {X} {A} {B} f g Y in
+  (l , r , fam-pathₗ {X} {Q} {Y} (λ x . l (f x)) (λ x . r (g x)) (univ-glueₗ {X} {A} {B} f g Y))
+
+-- evaluation of a cocone in oplax maps at a point, which is a lax cocone
+private
+ev-coconeₗ ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) {Q Y ∷ U} → (d ∷ cocone {X} {A} {B} f g (Q →ᵣ Y)) → Q → coconeₗ {X} {A} {B} f g Y
+ev-coconeₗ {X} {A} {B} f g {Q} {Y} d w =
+  ((λ a . fst _ d a w) , (λ b . fst _ (snd _ d) b w) ,
+   familyₗ-path {X} {Q} {Y} {λ x . fst _ d (f x)} {λ x . fst _ (snd _ d) (g x)} (snd _ (snd _ d)) w)
+
+private
+ev-cocone-pathₗ ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) {Q Y ∷ U} {d d' ∷ cocone {X} {A} {B} f g (Q →ᵣ Y)} (p ∷ d ≡ d') (w : Q) →
+  ev-coconeₗ {X} {A} {B} f g {Q} {Y} d w ≡ ev-coconeₗ {X} {A} {B} f g {Q} {Y} d' w
+ev-cocone-pathₗ {X} {A} {B} f g {Q} {Y} {d} refl w = refl
+
+-- evaluating the universal cocone at a cocone gives this cocone
+private
+ev-univ-coconeₗ ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) (Y ∷ U) (w : coconeₗ {X} {A} {B} f g Y) →
+  ev-coconeₗ {X} {A} {B} f g (univ-coconeₗ {X} {A} {B} f g Y) w ≡ w
+ev-univ-coconeₗ {X} {A} {B} f g Y =
+  let Q ∷ U = coconeₗ {X} {A} {B} f g Y in
+  let e : (w : Q) → familyₗ-path {X} {Q} {Y} (snd _ (snd _ (univ-coconeₗ {X} {A} {B} f g Y))) w ≡ snd _ (snd _ w) = λ w .
+    trans (ev-fam-pathₗ {X} {Q} {Y} (λ x . univ-inlₗ {X} {A} {B} f g Y (f x)) (λ x . univ-inrₗ {X} {A} {B} f g Y (g x)) (univ-glueₗ {X} {A} {B} f g Y) w)
+      (funext-happlyₗ {X} {Y} {λ x . fst _ w (f x)} {λ x . fst _ (snd _ w) (g x)} (snd _ (snd _ w))) in
+  fun (α , w) → let k : (w : Σ (β : B →ₗ Y) . (λ x . α (f x)) ≡{X →ₗ Y} (λ x . β (g x))) →
+      ev-coconeₗ {X} {A} {B} f g (univ-coconeₗ {X} {A} {B} f g Y) (α , w) ≡ (α , w) =
+    fun (β , p) → cong {(λ x . α (f x)) ≡{X →ₗ Y} (λ x . β (g x))} {Q} (λ p . (α , β , p)) (e (α , β , p)) in k w
+
+-- reindexing the families of oplax maps
+private
+fam-htpy-preₗ ∷ {X Q R Y ∷ U} (r ∷ R → Q) {k k' ∷ X → Q →ᵣ Y} (p ∷ k ≡ k') →
+  cong {X → Q →ᵣ Y} {X → R →ᵣ Y} (λ k . λ x . λ z . k x (r z)) p
+    ≡ fam-pathₗ {X} {R} {Y} (λ x . λ z . k x (r z)) (λ x . λ z . k' x (r z)) (λ x . λ z . fam-htpyₗ {X} {Q} {Y} k k' p x (r z))
+fam-htpy-preₗ {X} {Q} {R} {Y} r {k} refl = sym (fam-path-reflₗ {X} {R} {Y} (λ x . λ z . k x (r z)))
+
+private
+fam-path-preₗ ∷ {X Q R Y ∷ U} (r ∷ R → Q) (k k' ∷ X → Q →ᵣ Y) (h ∷ (x : X) → Htpyᵣ Q Y (k x) (k' x)) →
+  cong {X → Q →ᵣ Y} {X → R →ᵣ Y} (λ k . λ x . λ z . k x (r z)) (fam-pathₗ {X} {Q} {Y} k k' h)
+    ≡ fam-pathₗ {X} {R} {Y} (λ x . λ z . k x (r z)) (λ x . λ z . k' x (r z)) (λ x . λ z . h x (r z))
+fam-path-preₗ {X} {Q} {R} {Y} r k k' h =
+  trans (fam-htpy-preₗ {X} {Q} {R} {Y} r {k} {k'} (fam-pathₗ {X} {Q} {Y} k k' h))
+    (cong {(x : X) → Htpyᵣ Q Y (k x) (k' x)}
+      (λ h . fam-pathₗ {X} {R} {Y} (λ x . λ z . k x (r z)) (λ x . λ z . k' x (r z)) (λ x . λ z . h x (r z)))
+      (fam-htpy-pathₗ {X} {Q} {Y} k k' h))
+
+-- the images of a crisp path of functions under evaluated families
+private
+cong-evₗ ∷ {X P Q Y ∷ U} (E ∷ P → Q →ᵣ Y) {u v ∷ X → P} (q ∷ u ≡ v) (w : Q) →
+  congₗ {X → P} {X →ₗ Y} (preₗ {X} {P} {Y} (λ s . E s w)) q
+    ≡ familyₗ-path {X} {Q} {Y} {λ x . E (u x)} {λ x . E (v x)} (cong (post {X} {P} {Q →ᵣ Y} E) q) w
+cong-evₗ {X} {P} {Q} {Y} E {u} refl w = refl
+
+private
+fam-path-evₗ ∷ {X P Y ∷ U} {u v ∷ X → P} (q ∷ u ≡ v) →
+  fam-pathₗ {X} {P →ₗ Y} {Y} (λ x . λ φ . φ (u x)) (λ x . λ φ . φ (v x))
+      (λ x . λ φ . happlyₗ-fib X Y (λ x . φ (u x)) (λ x . φ (v x)) (congₗ {X → P} {X →ₗ Y} (preₗ {X} {P} {Y} φ) q) x)
+    ≡ cong (post {X} {P} {(P →ₗ Y) →ᵣ Y} (λ s . λ φ . φ s)) q
+fam-path-evₗ {X} {P} {Y} {u} refl = fam-path-reflₗ {X} {P →ₗ Y} {Y} (λ x . λ φ . φ (u x))
+
+-- the lax universal property of a square with the cartesian universal property
+--
+-- Proof. The cartesian universal property extends the universal cocone to a map E from P to the
+-- oplax maps Q →ᵣ Y out of the type Q of lax cocones, and the inverse of the restriction sends w
+-- to λ s . E s w. Restricting it gives back the evaluation of the universal cocone at w, i.e. w.
+-- Conversely, the families of oplax maps out of P →ₗ Y sending φ to E s (restr φ) and to φ s are equal by
+-- the uniqueness part of the cartesian universal property.
+is-pushout→is-pushoutₗ ∷ {X A B P ∷ U} (f ∷ X → A) (g ∷ X → B) (i ∷ A → P) (j ∷ B → P) (q ∷ (λ x . i (f x)) ≡{X → P} (λ x . j (g x)))
+  (up ∷ is-pushout {X} {A} {B} {P} f g i j q) → is-pushoutₗ {X} {A} {B} {P} f g i j q
+is-pushout→is-pushoutₗ {X} {A} {B} {P} f g i j q up = λ Y .
+  let Q ∷ U = coconeₗ {X} {A} {B} f g Y in
+  let R ∷ U = P →ₗ Y in
+  let restr ∷ R → Q = cocone-restrₗ {X} {A} {B} {P} f g i j q Y in
+  let cr ∷ (Z ∷ U) → (P → Z) → cocone {X} {A} {B} f g Z = λ Z . cocone-restr {X} {A} {B} {P} f g i j q Z in
+  let univ ∷ cocone {X} {A} {B} f g (Q →ᵣ Y) = univ-coconeₗ {X} {A} {B} f g Y in
+  let E ∷ P → Q →ᵣ Y = section-map (cr (Q →ᵣ Y)) (is-equiv-sec (cr (Q →ᵣ Y)) (up (Q →ᵣ Y))) univ in
+  let eE ∷ cr (Q →ᵣ Y) E ≡ univ = snd _ (is-equiv-sec (cr (Q →ᵣ Y)) (up (Q →ᵣ Y))) univ in
+  let inv ∷ Q → R = λ w . λ s . E s w in
+  let sec ∷ (w : Q) → restr (inv w) ≡ w = λ w .
+    trans (cong {(λ x . E (i (f x)) w) ≡{X →ₗ Y} (λ x . E (j (g x)) w)} {Q} (λ p . ((λ a . E (i a) w) , (λ b . E (j b) w) , p)) (cong-evₗ {X} {P} {Q} {Y} E q w))
+      (trans (ev-cocone-pathₗ {X} {A} {B} f g {Q} {Y} eE w) (ev-univ-coconeₗ {X} {A} {B} f g Y w)) in
+  let E' ∷ P → R →ᵣ Y = λ s . λ φ . E s (restr φ) in
+  let V ∷ P → R →ᵣ Y = λ s . λ φ . φ s in
+  let pr ∷ cocone {X} {A} {B} f g (Q →ᵣ Y) → cocone {X} {A} {B} f g (R →ᵣ Y) = λ d .
+    ((λ a . λ φ . fst _ d a (restr φ)) , (λ b . λ φ . fst _ (snd _ d) b (restr φ)) ,
+     cong {X → Q →ᵣ Y} {X → R →ᵣ Y} (λ k . λ x . λ φ . k x (restr φ)) (snd _ (snd _ d))) in
+  let EV ∷ E' ≡ V =
+    retraction-inj (cr (R →ᵣ Y)) (is-equiv-ret (cr (R →ᵣ Y)) (up (R →ᵣ Y))) {E'} {V}
+      (trans
+        (cong {(λ x . E' (i (f x))) ≡{X → R →ᵣ Y} (λ x . E' (j (g x)))} {cocone {X} {A} {B} f g (R →ᵣ Y)} (λ p . ((λ a . E' (i a)) , (λ b . E' (j b)) , p))
+          (cong-comp {X → P} {X → Q →ᵣ Y} {X → R →ᵣ Y} (λ k . λ x . λ φ . k x (restr φ)) (post {X} {P} {Q →ᵣ Y} E) q))
+        (trans (cong pr eE)
+          (cong {(λ x . V (i (f x))) ≡{X → R →ᵣ Y} (λ x . V (j (g x)))} {cocone {X} {A} {B} f g (R →ᵣ Y)} (λ p . ((λ a . V (i a)) , (λ b . V (j b)) , p))
+            (trans (fam-path-preₗ {X} {Q} {R} {Y} restr (λ x . univ-inlₗ {X} {A} {B} f g Y (f x)) (λ x . univ-inrₗ {X} {A} {B} f g Y (g x)) (univ-glueₗ {X} {A} {B} f g Y))
+              (fam-path-evₗ {X} {P} {Y} q))))) in
+  ((inv , sec) , (inv , λ φ . familyₗ-path {P} {R} {Y} {E'} {V} EV φ))
 
 --
 -- The pushout square is a pushout
@@ -180,3 +456,17 @@ pushout-is-pushout {X} {A} {B} f g Z =
     (is-equiv-circ {P → Z} {pushout-cocone f g Z} {cocone {X} {A} {B} f g Z}
       (pushout-cocone→cocone {X} {A} {B} f g Z) (pushout-restr f g Z)
       (is-equiv-pushout-cocone→cocone {X} {A} {B} f g Z) (pushout-up f g Z))
+
+-- the oplax universal property of pushouts
+pushout-oplax-up ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) →
+  is-pushoutᵣ {X} {A} {B} {pushout-obj f g} f g (pushout-inl f g) (pushout-inr f g) (pushout-glue {X} {A} {B} f g)
+pushout-oplax-up {X} {A} {B} f g =
+  is-pushout→is-pushoutᵣ {X} {A} {B} {pushout-obj f g} f g (pushout-inl f g) (pushout-inr f g) (pushout-glue {X} {A} {B} f g)
+    (pushout-is-pushout {X} {A} {B} f g)
+
+-- the lax universal property of pushouts
+pushout-lax-up ∷ {X A B ∷ U} (f ∷ X → A) (g ∷ X → B) →
+  is-pushoutₗ {X} {A} {B} {pushout-obj f g} f g (pushout-inl f g) (pushout-inr f g) (pushout-glue {X} {A} {B} f g)
+pushout-lax-up {X} {A} {B} f g =
+  is-pushout→is-pushoutₗ {X} {A} {B} {pushout-obj f g} f g (pushout-inl f g) (pushout-inr f g) (pushout-glue {X} {A} {B} f g)
+    (pushout-is-pushout {X} {A} {B} f g)
