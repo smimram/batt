@@ -1274,7 +1274,8 @@ and check_decls k env ctx (decls:T.decls) =
       let t, a =
         match a with
         | Some a ->
-          let a, _ = check_type k !env !ctx a in
+          (* The type of a crisp declaration has to be crisp too (see test/fail/crisp-decl-type.batt). *)
+          let a, _ = check_type k !env (Context.crisp ~crispness:c !ctx) a in
           let a = V.eval !env a in
           let t = check k !env (Context.crisp ~crispness:c !ctx) t a in
           t, a
