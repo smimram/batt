@@ -33,8 +33,6 @@ let () =
          let decls = Module.parse_file fname in
          Lang.check_decls_toplevel decls
       ) files;
-    Lang.finalize_unify ();
-    Lang.check_meta ();
     if !Common.stats then Lang.print_stats ()
   with
   | Failure err ->

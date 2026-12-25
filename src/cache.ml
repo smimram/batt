@@ -174,10 +174,20 @@ let save ~module_type fname h m (g:V.global) ty =
     a
   in
   let payload = { references; opaques; globals; record; ty } in
-  (* Write to a temporary file first so that the cached file is never partially written. *)
-  let tmp = fname ^ ".tmp" in
-  Out_channel.with_open_bin tmp (fun oc -> write_header oc h; Marshal.to_channel oc payload []);
-  Sys.rename tmp fname
+  (* Write to a temporary file first so that the cached file is never partially written. Its name is unique because multiple processes might be caching the same module at the same time (e.g. when running tests in parallel). *)
+  let tmp, oc =
+    let prefix = Filename.(remove_extension @@ basename fname) ^ "." in
+    Filename.open_temp_file ~mode:[Open_binary] ~perms:0o666 ~temp_dir:(Filename.dirname fname) prefix ".batto.tmp"
+  in
+  try
+    write_header oc h;
+    Marshal.to_channel oc payload [];
+    close_out oc;
+    Sys.rename tmp fname
+  with e ->
+    close_out_noerr oc;
+    (try Sys.remove tmp with Sys_error _ -> ());
+    raise e
 
 (** Load cached module [m] in the current session: modules it depends on should already be loaded, their type being given by [module_type]. Returns its global definition and its type. *)
 let load ~module_type m (p:payload) =

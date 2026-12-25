@@ -725,7 +725,7 @@ module Solution = struct
       ctx : context; (** the context where it was created *)
       ty : value option; (** the expected type ([None] means that it should be a type, in any universe) *)
       normal : Declarations.t; (** the non-crisp toplevel declarations in scope where it was created *)
-      loc : Pos.t option; (** position, only used for errors *)
+      pos : Pos.t option; (** position, only used for errors *)
     }
 
   (** Non-crisp toplevel declarations currently in scope. The ones of records and modules are forgotten once those are checked: they can then only be accessed as fields, which can be used in crisp positions (records are crisp). *)
@@ -807,11 +807,36 @@ module Solution = struct
     env, (cenv, bunch benv)
 end
 
+(** Metavariables created during elaboration, most recent first: those should all be solved in the end. When an elaboration is discarded (some terms are elaborated twice), this should be set back to its previous value, because the metavariables of the discarded elaboration might never be solved. *)
+let metas = ref ([] : V.meta list)
+
+(** Make sure that all the registered metavariables are solved. *)
+let check_metas () =
+  let visited = Hashtbl.create 100 in
+  let unsolved = ref [] in
+  (* We have to look into solutions, because they might contain metavariables which are not registered: those created by pruning, or those of a discarded elaboration (whose type is used afterward). [pos] is the position of the registered metavariable. *)
+  let rec check pos (m:V.meta) =
+    if not (Hashtbl.mem visited m.id) then
+      (
+        Hashtbl.add visited m.id ();
+        let pos = if m.pos <> None then m.pos else pos in
+        match m.value with
+        | Some v -> check_term pos (V.readback 0 v)
+        | None -> unsolved := Printf.sprintf "- %s: %s" (Pos.opt_to_string pos) (V.Meta.to_string m) :: !unsolved
+      )
+  and check_term pos = function
+    | T.Meta (`Generated id) -> check pos (V.Meta.get id)
+    | t -> T.iter (check_term pos) t
+  in
+  List.iter (check None) (List.rev !metas);
+  if !unsolved <> [] then failwith @@ "unsolved metavariables:\n" ^ String.concat "\n" (List.rev !unsolved)
+
 (** Generate a fresh metavariable in the context [ctx]: it may only depend on the variables available
     in this context (e.g. only on crisp variables in a crisp context, such as the one of an implicit
     crisp argument {A ∷ U}, see test/fail/crisp-implicit.batt). *)
-let fresh_meta ~ctx ~k ?pos ?loc ~ty env =
+let fresh_meta ~ctx ~k ?pos ~ty env =
   let m = V.Meta.fresh ?pos () in
+  metas := m :: !metas;
   (* Variables are looked up by entry, so that a variable is not mistaken for another one with the
      same name. *)
   let available i = Context.assoc_opt (Env.entry_of_index env i) ctx <> None in
@@ -830,7 +855,7 @@ let fresh_meta ~ctx ~k ?pos ?loc ~ty env =
   in
   let vars = aux [] 0 env in
   let t = T.apps (T.Meta (`Generated m.id)) vars in
-  Solution.pending := { meta = m; term = t; k; env; ctx; ty; normal = !Solution.normal; loc = (if pos <> None then pos else loc) } :: !Solution.pending;
+  Solution.pending := { meta = m; term = t; k; env; ctx; ty; normal = !Solution.normal; pos } :: !Solution.pending;
   t
 
 (** Toplevel environment and context, which contain the builtins. *)
@@ -1077,7 +1102,7 @@ let rec check k env ctx (t:term) (a:value) : term =
       match V.force a with
       | IndType (`List, [ea]) -> ea
       | _ ->
-        let ea = V.eval env @@ fresh_meta ~ctx ~k ?loc:pos ~ty:None env in
+        let ea = V.eval env @@ fresh_meta ~ctx ~k ?pos ~ty:None env in
         unify k env t a (IndType (`List, [ea]));
         ea
     in
@@ -1166,8 +1191,8 @@ let rec check k env ctx (t:term) (a:value) : term =
     let fv = try T.FV.term t with _ -> T.FV.of_list (List.map fst env) in
     let x = T.fresh_name (fun y -> List.mem_assoc y env && T.FV.mem y fv) x in
     check k env ctx (Abs (Implicit, x, t)) a
-  | Meta (`Fresh pos'), a ->
-    fresh_meta ~ctx ~k ?pos:pos' ?loc:pos ~ty:(Some a) env
+  | Meta (`Fresh pos), a ->
+    fresh_meta ~ctx ~k ?pos ~ty:(Some a) env
   | IndTerm (`Nil, []), IndType (`List, [_]) ->
     IndTerm (`Nil, [])
   | IndTerm (`Cons, [x; l]), (IndType (`List, [b]) as a) ->
@@ -1189,13 +1214,16 @@ let rec check k env ctx (t:term) (a:value) : term =
   | t, _ ->
     (* The expected type [a] is not forced, so that definitions are unfolded only when needed by unification. *)
     let t0 = t in
+    let previous_metas = !metas in
     let t, a' = infer k env ctx t in
     (
       match V.force a', V.force a with
       | Type n, Type m when n <= m -> t  (* cumulativity *)
       | Pi (Implicit, _, _, _), Pi (Explicit, _, _, _) when not !Solution.checking ->
         let pos = T.Position.find_opt t in
-        check k env ctx (T.mk ?pos (T.app ~icit:Implicit t0 (Meta (`Fresh None)))) a
+        (* The elaboration of t is discarded. *)
+        metas := previous_metas;
+        check k env ctx (T.mk ?pos (T.app ~icit:Implicit t0 (Meta (`Fresh pos)))) a
       | _ ->
         try unify k env t0 a' a; t
         with Unification -> error ~t:t0 "%s has type %s but %s expected" (string_of_term env t) (string_of_value k env a') (string_of_value k env a)
@@ -1239,7 +1267,7 @@ and infer k env ctx (t:term) : term * value =
     let n = check k env ctx n (IndType (`Nat, [])) in
     IndTerm (`Succ, [n]), IndType (`Nat, [])
   | IndTerm (`Nil, []) ->
-    let a = V.eval env @@ fresh_meta ~ctx ~k ?loc:(T.Position.find_opt t) ~ty:None env in
+    let a = V.eval env @@ fresh_meta ~ctx ~k ?pos:(T.Position.find_opt t) ~ty:None env in
     IndTerm (`Nil, []), IndType (`List, [a])
   | IndTerm (`Cons, [x; l]) ->
     let x, a = infer k env ctx x in
@@ -1295,7 +1323,7 @@ and infer k env ctx (t:term) : term * value =
     Flatten t, Flat a
   | Eq (Meta (`Fresh pos), t, u) ->
     (* The type is usually left implicit, in which case its universe is only known once the terms are checked: it is not always the smallest one (e.g. for an equality between types). *)
-    let a = fresh_meta ~ctx ~k ?pos ?loc:(T.Position.find_opt t0) ~ty:None env in
+    let a = fresh_meta ~ctx ~k ?pos ~ty:None env in
     let av = V.eval env a in
     let t = check k env ctx t av in
     let u = check k env ctx u av in
@@ -1327,18 +1355,14 @@ and infer k env ctx (t:term) : term * value =
       let rec insert_implicits t a =
         match V.force a with
         | Pi (Implicit, c, a, b) ->
-          let m =
-            let ctx = Context.crisp ~crispness:c ctx in
-            match V.force a with
-            (* The metavariable is not given a position: those would all be registered under the same key (see [T.Position]), making lookups linear. *)
-            | Pi (Implicit, _, _, _) -> check k env ctx (Meta (`Fresh None)) a
-            | _ -> fresh_meta ~ctx ~k ?loc:(T.Position.find_opt t0) ~ty:(Some a) env
-          in
+          (* The position is only recorded in the metavariable, the term is not registered in [T.Position]: this would make lookups slow. *)
+          let m = check k env (Context.crisp ~crispness:c ctx) (Meta (`Fresh (T.Position.find_opt t0))) a in
           let mv = V.eval env m in
           insert_implicits (T.App (t, Implicit, m)) (V.capp b mv)
         | _ -> t, a
       in
       let t1 = t in
+      let previous_metas = !metas in
       let t, a = infer k env ctx t in
       let t, a = if icit = Explicit && not !Solution.checking then insert_implicits t a else t, a in
       (
@@ -1348,6 +1372,8 @@ and infer k env ctx (t:term) : term * value =
           let u = check k env (Context.crisp ~crispness:c ctx) u a in
           App (t, icit, u), V.capp b (V.eval env u)
         | Arr (s, a, b) ->
+          (* The elaboration of t is discarded: we elaborate it again below, in the right context. *)
+          metas := previous_metas;
           let ctxt, ctxu =
             match s with
             | Left -> let ctxu, ctxt = Context.split ~t:t0 ~vars:(names k env) ~env k (FV.term u) (FV.term t1) ctx in ctxt, ctxu
@@ -1370,9 +1396,8 @@ and infer k env ctx (t:term) : term * value =
       | _ -> Var' (Env.index_of_entry env e)
     ), a
   | Meta (`Fresh pos) ->
-    let loc = T.Position.find_opt t in
-    let a = V.eval env @@ fresh_meta ~ctx ~k ?loc ~ty:None env in
-    let t = fresh_meta ~ctx ~k ?pos ?loc ~ty:(Some a) env in
+    let a = V.eval env @@ fresh_meta ~ctx ~k ?pos ~ty:None env in
+    let t = fresh_meta ~ctx ~k ?pos ~ty:(Some a) env in
     t, a
   | Refl t when !Solution.checking ->
     let t, a = infer k env ctx t in
@@ -1459,9 +1484,11 @@ and with_solution : 'a. Solution.t -> (int -> V.environment -> context -> term -
   let env, ctx = Solution.context s in
   let t = Solution.reify ~normal:s.normal s.k (V.eval s.env s.term) in
   let checking = !Solution.checking and enabled = !T.Position.enabled in
+  let previous_metas = !metas in
   Solution.checking := true;
   T.Position.enabled := false;
-  Fun.protect ~finally:(fun () -> Solution.checking := checking; T.Position.enabled := enabled)
+  (* The elaboration of the solution is discarded. *)
+  Fun.protect ~finally:(fun () -> Solution.checking := checking; T.Position.enabled := enabled; metas := previous_metas)
     (fun () -> f s.k env ctx t)
 
 (** Universe level of the solution of a metavariable standing for a type, if it can be determined. *)
@@ -1483,7 +1510,7 @@ and check_solution s =
   | Solution.Unknown -> ()
   | Failure e ->
     let ty = match s.ty with Some a -> Printf.sprintf "of type %s" (string_of_value s.k s.env a) | None -> "standing for a type" in
-    failwith @@ Printf.sprintf "%s: incorrect value %s for an argument %s: %s" (Pos.opt_to_string s.loc) (V.to_string ~vars:(names s.k s.env) s.k (V.eval s.env s.term)) ty e
+    failwith @@ Printf.sprintf "%s: incorrect value %s for an argument %s: %s" (Pos.opt_to_string s.pos) (V.to_string ~vars:(names s.k s.env) s.k (V.eval s.env s.term)) ty e
 
 and check_decls k env ctx (decls:T.decls) =
   let tm = ref [] in
@@ -1631,6 +1658,11 @@ and import_module ?pos m =
                let current = !V.Origin.current in
                let deferred = Unification.suspend () in
                let normal = !Solution.normal in
+               let parent_metas = !metas in
+               metas := [];
+               (* The solutions of the importing module are not checked now: they might contain metavariables which are not solved yet, in which case they would be skipped (see test/fail/meta-import.batt). *)
+               let parent_pending = !Solution.pending in
+               Solution.pending := [];
                V.Origin.current := m;
                Solution.normal := Solution.Declarations.empty;
                Fun.protect ~finally:(fun () -> V.Origin.current := current; Solution.normal := normal; Unification.resume deferred)
@@ -1638,6 +1670,9 @@ and import_module ?pos m =
                     let _,tm,ty = check_decls 0 env ctx decls in
                     if List.mem_assoc m tm then failwith @@ Printf.sprintf "%s: module %s contains a field %s, this is expected to cause problems" (Pos.opt_to_string pos) m m;
                     check_solutions ();
+                    Solution.pending := !Solution.pending @ parent_pending;
+                    (* When there are unification problems left, those will be reported by [finalize_unify]. *)
+                    metas := if Unification.is_empty () then (check_metas (); parent_metas) else !metas @ parent_metas;
                     let record = T.Record (`Recursive, tm) in
                     let global = V.Global.fresh m (lazy (V.eval env record)) in
                     let ty = V.RecordType ty in
@@ -1665,25 +1700,20 @@ and import_module ?pos m =
   List.iter (fun m -> if not (List.mem m !dependencies) then dependencies := m :: !dependencies) (md.dependencies @ [m]);
   md
 
+(** Check declarations and make sure that there are no unification problems or unsolved metavariables left. *)
 let check_decls_toplevel decls =
   let env, ctx = toplevel () in
+  (* Forget about what remains of a previous run which failed (this can happen on the webpage). *)
+  ignore @@ Unification.suspend ();
+  metas := [];
+  Solution.pending := [];
   Solution.normal := Solution.Declarations.empty;
-  try
-    ignore @@ check_decls 0 env ctx decls;
-    check_solutions ()
-  with e -> Solution.pending := []; raise e
+  ignore @@ check_decls 0 env ctx decls;
+  check_solutions ();
+  finalize_unify ();
+  check_metas ()
 
 (** Display statistics about the run. *)
 let print_stats () =
   let metas = V.Meta.Dynarray.to_list V.Meta.variables in
   Stats.print ~metas:(List.length metas) ~solved:(List.length (List.filter (fun (m:V.meta) -> m.value <> None) metas)) ~globals:(V.Meta.Dynarray.length V.Global.definitions)
-
-let check_meta () =
-  let m =
-    V.Meta.variables
-    |> V.Meta.Dynarray.to_list
-    |> List.filter (fun (m:V.meta) -> m.value = None && m.pos <> None)
-    |> List.map (fun m -> "- " ^ V.Meta.to_string m ^ " at " ^ Pos.to_string (Option.get m.pos))
-    |> String.concat "\n"
-  in
-  if m <> "" then important "\nUNSOLVED META\n%s\n%!" m

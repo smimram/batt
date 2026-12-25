@@ -183,6 +183,11 @@ let rec map f t =
     | Iv (i, j) -> Iv (map i, map j)
     | Iw (i, j) -> Iw (map i, map j)
 
+(** Apply a function to all the immediate subterms (in an unspecified order). *)
+let iter f t =
+  (* The function is not defined on [t] itself, so that we go exactly one level down. *)
+  ignore @@ map (fun u -> if u == t then None else (f u; Some u)) t
+
 module FV = struct
   include Set.Make(String)
 
@@ -214,7 +219,7 @@ module FV = struct
     | Ann (t, a) -> union (term t) (term a)
     | Var x -> singleton x
     | Var' _ -> assert false
-    | Let (_c, _x, a, t, u) -> union (term a) @@ union (term t) (term u)
+    | Let (_c, x, a, t, u) -> union (term a) @@ union (term t) (remove x (term u))
     | Opaque _ -> empty
     | Global _ -> empty
     | Hole _ -> empty

@@ -1,0 +1,3 @@
+-- the variable bound by a let is not the one with the same name on the other side of a tensor
+shadow ∷ {A B ∷ U} → B →ᵣ A →ᵣ B ⨂ A
+shadow {A} {B} x y = x ⊗ (let x : A = y in x)

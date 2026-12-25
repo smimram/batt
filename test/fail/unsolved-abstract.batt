@@ -1,0 +1,6 @@
+-- the bodies of abstract definitions should not contain unsolved metavariables either
+f ∷ {x : ⊥} → ⊤ → ⊥
+f {x} y = x
+
+abstract bot ∷ ⊥
+bot = f tt
