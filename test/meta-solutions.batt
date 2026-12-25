@@ -74,3 +74,11 @@ id x = x
 
 id-U ∷ U → U
 id-U A = id A
+
+-- families of types defined by recursion
+All ∷ {A : U} (Q : A → U) → list A → U
+All Q nil = ⊤
+All Q (cons x l) = Q x × rec
+
+all ∷ {A : U} (Q : A → U) (a : A) (l : list A) (x : All Q (cons a l)) → P x → ⊤
+all Q a l x p = use p

@@ -19,22 +19,22 @@ type t =
   | Type of int (** universe level *)
   | IndType of inductive_type * t list
   | IndTerm of inductive_term * t list
-  | IndType_ind of inductive_type * t list * ty * spine
+  | IndType_ind of inductive_type * t list * spine
   | Pi of icit * crispness * t * closure
   | Abs of closure
   | Sigma of t * closure
   | Pair of t * t
-  | Pair_ind of closure2 * ty * spine
+  | Pair_ind of closure2 * spine
   | Arr of side * t * closure
   | Tens of t * t
   | TensPair of t * t
-  | Tens_ind of closure2 * ty * spine
+  | Tens_ind of closure2 * spine
   | Flat of t
   | Flatten of t
-  | Flat_ind of closure * ty * spine
+  | Flat_ind of closure * spine
   | Eq of t * t * t
   | Refl of t
-  | J of t * ty * spine
+  | J of t * spine
   | Meta of meta * spine
   | Var of level * spine (** a variable given by its de Bruijn level (0 is the outermost variable) *)
   | Hole of (Pos.t [@opaque]) * spine
@@ -46,14 +46,12 @@ type t =
   | I | I0 | I1 | Iv of t * t | Iw of t * t
 [@@deriving show]
 
-(** The type of an eliminator (before being applied to its spine), which is only used to infer its type and is ignored by conversion. *)
-and ty = (t Lazy.t [@opaque]) option
-
 (** A global definition. *)
 and global =
   {
     id : int; (** unique identifier *)
     name : string; (** name, only used for printing *)
+    ty : t Lazy.t; (** type of the definition *)
     value : t Lazy.t; (** value of the definition *)
     inline : bool; (** whether the definition is always unfolded (used for builtins) *)
     origin : origin; (** where the definition was created *)
@@ -77,6 +75,11 @@ and meta =
     id : int;
     pos : Pos.t option [@opaque];
     mutable value : t option;
+    mutable ty : t; (** type, in the context where the metavariable was created (as for the fields below) *)
+    vars : spine; (** the variables the metavariable is applied to *)
+    level : level; (** the level of the context *)
+    types : (level -> t) [@opaque]; (** the types of the variables of the context *)
+    hidden : t list; (** the non-crisp toplevel declarations which are not available in the context *)
   }
 
 (** A list of arguments: first in the list, last to be applied. *)
@@ -106,8 +109,8 @@ module Meta = struct
   let to_string (m:t) = "?" ^ string_of_int m.id
 
   (** Generate a fresh metavariable. *)
-  let fresh ?pos () =
-    let m : t = { id = Dynarray.length variables; pos; value = None } in
+  let fresh ?pos ?(hidden=[]) ~level ~types ~vars ty =
+    let m : t = { id = Dynarray.length variables; pos; value = None; ty; vars; level; types; hidden } in
     Dynarray.add_last variables m;
     m
 
@@ -145,8 +148,6 @@ end
 
 (** Global definitions. *)
 module Global = struct
-  type value = t
-
   type t = global
 
   let definitions = Meta.Dynarray.create ()
@@ -155,15 +156,12 @@ module Global = struct
   let origins : (origin, int) Hashtbl.t = Hashtbl.create 100
 
   (** Register a new global definition. *)
-  let fresh ?(inline=false) name value =
+  let fresh ?(inline=false) name ty value =
     let origin = Origin.fresh `Global in
-    let g = { id = Meta.Dynarray.length definitions; name; value; inline; origin } in
+    let g = { id = Meta.Dynarray.length definitions; name; ty; value; inline; origin } in
     Meta.Dynarray.add_last definitions g;
     Hashtbl.add origins origin g.id;
     g
-
-  (** Types of global definitions, indexed by their identifier. *)
-  let types : (int, value Lazy.t) Hashtbl.t = Hashtbl.create 100
 
   (** Get global definition with given id. *)
   let get id =
@@ -176,25 +174,25 @@ end
 
 (** Opaque constants (postulates and abstract definitions). *)
 module Opaque = struct
-  (** Origins of the opaque constants, indexed by their identifier. *)
-  let origin = Meta.Dynarray.create ()
+  (** Origins and types of the opaque constants, indexed by their identifier. *)
+  let constants = Meta.Dynarray.create ()
 
   (** Identifiers of opaque constants given by their origin. *)
   let origins : (origin, int) Hashtbl.t = Hashtbl.create 100
 
-  (** Types of opaque constants, indexed by their identifier. *)
-  let types : (int, t Lazy.t) Hashtbl.t = Hashtbl.create 100
-
-  (** Identifier for a new opaque constant. *)
-  let fresh () =
+  (** Identifier for a new opaque constant of given type. *)
+  let fresh (ty : t Lazy.t) =
     let o = Origin.fresh `Opaque in
-    let n = Meta.Dynarray.length origin in
-    Meta.Dynarray.add_last origin o;
+    let n = Meta.Dynarray.length constants in
+    Meta.Dynarray.add_last constants (o, ty);
     Hashtbl.add origins o n;
     n
 
   (** Get the origin of the opaque constant with given identifier. *)
-  let origin n = Meta.Dynarray.get origin n
+  let origin n = fst @@ Meta.Dynarray.get constants n
+
+  (** Get the type of the opaque constant with given identifier. *)
+  let ty n = Lazy.force @@ snd @@ Meta.Dynarray.get constants n
 
   (** Get the identifier of the opaque constant with given origin. *)
   let of_origin o =
@@ -206,34 +204,23 @@ let rec eval (env:environment) : Term.t -> t = function
   | Type n -> Type n
   | IndType (a, l) -> IndType (a, List.map (eval env) l)
   | IndTerm (t,l) -> IndTerm (t, List.map (eval env) l)
-  | IndType_ind (ind, args) -> IndType_ind (ind, List.map (eval env) args, None, [])
+  | IndType_ind (ind, args) -> IndType_ind (ind, List.map (eval env) args, [])
   | Pi (i, c, x, a, b) -> Pi (i, c, eval env a, (x, b, env))
   | Abs (_, x, t) -> Abs (x, t, env)
   | App (t, _, u) -> app (eval env t) (eval env u)
   | Sigma (x, a, t) -> Sigma (eval env a, (x, t, env))
   | Pair (t, u) -> Pair (eval env t, eval env u)
-  | Pair_ind (x, y, t) -> Pair_ind ((x, y, t, env), None, [])
+  | Pair_ind (x, y, t) -> Pair_ind ((x, y, t, env), [])
   | Arr (s, x, a, b) -> Arr (s, eval env a, (x, b, env))
   | Tens (a, b) -> Tens (eval env a, eval env b)
   | TensPair (t, u) -> TensPair (eval env t, eval env u)
-  | Tens_ind (x, y, t) -> Tens_ind ((x, y, t, env), None, [])
+  | Tens_ind (x, y, t) -> Tens_ind ((x, y, t, env), [])
   | Flat t -> Flat (eval env t)
   | Flatten t -> Flatten (eval env t)
-  | Flat_ind (x, t) -> Flat_ind ((x, t, env), None, [])
+  | Flat_ind (x, t) -> Flat_ind ((x, t, env), [])
   | Eq (a, t, u) -> Eq (eval env a, eval env t, eval env u)
   | Refl t -> Refl (eval env t)
-  | J r -> J (eval env r, None, [])
-  | Ann (t, a) ->
-    let a = Some (lazy (eval env a)) in
-    (
-      match eval env t with
-      | Pair_ind (t, _, l) -> Pair_ind (t, a, l)
-      | Tens_ind (t, _, l) -> Tens_ind (t, a, l)
-      | Flat_ind (t, _, l) -> Flat_ind (t, a, l)
-      | IndType_ind (i, t, _, l) -> IndType_ind (i, t, a, l)
-      | J (r, _, l) -> J (r, a, l)
-      | t -> t
-    )
+  | J r -> J (eval env r, [])
   | Var x ->
     (
       match List.assoc_opt x env with
@@ -287,7 +274,7 @@ and app t u =
     (* The argument is only forced when it has to be inspected: otherwise, definitions are kept folded. *)
     match force t with
     | Abs f -> capp f u
-    | IndType_ind (ind, args, a, []) as t ->
+    | IndType_ind (ind, args, []) as t ->
       (
         match ind, args, force u with
         | `Unit, [t], IndTerm (`Unit, []) -> t
@@ -297,17 +284,17 @@ and app t u =
         | `Nat, [_tz;ts], IndTerm (`Succ, [n]) -> apps ts [n; app t n]
         | `List, [tn;_tc], IndTerm (`Nil, []) -> tn
         | `List, [_tn;tc], IndTerm (`Cons, [x; l]) -> apps tc [x; l; app t l]
-        | _ -> IndType_ind (ind, args, a, [u])
+        | _ -> IndType_ind (ind, args, [u])
       )
-    | IndType_ind (ind, t, a, l) -> IndType_ind (ind, t, a, u::l)
-    | Pair_ind (t, a, []) -> (match force u with Pair (u, v) -> capp2 t u v | _ -> Pair_ind (t, a, [u]))
-    | Pair_ind (t, a, l) -> Pair_ind (t, a, u::l)
-    | Tens_ind (t, a, []) -> (match force u with TensPair (u, v) -> capp2 t u v | _ -> Tens_ind (t, a, [u]))
-    | Tens_ind (t, a, l) -> Tens_ind (t, a, u::l)
-    | Flat_ind (t, a, []) -> (match force u with Flatten u -> capp t u | _ -> Flat_ind (t, a, [u]))
-    | Flat_ind (t, a, l) -> Flat_ind (t, a, u::l)
-    | J (r, a, ([_] as l)) -> (match force u with Refl _ -> r | _ -> J (r, a, u::l))
-    | J (r, a, l) -> J (r, a, u::l)
+    | IndType_ind (ind, t, l) -> IndType_ind (ind, t, u::l)
+    | Pair_ind (t, []) -> (match force u with Pair (u, v) -> capp2 t u v | _ -> Pair_ind (t, [u]))
+    | Pair_ind (t, l) -> Pair_ind (t, u::l)
+    | Tens_ind (t, []) -> (match force u with TensPair (u, v) -> capp2 t u v | _ -> Tens_ind (t, [u]))
+    | Tens_ind (t, l) -> Tens_ind (t, u::l)
+    | Flat_ind (t, []) -> (match force u with Flatten u -> capp t u | _ -> Flat_ind (t, [u]))
+    | Flat_ind (t, l) -> Flat_ind (t, u::l)
+    | J (r, ([_] as l)) -> (match force u with Refl _ -> r | _ -> J (r, u::l))
+    | J (r, l) -> J (r, u::l)
     | Var (x, l) -> Var (x, u::l)
     | Meta (m, l) -> Meta (m, u::l)
     | Hole (pos, l) -> Hole (pos, u::l)
@@ -360,11 +347,11 @@ and unblock t =
     | _ -> None
   in
   match t with
-  | Pair_ind (c, ty, l) -> elim (Pair_ind (c, ty, [])) l 0
-  | Tens_ind (c, ty, l) -> elim (Tens_ind (c, ty, [])) l 0
-  | Flat_ind (c, ty, l) -> elim (Flat_ind (c, ty, [])) l 0
-  | IndType_ind (i, a, ty, l) -> elim (IndType_ind (i, a, ty, [])) l 0
-  | J (r, ty, l) -> elim (J (r, ty, [])) l 1
+  | Pair_ind (c, l) -> elim (Pair_ind (c, [])) l 0
+  | Tens_ind (c, l) -> elim (Tens_ind (c, [])) l 0
+  | Flat_ind (c, l) -> elim (Flat_ind (c, [])) l 0
+  | IndType_ind (i, a, l) -> elim (IndType_ind (i, a, [])) l 0
+  | J (r, l) -> elim (J (r, [])) l 1
   | _ -> None
 
 (** Put an interval value in canonical conjunctive normal form: a meet of joins
@@ -372,7 +359,6 @@ and unblock t =
     joins removed. *)
 and interval i =
   (* Atoms are compared through their readback and not directly as values: these contain closures, whose environments depend on how the value was obtained. We do not know the current level, but any level which is greater than those of the variables is suitable (with a smaller one, such as 0, free variables could be confused with bound ones, see test/fail/interval-atoms.batt). *)
-  let canonical a = reify `Erase (max_int / 2) a in
   let compare (k,_) (k',_) = compare k k' in
   let subset c c' = List.for_all (fun a -> List.exists (fun a' -> compare a a' = 0) c') c in
   let rec cnf i : (Term.t * t) list list =
@@ -383,7 +369,7 @@ and interval i =
       let j = cnf j in
       List.concat_map (fun c -> List.map (fun c' -> c @ c') j) (cnf i)
     | Iw (i, j) -> cnf i @ cnf j
-    | a -> [[canonical a, a]]
+    | a -> [[readback ~names:false (max_int / 2) a, a]]
   in
   let clauses = List.map (List.sort_uniq compare) (cnf i) in
   (* Absorption: remove joins containing another one. *)
@@ -403,43 +389,34 @@ and interval i =
   inf @@ List.map sup clauses
 
 (** Reify a value as a term, [k] being the current level: value variables are levels, whereas term variables are de Bruijn indices. *)
-and readback k v : Term.t = reify `Keep k v
-
-(** Same as [readback], but the way variables are named can be chosen:
-    - [`Keep]: bound variables keep their name,
-    - [`Erase]: names of bound variables are erased, so that α-convertible values are reified as the same term,
-    - [`Index f]: bound variables keep their name and the index of the variable of level [i], at level [k], is [f k i],
-    - [`Level f]: variables are named (as opposed to being de Bruijn indices) by applying [f] to their level. *)
-and reify names k v : Term.t =
-  let readback = reify names in
+and readback ?(names=true) k v : Term.t =
+  let readback = readback ~names in
+  let name x = if names then x else "_" in
   (* Binders keep the name of the original variable (Term.to_string takes care of avoiding clashes). *)
-  let bind x k = match names with `Keep | `Index _ -> x | `Erase -> "_" | `Level f -> f k in
   let spine l t = Term.app_spine t (List.map (readback k) l) in
-  (* Eliminators are annotated by their type (which is not relevant when comparing terms). *)
-  let elim ty l t = spine l (match ty, names with None, _ | _, `Erase -> t | Some a, _ -> Term.Ann (t, readback k (Lazy.force a))) in
   match force_meta v with
   | Def (g, l, _) -> spine l @@ Global (g.name, g.id)
   | Type n -> Type n
   | IndType (ind, l) -> IndType (ind, List.map (readback k) l)
-  | IndType_ind (ind, args, ty, l) -> elim ty l @@ IndType_ind (ind, List.map (readback k) args)
+  | IndType_ind (ind, args, l) -> spine l @@ IndType_ind (ind, List.map (readback k) args)
   | IndTerm (t, l) -> IndTerm (t, List.map (readback k) l)
-  | Pi (i, c, a, ((x,_,_) as b)) -> Pi (i, c, bind x k, readback k a, readback (k+1) (capp b (var k)))
-  | Abs ((x,_,_) as f) -> Abs (Explicit, bind x k, readback (k+1) (capp f (var k)))
-  | Sigma (a, ((x,_,_) as b)) -> Sigma (bind x k, readback k a, readback (k+1) (capp b (var k)))
+  | Pi (i, c, a, ((x,_,_) as b)) -> Pi (i, c, name x, readback k a, readback (k+1) (capp b (var k)))
+  | Abs ((x,_,_) as f) -> Abs (Explicit, name x, readback (k+1) (capp f (var k)))
+  | Sigma (a, ((x,_,_) as b)) -> Sigma (name x, readback k a, readback (k+1) (capp b (var k)))
   | Pair (t, u) -> Pair (readback k t, readback k u)
-  | Pair_ind ((x,y,_,_) as t, ty, l) -> elim ty l @@ Pair_ind (bind x k, bind y (k+1), readback (k+2) @@ capp2 t (var k) (var (k+1)))
-  | Arr (s, a, ((x,_,_) as b)) -> Arr (s, bind x k, readback k a, readback (k+1) (capp b (var k)))
+  | Pair_ind ((x,y,_,_) as t, l) -> spine l @@ Pair_ind (name x, name y, readback (k+2) @@ capp2 t (var k) (var (k+1)))
+  | Arr (s, a, ((x,_,_) as b)) -> Arr (s, name x, readback k a, readback (k+1) (capp b (var k)))
   | Tens (a, b) -> Tens (readback k a, readback k b)
   | TensPair (t, u) -> TensPair (readback k t, readback k u)
-  | Tens_ind ((x,y,_,_) as t, ty, l) -> elim ty l @@ Tens_ind (bind x k, bind y (k+1), readback (k+2) @@ capp2 t (var k) (var (k+1)))
+  | Tens_ind ((x,y,_,_) as t, l) -> spine l @@ Tens_ind (name x, name y, readback (k+2) @@ capp2 t (var k) (var (k+1)))
   | Flat a -> Flat (readback k a)
   | Flatten t -> Flatten (readback k t)
-  | Flat_ind ((x,_,_) as t, ty, l) -> elim ty l @@ Flat_ind (bind x k, readback (k+1) (capp t (var k)))
+  | Flat_ind ((x,_,_) as t, l) -> spine l @@ Flat_ind (name x, readback (k+1) (capp t (var k)))
   | Eq (a, t, u) -> Eq (readback k a, readback k t, readback k u)
   | Refl t -> Refl (readback k t)
-  | J (r, ty, l) -> elim ty l @@ J (readback k r)
+  | J (r, l) -> spine l @@ J (readback k r)
   | Meta (m, l) -> spine l @@ Meta (`Generated m.id)
-  | Var (i, l) -> spine l @@ (match names with `Level f -> Var (f i) | `Index f -> Var' (f k i) | _ -> Var' (k - i - 1)) (* convert the level i into an index *)
+  | Var (i, l) -> spine l @@ Var' (k - i - 1) (* convert the level i into an index *)
   | Opaque (n, l) -> spine l @@ Opaque (Some n)
   | Hole (pos, l) -> spine l @@ Hole pos
   | RecordType l -> RecordType (List.map (fun (x, c, a) -> x, c, readback k a) l)

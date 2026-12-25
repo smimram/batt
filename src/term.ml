@@ -70,7 +70,6 @@ type t =
   | Eq of t * t * t
   | Refl of t
   | J of t
-  | Ann of t * t (** an elaborated eliminator along with its type (in particular, its motive) *)
   | Var of var
   | Var' of int (** a variable given de Bruijn index *) (* TODO: it would be much better to have preterms (strings) and terms (de Bruijn) *)
   | Let of qualifier list * string * t * t * t (** local definition, with the qualifiers of the declaration *)
@@ -122,11 +121,7 @@ module Position = struct
   module E = Ephemeron.K1.Make(struct type nonrec t = t let equal = (==) let hash = Hashtbl.hash end)
   let (cache : Pos.t E.t) = E.create 100
   let register t pos = E.add cache t pos
-
-  (** Whether positions are looked up: this is slow and useless for terms which do not come from the source. *)
-  let enabled = ref true
-
-  let find_opt t = if !enabled then E.find_opt cache t else None
+  let find_opt t = E.find_opt cache t
 
   (** Give [u] the position of [t], unless it already has one, and return [u]. *)
   let transfer t u =
@@ -174,7 +169,6 @@ let rec map f t =
     | Eq (a, t, u) -> Eq (map a, map t, map u)
     | Refl t -> Refl (map t)
     | J r -> J (map r)
-    | Ann (t, a) -> Ann (map t, map a)
     | Let (q, x, a, t, u) -> Let (q, x, map a, map t, map u)
     | RecordType l -> RecordType (List.map (fun (x, q, a) -> x, q, map a) l)
     | Record (r, l) -> Record (r, List.map (fun (x, t) -> x, map t) l)
@@ -216,7 +210,6 @@ module FV = struct
     | Eq (a, t, u) -> union (term a) @@ union (term t) (term u)
     | Refl t -> term t
     | J r -> term r
-    | Ann (t, a) -> union (term t) (term a)
     | Var x -> singleton x
     | Var' _ -> assert false
     | Let (_c, x, a, t, u) -> union (term a) @@ union (term t) (remove x (term u))
@@ -324,7 +317,6 @@ let rec to_string ?(vars=[]) ?(ren=[]) t =
   | Eq (_,t,u) -> Printf.sprintf "%s ≡ %s" (to_string t) (to_string u)
   | Refl t -> Printf.sprintf "refl(%s)" (to_string t)
   | J r -> Printf.sprintf "J(%s)" (to_string r)
-  | Ann (t, _) -> to_string t
   | Var x -> Option.value ~default:x @@ List.assoc_opt x ren
   | Var' n when 0 <= n && n < List.length vars && not !Common.de_bruijn -> List.nth vars n
   | Var' n -> Printf.sprintf "x-%d" n

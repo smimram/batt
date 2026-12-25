@@ -28,17 +28,14 @@ type header =
 (** A reference to a global definition or an opaque constant from another module. *)
 type reference = [`Global | `Opaque] * V.origin
 
-(** A cached type: the ones of modules are given by name since they are large. *)
-type ty = [`Type of T.t | `Module of string]
-
 (** A cached module. In terms, identifiers of global definitions and opaque constants are indices in [references]. *)
 type payload =
   {
     references : reference array; (** global definitions and opaque constants referred to *)
-    opaques : ty option list; (** types of the opaque constants created by the module (when they are known) *)
-    globals : (string * T.t * ty option) list; (** global definitions created by the module along with their value and type *)
+    opaques : T.t list; (** types of the opaque constants created by the module *)
+    globals : (string * T.t * T.t) list; (** global definitions created by the module along with their type and value *)
     record : T.t; (** value of the module *)
-    ty : (string * T.qualifier list * ty) list; (** type of the module *)
+    ty : (string * T.qualifier list * [`Type of T.t | `Module of string]) list; (** type of the module: fields which are modules are given by name since their types are large *)
   }
 
 (** Elaborated term of global definitions of modules. Those are closed since they refer to toplevel definitions through [Global] or [Opaque]. *)
@@ -148,24 +145,23 @@ let save ~module_type fname h m (g:V.global) ty =
         | _ -> None
       ) t
   in
-  let save_type a : ty =
-    match List.find_opt (fun (m, _) -> module_type m == a) h.dependencies with
-    | Some (m, _) -> `Module m
-    | None -> `Type (rename @@ V.readback 0 a)
-  in
-  let save_type_opt types id = Option.map (fun a -> save_type (Lazy.force a)) (Hashtbl.find_opt types id) in
-  let opaques = List.init (V.Origin.count `Opaque m) (fun i -> save_type_opt V.Opaque.types (V.Opaque.of_origin (m, i))) in
+  let opaques = List.init (V.Origin.count `Opaque m) (fun i -> rename (V.readback 0 (V.Opaque.ty (V.Opaque.of_origin (m, i))))) in
   let globals =
     V.Meta.Dynarray.to_list V.Global.definitions
     |> List.filter (fun (g':V.global) -> fst g'.origin = m && g'.id <> g.id)
-    |> List.map (fun (g:V.global) -> g.name, rename (Hashtbl.find definitions g.id), save_type_opt V.Global.types g.id)
+    |> List.map (fun (g:V.global) -> g.name, rename (V.readback 0 (Lazy.force g.ty)), rename (Hashtbl.find definitions g.id))
   in
   (* The fields of the module are global definitions or opaque constants, so that its readback is small. *)
   let record = rename @@ V.readback 0 (Lazy.force g.value) in
   let ty =
     match ty with
     | V.RecordType l ->
-      List.map (fun (x, q, a) -> x, q, save_type a) l
+      List.map
+        (fun (x, q, a) ->
+           match List.find_opt (fun (m, _) -> module_type m == a) h.dependencies with
+           | Some (m, _) -> x, q, `Module m
+           | None -> x, q, `Type (rename @@ V.readback 0 a)
+        ) l
     | _ -> assert false
   in
   let references =
@@ -222,20 +218,12 @@ let load ~module_type m (p:payload) =
   Fun.protect ~finally:(fun () -> V.Origin.current := current)
     (fun () ->
        try
-         let load_type = function `Type a -> V.eval [] (import a) | `Module m -> module_type m in
-         (* The types of definitions and constants are often not needed, so that they are only computed on demand. *)
-         let load_type_opt types id = Option.iter (fun a -> Hashtbl.replace types id (lazy (load_type a))) in
-         List.iter (fun a -> load_type_opt V.Opaque.types (V.Opaque.fresh ()) a) p.opaques;
-         List.iter
-           (fun (x, t, a) ->
-              let g = V.Global.fresh x (lazy (V.eval [] (import t))) in
-              load_type_opt V.Global.types g.id a
-           ) p.globals;
-         let g = V.Global.fresh m (lazy (V.eval [] (import p.record))) in
-         let ty = List.map (fun (x, q, a) -> x, q, load_type a) p.ty in
+         let eval t = lazy (V.eval [] (import t)) in
+         List.iter (fun a -> ignore @@ V.Opaque.fresh (eval a)) p.opaques;
+         List.iter (fun (x, a, t) -> ignore @@ V.Global.fresh x (eval a) (eval t)) p.globals;
+         let ty = List.map (fun (x, q, a) -> x, q, match a with `Type a -> V.eval [] (import a) | `Module m -> module_type m) p.ty in
          let ty = V.RecordType ty in
-         Hashtbl.replace V.Global.types g.id (Lazy.from_val ty);
-         g, ty
+         V.Global.fresh m (Lazy.from_val ty) (eval p.record), ty
        with e ->
          (* Make sure that the origins are the expected ones when the module is checked instead. *)
          V.Origin.reset m;

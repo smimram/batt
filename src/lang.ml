@@ -219,7 +219,7 @@ type context = Context.t
 (** Unification problems. *)
 module Unification = struct
   (** Metavariables solved so far, most recent first (used to undo tentative unifications). *)
-  let trail = ref ([] : V.meta list)
+  let trail = ref ([] : (unit -> unit) list)
 
   (** A unification problem. *)
   type t = Pos.t option * int * value * value
@@ -248,7 +248,7 @@ module Unification = struct
     assert (m.value = None);
     let t = V.eval [] t in
     m.value <- Some t;
-    trail := m :: !trail;
+    trail := (fun () -> m.value <- None) :: !trail;
     (* The problems stuck because of the metavariable might be solvable now. We keep them in [waiting] because the metavariable might be unsolved by [restore]. *)
     match Hashtbl.find_opt waiting m.id with
     | Some w -> state := { !state with candidates = IntSet.union w !state.candidates }
@@ -274,8 +274,8 @@ module Unification = struct
 
   (** Metavariable blocking an eliminator (e.g. [?A] in [fst (?A x)]), for a value in weak head normal form. *)
   let blocking : value -> V.meta option = function
-    | Pair_ind (_, _, l) | Tens_ind (_, _, l) | Flat_ind (_, _, l) | IndType_ind (_, _, _, l) -> (match List.rev l with Meta (m, _) :: _ -> Some m | _ -> None)
-    | J (_, _, l) -> (match List.rev l with _ :: Meta (m, _) :: _ -> Some m | _ -> None)
+    | Pair_ind (_, l) | Tens_ind (_, l) | Flat_ind (_, l) | IndType_ind (_, _, l) -> (match List.rev l with Meta (m, _) :: _ -> Some m | _ -> None)
+    | J (_, l) -> (match List.rev l with _ :: Meta (m, _) :: _ -> Some m | _ -> None)
     | _ -> None
 
   (** Whether a metavariable spine contains an unsolved metavariable, which prevents it from being a pattern for now. *)
@@ -336,7 +336,7 @@ module Unification = struct
   let restore (tr, s) =
     incr Stats.backtracks;
     while !trail != tr do
-      (List.hd !trail : V.meta).value <- None;
+      List.hd !trail ();
       trail := List.tl !trail
     done;
     (* The problems which were stuck when saving are stuck again since the metavariables solved since then are not anymore. *)
@@ -373,10 +373,75 @@ let error ?t fmt =
   in
   Printf.ksprintf (fun s -> failwith (pos ^ s)) fmt
 
+(** The level of a universe which is not known yet. *)
+let unknown = max_int
+
+(** Level of the universe of a type (supposed to be well-typed), in a context of level [k], [types] being the types of its variables. The universes which are not known yet are supposed to be of level [bound]. Raises [Unification] when the level cannot be determined. *)
+let level ?(bound=0) k types v =
+  (* We might have to consider variables which are not in the context. *)
+  let extra = ref [] in
+  let fresh a =
+    let x = k + List.length !extra in
+    extra := (x, a) :: !extra;
+    V.var x
+  in
+  (* A variable whose type does not matter. *)
+  let any () = fresh (V.IndType (`Unit, [])) in
+  (* Remove the first arguments of a spine. *)
+  let tail n l = List.filteri (fun i _ -> i < List.length l - n) l in
+  let rec level v =
+    match V.force_meta v with
+    | Def (_, _, u) as v -> (try universe (ty v) with Unification -> level (Lazy.force u))
+    | Type n -> n + 1
+    (* The level of a type defined by elimination is the maximum of those of its branches. *)
+    | IndType_ind (i, t::ts, (_::_ as l)) ->
+      let n = level (V.app_spine t (tail 1 l)) in
+      let args = match i with `Nat -> [any (); fresh (Type n)] | `List -> [any (); any (); fresh (Type n)] | _ -> [] in
+      List.fold_left (fun n t -> max n (level (V.app_spine (V.apps t args) (tail 1 l)))) n ts
+    | IndType (_, l) -> List.fold_left (fun n a -> max n (level a)) 0 l
+    | I -> 0
+    | Flat a | Eq (a, _, _) -> level a
+    | Tens (a, b) -> max (level a) (level b)
+    | Pi (_, _, a, b) | Arr (_, a, b) | Sigma (a, b) -> let l = level a in max l (level (V.capp b (fresh a)))
+    | Meta (m, _) ->
+      let rec codomain a =
+        match V.force a with
+        | Type n when n = unknown ->
+          m.ty <- Type bound;
+          Unification.trail := (fun () -> m.ty <- Type unknown) :: !Unification.trail;
+          bound
+        | Type n -> n
+        | Pi (_, _, _, b) | Arr (_, _, b) -> codomain (V.capp b (V.var 0))
+        | _ -> raise Unification
+      in
+      codomain m.ty
+    | Hole _ -> bound
+    | v -> universe (ty v)
+  and universe a = match V.force a with Type n -> n | _ -> raise Unification
+  (* Type of a neutral value. *)
+  and ty v =
+    let rec app a l =
+      match V.force a, l with
+      | a, [] -> a
+      | (Type _ as a), _ -> a (* recursive call to a family of types *)
+      | (Pi (_, _, _, b) | Arr (_, _, b)), u::l -> app (V.capp b u) l
+      | _ -> raise Unification
+    in
+    match V.force_meta v with
+    | Def (g, l, _) -> app (Lazy.force g.ty) (List.rev l)
+    | Var (x, l) -> app (match List.assoc_opt x !extra with Some a -> a | None -> types x) (List.rev l)
+    | Opaque ((`Postulate n | `Abstract (_, n)), l) -> app (V.Opaque.ty n) (List.rev l)
+    | _ -> raise Unification
+  in
+  level v
+
 (** Unify two values. *)
 let unify ~pos k (t:value) (u:value) =
   incr Stats.unifications;
   if !Common.show_debug then debug "UNIFY %s WITH %s\n%!" (V.to_string k t) (V.to_string k u);
+  (* Whether a toplevel declaration is not available for m, and whether there are some which are available for m' (see test/fail/meta-crisp*.batt). *)
+  let hidden (m:V.meta) t = List.exists (V.same_head t) m.hidden in
+  let more_hidden m (m':V.meta) = List.exists (fun t -> not (hidden m' t)) m.V.hidden in
   (* Make sure that metavariable m applied to spine s equals t. *)
   let solve_meta k m s t =
     if !Common.show_debug then debug "SOLVE %s =? %s\n" (V.to_string k (Meta (m, s))) (V.to_string k t);
@@ -411,20 +476,11 @@ let unify ~pos k (t:value) (u:value) =
         (* The variable at level y in the codomain. *)
         let var y = T.Var' (r.cod - y - 1) in
         let spine l (t:term) = T.app_spine t (List.map (rename r) l) in
-        (* The type is dropped if it cannot be renamed. *)
-        let elim ty l t =
-          spine l @@
-          match ty with
-          | None -> t
-          | Some a ->
-            let s = Unification.save () in
-            try T.Ann (t, rename r (Lazy.force a)) with Unification -> Unification.restore s; t
-        in
         match V.force_meta t with
         | Def (g, l, v) ->
           (* Definitions are closed and thus kept folded, unless their arguments cannot be renamed, in which case we try again with the unfolding. NOTE: we do not perform the occurs check in the body of the definition, which could only contain metavariables created before the definition. *)
           (
-            try spine l @@ Global (g.name, g.id)
+            try if hidden m (V.Def (g, [], v)) then raise Unification; spine l @@ Global (g.name, g.id)
             with Unification -> rename r (Lazy.force v)
           )
         | t ->
@@ -433,7 +489,7 @@ let unify ~pos k (t:value) (u:value) =
         | Meta (m',l) ->
           if m'.id = m.id then (debug "OCCURS\n"; raise Unification); (* Occurs-check. *)
           (
-            try spine l @@ Meta (`Generated m'.id)
+            try if more_hidden m m' then raise Unification; spine l @@ Meta (`Generated m'.id)
             with Unification ->
               (* Pruning: m' is applied to variables some of which cannot be renamed, because m' was
                  created in a context where more variables are available than for m (e.g. a
@@ -449,9 +505,12 @@ let unify ~pos k (t:value) (u:value) =
                      | _ -> raise Unification)
                   l
               in
-              if List.for_all Fun.id keep then raise Unification;
+              if List.for_all Fun.id keep && not (more_hidden m m') then raise Unification;
               let n = List.length l in
-              let m'' = V.Meta.fresh ?pos:m'.pos () in
+              let m'' =
+                let vars = List.filteri (fun i _ -> List.nth keep i) m'.vars in
+                V.Meta.fresh ?pos:m'.pos ~hidden:(m.hidden @ m'.hidden) ~level:m'.level ~types:m'.types ~vars m'.ty
+              in
               let args = List.rev @@ List.filter_map Fun.id @@ List.mapi (fun p b -> if b then Some (T.Var' p) else None) keep in
               let body = T.apps (T.Meta (`Generated m''.id)) args in
               if !Common.show_debug then debug "PRUNE %s\n" (V.Meta.to_string m');
@@ -476,29 +535,29 @@ let unify ~pos k (t:value) (u:value) =
         | Type n -> Type n
         | IndType (i, l) -> IndType (i, List.map (rename r) l)
         | IndTerm (t, l) -> IndTerm (t, List.map (rename r) l)
-        | IndType_ind (i, t, ty, l) -> elim ty l @@ IndType_ind (i, List.map (rename r) t)
+        | IndType_ind (i, t, l) -> spine l @@ IndType_ind (i, List.map (rename r) t)
         | Pair (t, u) -> Pair (rename r t, rename r u)
-        | Pair_ind ((x,y,_,_) as t, ty, l) ->
+        | Pair_ind ((x,y,_,_) as t, l) ->
           let k = r.dom in
           let t = V.capp2 t (V.var k) (V.var (k+1)) in
           let t = rename (lift (lift r)) t in
-          elim ty l @@ Pair_ind (x, y, t)
+          spine l @@ Pair_ind (x, y, t)
         | Tens (a,b) -> Tens (rename r a, rename r b)
         | TensPair (t, u) -> TensPair (rename r t, rename r u)
-        | Tens_ind ((x,y,_,_) as t, ty, l) ->
+        | Tens_ind ((x,y,_,_) as t, l) ->
           let k = r.dom in
           let t = V.capp2 t (V.var k) (V.var (k+1)) in
           let t = rename (lift (lift r)) t in
-          elim ty l @@ Tens_ind (x, y, t)
+          spine l @@ Tens_ind (x, y, t)
         | Eq(a,t,u) -> Eq (rename r a, rename r t, rename r u)
         | Refl t -> Refl (rename r t)
-        | J (t, ty, l) -> elim ty l @@ J (rename r t)
+        | J (t, l) -> spine l @@ J (rename r t)
         | Flat a -> Flat (rename r a)
         | Flatten t -> Flatten (rename r t)
-        | Flat_ind ((x,_,_) as t, ty, l) ->
+        | Flat_ind ((x,_,_) as t, l) ->
           let t = V.capp t (V.var r.dom) in
           let t = rename (lift r) t in
-          elim ty l @@ Flat_ind (x, t)
+          spine l @@ Flat_ind (x, t)
         | Hole (pos, l) -> spine l @@ Hole pos
         | Var (x, l) ->
           (* x is a level in the domain and y a level in the codomain. *)
@@ -514,6 +573,7 @@ let unify ~pos k (t:value) (u:value) =
               raise Unification
           )
         | Opaque (o, l) ->
+          if hidden m (V.Opaque (o, [])) then raise Unification;
           spine l @@ Opaque (Some o)
         | I -> I
         | I0 -> I0
@@ -529,44 +589,39 @@ let unify ~pos k (t:value) (u:value) =
       (* TODO: correctly handle side... *)
       T.abss (List.init r.cod (fun i -> "x" ^ string_of_int i)) t
     in
+    (* The solution has the expected type, excepting that its universe might be too large because of cumulativity (see test/fail/meta-universe*.batt). *)
+    let rec check_level k types a v =
+      match V.force a with
+      | V.Type n when n <> unknown -> if level ~bound:n k types v > n then raise Unification
+      | Pi (_, _, a, b) | Arr (_, a, b) -> check_level (k+1) (fun x -> if x = k then a else types x) (V.capp b (V.var k)) (V.app v (V.var k))
+      | _ -> ()
+    in
+    check_level m.level m.types m.ty (V.app_spine (V.eval [] t) m.vars);
     Unification.set m t
   in
-  (* Definitions are unfolded lazily. When the same definition occurs on both sides, we try to unify the arguments before unfolding it:
-     1. first without unfolding any definition ([flex] mode), as in smalltt,
-     2. then with unfolding, but without solving metavariables ([solve] is false): arguments often only agree after unfolding (e.g. [union-ext (a , r)] and [union-ext3 a b c]), whereas unfolding the definition is costly; we do not solve metavariables there, because the definition might not be injective and we would thus commit to a solution which is not the most general one,
-     3. and finally unfold the definition if this fails. *)
-  let rec unify ?(flex=false) ?(solve=true) k t u =
+  (* We only unify values which have the same type, up to the level of universes, so that the solutions of metavariables are well-typed (see also [solve_meta]). This is not the case for the arguments of stuck eliminators, whose motives might differ: those are compared without solving metavariables ([solve] is false).
+
+     Definitions are unfolded lazily. When the same definition occurs on both sides, we try to unify the arguments before unfolding it: this avoids costly unfoldings, and metavariables could often not be solved anymore if the definition unfolds to a stuck eliminator. NOTE: the definition might not be injective, in which case the solution might not be the most general one. *)
+  let rec unify ?(solve=true) k t u =
     let unfold = function V.Def (_, _, v) -> Lazy.force v | t -> t in
     match V.force_meta t, V.force_meta u with
     | (Def (g, l, _) as t), (Def (g', l', _) as u) when g.id = g'.id && List.length l = List.length l' ->
-      let args ~flex ~solve = List.iter2 (unify ~flex ~solve k) l l' in
-      if flex then args ~flex ~solve else
-        (
-          try
-            if not solve then raise Unification;
-            let s = Unification.save () in
-            try args ~flex:true ~solve
-            with Unification -> Unification.restore s; raise Unification
-          with Unification ->
-            try args ~flex:false ~solve:false
-            with Unification ->
-              if !Common.show_debug then debug "UNFOLD %s\n" g.name;
-              unify ~solve k (unfold t) (unfold u)
-        )
+      let s = Unification.save () in
+      (
+        try List.iter2 (unify ~solve k) l l'
+        with Unification -> Unification.restore s; unify ~solve k (unfold t) (unfold u)
+      )
     (* Metavariables are solved with folded definitions. *)
-    | (Meta _ as t), u | t, (Meta _ as u) -> unify_whnf ~flex ~solve k t u
-    | Def _, _ | _, Def _ when flex ->
-      if !Common.show_debug then debug "FLEX %s VS %s\n" (V.to_string k t) (V.to_string k u);
-      raise Unification
+    | (Meta _ as t), u | t, (Meta _ as u) -> unify_whnf ~solve k t u
     (* Unfold the most recent definition first, since it might unfold to the other one. *)
     | (Def (g, _, _) as t), (Def (g', _, _) as u) ->
       if g.id > g'.id then unify ~solve k (unfold t) u else unify ~solve k t (unfold u)
     | (Def _ as t), u -> unify ~solve k (unfold t) u
     | t, (Def _ as u) -> unify ~solve k t (unfold u)
-    | t, u -> unify_whnf ~flex ~solve k t u
+    | t, u -> unify_whnf ~solve k t u
   (* Unify values in weak head normal form (except for definitions opposite to a metavariable). *)
-  and unify_whnf ~flex ~solve k t u =
-    let unify = unify ~flex ~solve in
+  and unify_whnf ~solve k t u =
+    let unify = unify ~solve in
     (* Values which are not functions: eta-expansion fails for those (they can occur when unifying ill-typed values, e.g. arguments of a definition after a previous argument failed to unify). *)
     let not_function : V.t -> bool = function
       | Type _ | IndType _ | IndTerm _ | Pi _ | Sigma _ | Pair _ | Arr _ | Tens _ | TensPair _ | Flat _ | Flatten _ | Eq _ | Refl _ | RecordType _ | Record _ | I | I0 | I1 | Iv _ | Iw _ -> true
@@ -577,6 +632,13 @@ let unify ~pos k (t:value) (u:value) =
       List.iter2 (unify k) l l'
     in
     match t, u with
+    (* The arguments of stuck eliminators might have different types: do not solve metavariables there (see test/fail/meta-ill-typed.batt). *)
+    | (IndType_ind (_, _, _::_) | Pair_ind (_, _::_) | Tens_ind (_, _::_) | Flat_ind (_, _::_) | J (_, _::_)),
+      (IndType_ind (_, _, _::_) | Pair_ind (_, _::_) | Tens_ind (_, _::_) | Flat_ind (_, _::_) | J (_, _::_)) when solve ->
+      (
+        try unify_whnf ~solve:false k t u
+        with Unification when Unification.blocked t || Unification.blocked u -> Unification.defer pos k t u
+      )
     | Type l, Type l' ->
       if l <> l' then raise Unification
     | IndType (i, l), IndType (i', l') ->
@@ -585,7 +647,7 @@ let unify ~pos k (t:value) (u:value) =
     | IndTerm (t, l), IndTerm (t', l') ->
       if t <> t' then raise Unification;
       spine k l l'
-    | IndType_ind (i, t, _, l), IndType_ind (i', t', _, l') ->
+    | IndType_ind (i, t, l), IndType_ind (i', t', l') ->
       if i <> i' then raise Unification;
       spine k t t'; (* NOTE: this is not a spine but ok *)
       spine k l l'
@@ -619,8 +681,8 @@ let unify ~pos k (t:value) (u:value) =
       unify k a a';
       unify k t t';
       unify k u u'
-    | Pair_ind (t, _, l), Pair_ind (t', _, l')
-    | Tens_ind (t, _, l), Tens_ind (t', _, l') ->
+    | Pair_ind (t, l), Pair_ind (t', l')
+    | Tens_ind (t, l), Tens_ind (t', l') ->
       unify (k+2) (V.capp2 t (V.var k) (V.var (k+1))) (V.capp2 t' (V.var k) (V.var (k+1)));
       spine k l l'
     | Arr (s, a, b), Arr (s', a', b') ->
@@ -629,12 +691,12 @@ let unify ~pos k (t:value) (u:value) =
       unify (k+1) (V.capp b (V.var k)) (V.capp b' (V.var k))
     | Flat a, Flat a' -> unify k a a'
     | Flatten t, Flatten t' -> unify k t t'
-    | Flat_ind (t, _, l), Flat_ind (t', _, l') ->
+    | Flat_ind (t, l), Flat_ind (t', l') ->
       unify (k+1) (V.capp t (V.var k)) (V.capp t' (V.var k));
       spine k l l'
     | Refl t, Refl t' ->
       unify k t t'
-    | J (r, _, l), J (r', _, l') ->
+    | J (r, l), J (r', l') ->
       unify k r r';
       spine k l l'
     | Opaque (o, l), Opaque (o', l') ->
@@ -659,23 +721,23 @@ let unify ~pos k (t:value) (u:value) =
     | t, Meta (m, l) -> solve_meta k m l t
     (* eta-expansion (needs to be after meta-variables, otherwise the spine might contain a pair and not be a pattern *)
     (* only for unapplied eliminators: an applied one is stuck (neutral) and applying it to a pair would only grow its spine, looping forever *)
-    | (Pair_ind (_, _, []) as t), u
-    | t, (Pair_ind (_, _, []) as u) ->
+    | (Pair_ind (_, []) as t), u
+    | t, (Pair_ind (_, []) as u) ->
       if not_function t || not_function u then raise Unification;
       let x = V.var k in
       let y = V.var (k+1) in
       let p = V.Pair (x,y) in
       unify (k+2) (V.app t p) (V.app u p)
     (* The η-rule for functions out of a tensor is not vanilla (it fails in the intended homotopical models). *)
-    | (Tens_ind (_, _, []) as t), u
-    | t, (Tens_ind (_, _, []) as u) when !Common.unsafe_eta ->
+    | (Tens_ind (_, []) as t), u
+    | t, (Tens_ind (_, []) as u) when !Common.unsafe_eta ->
       if not_function t || not_function u then raise Unification;
       let x = V.var k in
       let y = V.var (k+1) in
       let p = V.TensPair (x,y) in
       unify (k+2) (V.app t p) (V.app u p)
     (* The eliminator might compute once the metavariable is solved: postpone. *)
-    | t, u when solve && not flex && (Unification.blocked t || Unification.blocked u) -> Unification.defer pos k t u
+    | t, u when solve && (Unification.blocked t || Unification.blocked u) -> Unification.defer pos k t u
     | t, u ->
       if !Common.show_debug then debug "CLASH %s VS %s \n%!" (V.to_string k t) (V.to_string k u);
       raise Unification
@@ -710,104 +772,6 @@ let unify k env t a b =
   try unify ~pos:(T.Position.find_opt t) k a b
   with Unification -> error ~t "term has type %s but %s expected" (string_of_value k env a) (string_of_value k env b)
 
-(** Solutions of metavariables. Unification does not take types in account, so that we have to check that the solutions have the expected type (see [check_solutions]). *)
-module Solution = struct
-  (** Sets of toplevel declarations, given by the identifier of their global definition or opaque constant. *)
-  module Declarations = Set.Make(struct type t = [`Global | `Opaque] * int let compare = compare end)
-
-  (** The expected type of a metavariable. *)
-  type t =
-    {
-      meta : V.meta; (** the metavariable *)
-      term : term; (** the metavariable applied to the variables it depends on, in [env] *)
-      k : int; (** the level where it was created *)
-      env : V.environment; (** the environment where it was created *)
-      ctx : context; (** the context where it was created *)
-      ty : value option; (** the expected type ([None] means that it should be a type, in any universe) *)
-      normal : Declarations.t; (** the non-crisp toplevel declarations in scope where it was created *)
-      pos : Pos.t option; (** position, only used for errors *)
-      blocked : V.meta option; (** metavariable which has to be solved before the solution can be checked *)
-    }
-
-  (** Non-crisp toplevel declarations currently in scope. The ones of records and modules are forgotten once those are checked: they can then only be accessed as fields, which can be used in crisp positions (records are crisp). *)
-  let normal = ref Declarations.empty
-
-  (** Metavariables whose solution was not checked yet, most recent first. *)
-  let pending = ref ([] : t list)
-
-  (** Whether we are currently checking a solution, as opposed to a term given by the user. Solutions are obtained by reification of values, and are thus normal forms where applications to implicit arguments are explicit, but not marked as such. *)
-  let checking = ref false
-
-  (** Raised when the type of a solution cannot be determined because of a hole or an unsolved metavariable (which is given in this case). *)
-  exception Unknown of V.meta option
-
-  (** Name for the variable at given level in solutions (this cannot be the name of a variable of the user). *)
-  let name k = "#" ^ string_of_int k
-
-  (** Name for a global definition or an opaque constant which is a non-crisp declaration in scope: those have to be considered as variables. *)
-  let name_normal normal o =
-    if not (Declarations.mem o normal) then None else
-      match o with
-      | `Global, id -> Some ("#global" ^ string_of_int id)
-      | `Opaque, id -> Some ("#opaque" ^ string_of_int id)
-
-  (** Reify a value as a solution. *)
-  let reify ?(normal=Declarations.empty) k v =
-    let t = V.reify (`Level name) k v in
-    if Declarations.is_empty normal then t else
-      let var o = Option.map (fun x -> T.Var x) (name_normal normal o) in
-      T.map (function
-          | Global (_, id) -> var (`Global, id)
-          | Opaque (Some (`Postulate id | `Abstract (_, id))) -> var (`Opaque, id)
-          | _ -> None) t
-
-  (** The environment and the context for checking a solution: we only keep the variables it can depend on, which are named as in [reify]. Keeping other ones (in particular, all the toplevel declarations) would be correct but slow. *)
-  let context s =
-    let vars =
-      let rec aux = function
-        | T.App (t, _, Var' i) -> i :: aux t
-        | _ -> []
-      in
-      aux s.term
-    in
-    (* Kept variables with their entry in the original environment, most recent first. *)
-    let kept =
-      let length = List.length s.env in
-      let normal = not (Declarations.is_empty s.normal) in
-      let last = List.fold_left max (-1) vars in
-      let rec aux i = function
-        | (_, v)::env when normal || i <= last ->
-          let x =
-            if List.mem i vars then
-              match V.force v with Var (n, []) -> Some (name n) | _ -> assert false
-            else
-              match v with
-              | V.Def (g, [], _) -> name_normal s.normal (`Global, g.id)
-              | Opaque ((`Postulate id | `Abstract (_, id)), []) -> name_normal s.normal (`Opaque, id)
-              | _ -> None
-          in
-          let l = aux (i+1) env in
-          (match x with Some x -> (length - 1 - i, (x, v)) :: l | None -> l)
-        | _ -> []
-      in
-      aux 0 s.env
-    in
-    let env = List.map snd kept in
-    let entries =
-      let n = List.length kept in
-      List.mapi (fun i (e, (x, _)) -> e, (n - 1 - i, x)) kept
-    in
-    let cenv, benv = s.ctx in
-    let cenv = List.filter_map (fun (_, e, a) -> Option.map (fun (e, x) -> x, e, a) (List.assoc_opt e entries)) cenv in
-    let rec bunch : Bunch.t -> Bunch.t = function
-      | Empty -> Empty
-      | Decl (_, e, a) -> (match List.assoc_opt e entries with Some (e, x) -> Decl (x, e, a) | None -> Empty)
-      | Prod (b, b') -> (match bunch b, bunch b' with Empty, b | b, Empty -> b | b, b' -> Prod (b, b'))
-      | Tens (b, b') -> (match bunch b, bunch b' with Empty, b | b, Empty -> b | b, b' -> Tens (b, b'))
-    in
-    env, (cenv, bunch benv)
-end
-
 (** Metavariables created during elaboration, most recent first: those should all be solved in the end. When an elaboration is discarded (some terms are elaborated twice), this should be set back to its previous value, because the metavariables of the discarded elaboration might never be solved. *)
 let metas = ref ([] : V.meta list)
 
@@ -832,12 +796,26 @@ let check_metas () =
   List.iter (check None) (List.rev !metas);
   if !unsolved <> [] then failwith @@ "unsolved metavariables:\n" ^ String.concat "\n" (List.rev !unsolved)
 
+(** Non-crisp toplevel declarations in scope, with their entry. *)
+let normal = ref ([] : (entry * value) list)
+
+(** Type of the variable of given level. *)
+let types env ctx x =
+  let rec aux e = function
+    | (_, v)::env ->
+      (
+        match if V.force v = V.var x then Context.assoc_opt e ctx else None with
+        | Some a -> a
+        | None -> aux (e-1) env
+      )
+    | [] -> raise Unification
+  in
+  aux (Env.last env) env
+
 (** Generate a fresh metavariable in the context [ctx]: it may only depend on the variables available
     in this context (e.g. only on crisp variables in a crisp context, such as the one of an implicit
     crisp argument {A ∷ U}, see test/fail/crisp-implicit.batt). *)
 let fresh_meta ~ctx ~k ?pos ~ty env =
-  let m = V.Meta.fresh ?pos () in
-  metas := m :: !metas;
   (* Variables are looked up by entry, so that a variable is not mistaken for another one with the
      same name. *)
   let available i = Context.assoc_opt (Env.entry_of_index env i) ctx <> None in
@@ -855,9 +833,10 @@ let fresh_meta ~ctx ~k ?pos ~ty env =
       | _ -> aux seen (i+1) l
   in
   let vars = aux [] 0 env in
-  let t = T.apps (T.Meta (`Generated m.id)) vars in
-  Solution.pending := { meta = m; term = t; k; env; ctx; ty; normal = !Solution.normal; pos; blocked = None } :: !Solution.pending;
-  t
+  let hidden = List.filter_map (fun (e, t) -> if Context.assoc_opt e ctx = None then Some t else None) !normal in
+  let m = V.Meta.fresh ?pos ~hidden ~level:k ~types:(types env ctx) ~vars:(List.rev_map (V.eval env) vars) ty in
+  metas := m :: !metas;
+  T.apps (T.Meta (`Generated m.id)) vars
 
 (** Toplevel environment and context, which contain the builtins. *)
 let toplevel =
@@ -866,7 +845,7 @@ let toplevel =
     let ctx = ref Context.empty in
     let add ?(crispness=T.Crisp) x a t =
       (* Builtins are inlined global definitions, so that they can be referred to directly (and not by looking them up in the environment). *)
-      let g = V.Global.fresh ~inline:true x (Lazy.from_val t) in
+      let g = V.Global.fresh ~inline:true x (Lazy.from_val a) (Lazy.from_val t) in
       env := (x, V.Def (g, [], g.value)) :: !env;
       ctx := Context.ext ~crispness !ctx !env x a
     in
@@ -928,20 +907,6 @@ let let_crispness ~t q =
 let ih_crispness (c:V.crispness) ((_,b):context) : V.crispness =
   if c = Crisp && b = Bunch.Empty then Crisp else Normal
 
-(** Annotate an elaborated eliminator with its type. The variables of values are levels, which we have to convert to indices in [env]. *)
-let annotate k env (t:term) a : term =
-  match t with
-  | Pair_ind _ | Tens_ind _ | Flat_ind _ | IndType_ind _ | J _ ->
-    let index = Array.make k (-1) in
-    let rec fill n i = function
-      | (_, V.Var (l, []))::env when index.(l) < 0 -> index.(l) <- i; if n > 1 then fill (n-1) (i+1) env
-      | _::env -> fill n (i+1) env
-      | [] -> ()
-    in
-    if k > 0 then fill k 0 env;
-    Ann (t, V.reify (`Index (fun k' i -> if i >= k then k' - i - 1 else index.(i) + k' - k)) k a)
-  | t -> t
-
 (** Check that term has given type and elaborate it. Here, [k] is the current level (the number of bound variables, which is the length of [env] minus the number of definitions), values use de Bruijn levels and the elaborated terms use de Bruijn indices in [env]. *)
 let rec check k env ctx (t:term) (a:value) : term =
   if !Common.show_debug then debug "CHECK %s : %s\n%!" (string_of_term env t) (string_of_value k env a);
@@ -951,9 +916,8 @@ let rec check k env ctx (t:term) (a:value) : term =
   let pos = T.Position.find_opt t in
   (* The elaborated term inherits the position of the original one. *)
   T.Position.transfer t0 @@
-  annotate k env (match t, V.force a with
-  | Ann (t, _), a -> check k env ctx t a
-  | Abs (i, x, t), Pi (i', c, a, b) when i = i' || !Solution.checking ->
+  match t, V.force a with
+  | Abs (i, x, t), Pi (i', c, a, b) when i = i' ->
     let xv = V.var k in
     let k = k+1 in
     let env = (x,xv)::env in
@@ -1103,7 +1067,7 @@ let rec check k env ctx (t:term) (a:value) : term =
       match V.force a with
       | IndType (`List, [ea]) -> ea
       | _ ->
-        let ea = V.eval env @@ fresh_meta ~ctx ~k ?pos ~ty:None env in
+        let ea = V.eval env @@ fresh_meta ~ctx ~k ?pos ~ty:(Type unknown) env in
         unify k env t a (IndType (`List, [ea]));
         ea
     in
@@ -1172,7 +1136,10 @@ let rec check k env ctx (t:term) (a:value) : term =
         if cy = Crisp && cp = Normal then error ~t:t0 "the path has to be crisp in order to match on it, since its endpoint is crisp";
         unify_base ~pos k' a a';
         (* Make sure that x does not depend on y, by unifying it with a metavariable applied to the other variables only (otherwise, we could prove axiom K, see test/fail/path-induction-loop.batt). *)
-        let x0 = V.Meta (V.Meta.fresh (), List.init k (fun i -> V.var (k-1-i))) in
+        let x0 =
+          let vars = List.init k (fun i -> V.var (k-1-i)) in
+          V.Meta (V.Meta.fresh ~level:k ~types:(types env ctx) ~vars a, vars)
+        in
         (try unify_base ~pos k' x0 x
          with Unification -> error ~t:t0 "cannot match on a path whose two endpoints depend on the matched variable");
         x0
@@ -1181,26 +1148,19 @@ let rec check k env ctx (t:term) (a:value) : term =
     let c = V.capp (let _, _, p = unpi ~icit:Explicit k @@ V.capp b x in p) (Refl x) in
     let r = check k env ctx r c in
     J r
-  | Opaque None, a ->
+  | Opaque o, a ->
     (* This is before implicit abstraction insertion so that the postulate gets its full type. *)
-    let o = `Postulate (V.Opaque.fresh ()) in
+    let o = match o with Some o -> o | None -> `Postulate (V.Opaque.fresh (Lazy.from_val a)) in
     important "\nPOSTULATE %s %s\n%!" (T.string_of_opaque o) (string_of_value k env a);
     Opaque (Some o)
-  | _, Pi (Implicit, _, _, (x, _, _)) when not !Solution.checking ->
+  | _, Pi (Implicit, _, _, (x, _, _)) ->
     (* Insert implicit abstraction. Its variable is in scope in t (so that implicit binders of the
        signature can be used in the definition), unless it would shadow a variable used in t. *)
     let fv = try T.FV.term t with _ -> T.FV.of_list (List.map fst env) in
     let x = T.fresh_name (fun y -> List.mem_assoc y env && T.FV.mem y fv) x in
     check k env ctx (Abs (Implicit, x, t)) a
   | Meta (`Fresh pos), a ->
-    fresh_meta ~ctx ~k ?pos ~ty:(Some a) env
-  | IndTerm (`Nil, []), IndType (`List, [_]) ->
-    IndTerm (`Nil, [])
-  | IndTerm (`Cons, [x; l]), (IndType (`List, [b]) as a) ->
-    let x = check k env ctx x b in
-    let l = check k env ctx l a in
-    IndTerm (`Cons, [x; l])
-  | Hole _, _ when !Solution.checking -> raise (Solution.Unknown None)
+    fresh_meta ~ctx ~k ?pos ~ty:a env
   | Pi _, Type m
   | Sigma _, Type m
   | Arr _, Type m
@@ -1220,7 +1180,7 @@ let rec check k env ctx (t:term) (a:value) : term =
     (
       match V.force a', V.force a with
       | Type n, Type m when n <= m -> t  (* cumulativity *)
-      | Pi (Implicit, _, _, _), Pi (Explicit, _, _, _) when not !Solution.checking ->
+      | Pi (Implicit, _, _, _), Pi (Explicit, _, _, _) ->
         let pos = T.Position.find_opt t in
         (* The elaboration of t is discarded. *)
         metas := previous_metas;
@@ -1228,7 +1188,7 @@ let rec check k env ctx (t:term) (a:value) : term =
       | _ ->
         try unify k env t0 a' a; t
         with Unification -> error ~t:t0 "%s has type %s but %s expected" (string_of_term env t) (string_of_value k env a') (string_of_value k env a)
-    )) a
+    )
 
 (** Check that a term is a type; returns the elaborated term and its universe level. *)
 and check_type k env ctx a : term * int =
@@ -1268,7 +1228,7 @@ and infer k env ctx (t:term) : term * value =
     let n = check k env ctx n (IndType (`Nat, [])) in
     IndTerm (`Succ, [n]), IndType (`Nat, [])
   | IndTerm (`Nil, []) ->
-    let a = V.eval env @@ fresh_meta ~ctx ~k ?pos:(T.Position.find_opt t) ~ty:None env in
+    let a = V.eval env @@ fresh_meta ~ctx ~k ?pos:(T.Position.find_opt t) ~ty:(Type unknown) env in
     IndTerm (`Nil, []), IndType (`List, [a])
   | IndTerm (`Cons, [x; l]) ->
     let x, a = infer k env ctx x in
@@ -1322,35 +1282,14 @@ and infer k env ctx (t:term) : term * value =
   | Flatten t ->
     let t, a = infer k env (Context.crisp ctx) t in
     Flatten t, Flat a
-  | Eq (Meta (`Fresh pos), t, u) ->
-    (* The type is usually left implicit, in which case its universe is only known once the terms are checked: it is not always the smallest one (e.g. for an equality between types). *)
-    let a = fresh_meta ~ctx ~k ?pos ~ty:None env in
+  | Eq (a, t, u) ->
+    (* The type is usually left implicit, in which case its universe is only known once the terms are checked. *)
+    let a = match a with Meta (`Fresh pos) -> fresh_meta ~ctx ~k ?pos ~ty:(Type unknown) env | _ -> fst @@ check_type k env ctx a in
     let av = V.eval env a in
     let t = check k env ctx t av in
     let u = check k env ctx u av in
-    let s = List.find (fun (s:Solution.t) -> s.term == a) !Solution.pending in
-    let l =
-      match if s.meta.value = None then None else solution_level s with
-      | Some l -> l
-      | None ->
-        (* We do not know the type yet: suppose that it is in the smallest universe. *)
-        Solution.pending := { s with ty = Some (Type 0) } :: !Solution.pending;
-        0
-    in
+    let l = try level k (types env ctx) av with Unification -> error ~t:t0 "could not determine the universe of %s" (string_of_value k env av) in
     Eq (a, t, u), Type l
-  | Eq (a, t, u) ->
-    let a, l = check_type k env ctx a in
-    let t, u =
-      let a = V.eval env a in
-      let t = check k env ctx t a in
-      let u = check k env ctx u a in
-      t, u
-    in
-    Eq (a, t, u), Type l
-  | Ann (e, a) ->
-    let a', _ = check_type k env ctx a in
-    let a = V.eval env a' in
-    check k env ctx e a, a
   | App (t, icit, u) ->
     (
       let rec insert_implicits t a =
@@ -1365,11 +1304,11 @@ and infer k env ctx (t:term) : term * value =
       let t1 = t in
       let previous_metas = !metas in
       let t, a = infer k env ctx t in
-      let t, a = if icit = Explicit && not !Solution.checking then insert_implicits t a else t, a in
+      let t, a = if icit = Explicit then insert_implicits t a else t, a in
       (
         match V.force a with
         | Pi (icit', c, a, b) ->
-          if icit <> icit' && not !Solution.checking then error ~t:t0 "got an implicit argument where an explicit one was expected";
+          if icit <> icit' then error ~t:t0 "got an implicit argument where an explicit one was expected";
           let u = check k env (Context.crisp ~crispness:c ctx) u a in
           App (t, icit, u), V.capp b (V.eval env u)
         | Arr (s, a, b) ->
@@ -1397,35 +1336,17 @@ and infer k env ctx (t:term) : term * value =
       | _ -> Var' (Env.index_of_entry env e)
     ), a
   | Meta (`Fresh pos) ->
-    let a = V.eval env @@ fresh_meta ~ctx ~k ?pos ~ty:None env in
-    let t = fresh_meta ~ctx ~k ?pos ~ty:(Some a) env in
+    let a = V.eval env @@ fresh_meta ~ctx ~k ?pos ~ty:(Type unknown) env in
+    let t = fresh_meta ~ctx ~k ?pos ~ty:a env in
     t, a
-  | Refl t when !Solution.checking ->
-    let t, a = infer k env ctx t in
-    let v = V.eval env t in
-    Refl t, Eq (a, v, v)
-  | Global (x, id) when !Solution.checking ->
-    (
-      match Hashtbl.find_opt V.Global.types id with
-      | Some a -> t, Lazy.force a
-      | None -> error "the type of %s is not known" x
-    )
-  | Opaque (Some ((`Postulate id | `Abstract (_, id)) as o)) when !Solution.checking ->
-    (
-      match Hashtbl.find_opt V.Opaque.types id with
-      | Some a -> t, Lazy.force a
-      | None -> error "the type of %s is not known" (T.string_of_opaque o)
-    )
-  | Meta (`Generated id) when !Solution.checking -> raise (Solution.Unknown (Some (V.Meta.get id)))
-  | Hole _ when !Solution.checking -> raise (Solution.Unknown None)
   | Import m ->
     if List.mem m !importing then error ~t "cyclic import of module %s (%s)" m (String.concat " -> " (List.rev (m :: !importing)));
     let md = import_module ?pos:(T.Position.find_opt t) m in
     T.Global (m, md.global.id), md.ty
   | RecordDecls decls ->
-    let normal = !Solution.normal in
+    let previous_normal = !normal in
     let _,tm,ty = check_decls k env ctx decls in
-    Solution.normal := normal;
+    normal := previous_normal;
     T.Record (`Recursive, tm), V.RecordType ty
   | Let (q, x, a, t, u) ->
     let c = let_crispness ~t:t0 q in
@@ -1467,58 +1388,6 @@ and infer k env ctx (t:term) : term * value =
   (* The elaborated term inherits the position of the original one. *)
   T.Position.transfer t0 t, a
 
-(** Check that the solutions of metavariables found so far have the expected type. This has to be called before considering that a module is correct: unification does not take types in account and could thus solve a metavariable with an ill-typed term (see test/fail/meta-*.batt). *)
-and check_solutions () =
-  solve_deferred ();
-  (* When there are unification problems left, those will be reported by [finalize_unify]. *)
-  if Unification.is_empty () then
-    let solved, unsolved =
-      let solved (m:V.meta) = m.value <> None in
-      List.partition (fun (s:Solution.t) -> solved s.meta && Option.fold ~none:true ~some:solved s.blocked) !Solution.pending
-    in
-    Solution.pending := unsolved;
-    if solved <> [] then
-      (
-        List.iter check_solution (List.rev solved);
-        (* Checking might have solved other metavariables. *)
-        check_solutions ()
-      )
-
-(** Apply a function to the level, the environment, the context and the solution of a metavariable, for checking it. *)
-and with_solution : 'a. Solution.t -> (int -> V.environment -> context -> term -> 'a) -> 'a = fun s f ->
-  let env, ctx = Solution.context s in
-  let t = Solution.reify ~normal:s.normal s.k (V.eval s.env s.term) in
-  let checking = !Solution.checking and enabled = !T.Position.enabled in
-  let previous_metas = !metas in
-  Solution.checking := true;
-  T.Position.enabled := false;
-  (* The elaboration of the solution is discarded. *)
-  Fun.protect ~finally:(fun () -> Solution.checking := checking; T.Position.enabled := enabled; metas := previous_metas)
-    (fun () -> f s.k env ctx t)
-
-(** Universe level of the solution of a metavariable standing for a type, if it can be determined. *)
-and solution_level s =
-  let state = Unification.save () in
-  try Some (with_solution s (fun k env ctx t -> snd @@ check_type k env ctx t))
-  with Solution.Unknown _ | Failure _ -> Unification.restore state; None
-
-(** Check that the solution of a metavariable has the expected type. *)
-and check_solution s =
-  try
-    with_solution s
-      (fun k env ctx t ->
-         match s.ty with
-         | Some a -> ignore @@ check k env ctx t a
-         | None -> ignore @@ check_type k env ctx t
-      )
-  with
-  (* Check again once the metavariable is solved, which might happen when checking other solutions (see test/fail/meta-blocked.batt). *)
-  | Solution.Unknown (Some m) -> Solution.pending := { s with blocked = Some m } :: !Solution.pending
-  | Solution.Unknown None -> ()
-  | Failure e ->
-    let ty = match s.ty with Some a -> Printf.sprintf "of type %s" (string_of_value s.k s.env a) | None -> "standing for a type" in
-    failwith @@ Printf.sprintf "%s: incorrect value %s for an argument %s: %s" (Pos.opt_to_string s.pos) (V.to_string ~vars:(names s.k s.env) s.k (V.eval s.env s.term)) ty e
-
 and check_decls k env ctx (decls:T.decls) =
   let tm = ref [] in
   let ty = ref [] in
@@ -1555,7 +1424,7 @@ and check_decls k env ctx (decls:T.decls) =
         if List.mem T.Abstract q then
           (
             (* The definition is elaborated to a fresh opaque constant so that it does not reduce, including when imported from another module. *)
-            T.Opaque (Some (`Abstract (x, V.Opaque.fresh ())))
+            T.Opaque (Some (`Abstract (x, V.Opaque.fresh (Lazy.from_val a))))
           )
         else
           match t with
@@ -1564,27 +1433,15 @@ and check_decls k env ctx (decls:T.decls) =
           | _ ->
             (* Toplevel definitions are elaborated to global definitions, which are only unfolded when needed. *)
             let env = !env in
-            let g = V.Global.fresh x (lazy (V.eval env t)) in
+            let g = V.Global.fresh x (Lazy.from_val a) (lazy (V.eval env t)) in
             Cache.register g t;
             T.Global (x, g.id)
       in
-      (* Remember the type of toplevel definitions and constants, which is needed in order to check solutions. *)
-      if k = 0 then
-        (
-          let add types o =
-            if not (Hashtbl.mem types (snd o)) then
-              (
-                Hashtbl.add types (snd o) (Lazy.from_val a);
-                if c = Normal then Solution.normal := Solution.Declarations.add o !Solution.normal
-              )
-          in
-          match t with
-          | T.Global (_, id) -> add V.Global.types (`Global, id)
-          | Opaque (Some (`Postulate id | `Abstract (_, id))) -> add V.Opaque.types (`Opaque, id)
-          | _ -> ()
-        );
       tm := (x,t) :: !tm;
-      env := (x, V.eval !env t) :: !env;
+      let v = V.eval !env t in
+      let is_new = match t with Global _ | Opaque _ -> not (List.exists (fun (_, u) -> V.same_head u v) !env) | _ -> false in
+      env := (x, v) :: !env;
+      if c = Normal && is_new then normal := (Env.last !env, v) :: !normal;
       ctx := Context.ext ~crispness:c !ctx !env x a;
       (* Private declarations are kept in the record (later fields might refer to them) but not in its type, so that they cannot be accessed. *)
       (* Shadowed fields are removed from the type: they cannot be accessed anyway, and otherwise modules re-exporting opened modules accumulate them (and [open] declares each of them again). *)
@@ -1664,26 +1521,21 @@ and import_module ?pos m =
                let env, ctx = toplevel () in
                let current = !V.Origin.current in
                let deferred = Unification.suspend () in
-               let normal = !Solution.normal in
                let parent_metas = !metas in
                metas := [];
-               (* The solutions of the importing module are not checked now: they might contain metavariables which are not solved yet, in which case they would be skipped (see test/fail/meta-import.batt). *)
-               let parent_pending = !Solution.pending in
-               Solution.pending := [];
+               let previous_normal = !normal in
+               normal := [];
                V.Origin.current := m;
-               Solution.normal := Solution.Declarations.empty;
-               Fun.protect ~finally:(fun () -> V.Origin.current := current; Solution.normal := normal; Unification.resume deferred)
+               Fun.protect ~finally:(fun () -> normal := previous_normal; V.Origin.current := current; Unification.resume deferred)
                  (fun () ->
                     let _,tm,ty = check_decls 0 env ctx decls in
                     if List.mem_assoc m tm then failwith @@ Printf.sprintf "%s: module %s contains a field %s, this is expected to cause problems" (Pos.opt_to_string pos) m m;
-                    check_solutions ();
-                    Solution.pending := !Solution.pending @ parent_pending;
+                    solve_deferred ();
                     (* When there are unification problems left, those will be reported by [finalize_unify]. *)
                     metas := if Unification.is_empty () then (check_metas (); parent_metas) else !metas @ parent_metas;
                     let record = T.Record (`Recursive, tm) in
-                    let global = V.Global.fresh m (lazy (V.eval env record)) in
                     let ty = V.RecordType ty in
-                    Hashtbl.replace V.Global.types global.id (Lazy.from_val ty);
+                    let global = V.Global.fresh m (Lazy.from_val ty) (lazy (V.eval env record)) in
                     let dependencies = List.rev !dependencies in
                     if !Common.cache then
                       (
@@ -1713,10 +1565,8 @@ let check_decls_toplevel decls =
   (* Forget about what remains of a previous run which failed (this can happen on the webpage). *)
   ignore @@ Unification.suspend ();
   metas := [];
-  Solution.pending := [];
-  Solution.normal := Solution.Declarations.empty;
+  normal := [];
   ignore @@ check_decls 0 env ctx decls;
-  check_solutions ();
   finalize_unify ();
   check_metas ()
 
