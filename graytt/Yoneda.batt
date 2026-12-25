@@ -14,7 +14,7 @@
 -- along the initial segments of f being the cocartesian lift of f (Lift-column.batt), whence
 -- F a ≃ Π^cocart_{x : A} hom a x → F x (yoneda-covariant).
 --
--- Postulates relied on: objectwise-equiv, pushout-up, univalence, truncation, is-set-𝕀.
+-- Postulates relied on: pushout-up, univalence, truncation, is-set-𝕀.
 --
 
 open import Stdlib
@@ -228,8 +228,7 @@ yoneda a F sA sF cF yc =
 -- (yon-hom-conn-cocart). Pointwise, (f_{≤ i})_! g = g ; f_{≤ i} (push-hom-family). If g and f are
 -- the first edges of a 2-simplex σ, then g ; f_{≤ i} is the long edge of the 2-simplex
 -- σ_i := λ y . σ (y₁ , y₁ ∧ y₂ ∧ i) (comp-simplex2-paths), which is χ_σ i. These pointwise paths form
--- an oplax homotopy 𝕀 →ᵣ path (Σ (x : A) . hom b x), hence a path of 1-cells (htpyᵣ→path, oplax
--- funext) from Y ∘ Γ̄_f to the cocartesian lift χ̄_σ (yon-hom-conn-cocart-simplex). Every pair
+-- an oplax homotopy, hence a path of 1-cells (funextᵣ) from Y ∘ Γ̄_f to the cocartesian lift χ̄_σ (yon-hom-conn-cocart-simplex). Every pair
 -- (g , f) is the pair of first edges of a 2-simplex, up to paths (hom-coslice-edges-2,
 -- Simplex-edges.batt).
 --
@@ -265,14 +264,13 @@ yon-hom-conn-cocart-simplex rA a b σ γ₀ γ₁ =
   let Γ : arrᵣ Ea = hom-family-conn a s γ₁ in
   let χ : arrᵣ Eb = fst _ (hom-family-lift sA b σ γ₀) in
   -- pointwise, Y (Γ̄ i) = (s i , g ; s_{≤ i}) = (s i , χ_σ i) = χ̄ i
-  let H : 𝕀 →ᵣ path Eb = λ i .
-    (Y (Γ i) , χ i ,
-     cong {hom b (s i)} {Eb} (λ h . (s i , h))
-       (trans (push-hom-family rA b (conn s i , γ₁ , refl) g)
-         (comp-simplex2-paths sA (λ y . σ ((Simplex2.fst y , Simplex2.fst y 𝕀∧ Simplex2.snd y 𝕀∧ i , tt) , (refl , tt)))
-           γ₀ γ₁))) in
+  let H : (i : 𝕀) →ᵣ Y (Γ i) ≡{Eb} χ i = λ i .
+    cong {hom b (s i)} {Eb} (λ h . (s i , h))
+      (trans (push-hom-family rA b (conn s i , γ₁ , refl) g)
+        (comp-simplex2-paths sA (λ y . σ ((Simplex2.fst y , Simplex2.fst y 𝕀∧ Simplex2.snd y 𝕀∧ i , tt) , (refl , tt)))
+          γ₀ γ₁)) in
   is-cocartesian-cell-path sEb sA (fst (hom-family b))
-    (htpyᵣ→path 𝕀 Eb H) (snd _ (hom-family-lift sA b σ γ₀))
+    (funextᵣ {𝕀} {Eb} {λ i . Y (Γ i)} {χ} H) (snd _ (hom-family-lift sA b σ γ₀))
 
 -- Y sends every connection to a cocartesian 1-cell
 private

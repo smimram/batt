@@ -9,7 +9,7 @@
 -- This file is imported qualified by Fold.batt, so that the square library does not leak into
 -- the files using the dual fold lemma.
 --
--- Postulates: those of the exchange law (objectwise-equiv, univalence, truncation, is-set-𝕀).
+-- Postulates: those of the exchange law (univalence, truncation, is-set-𝕀).
 --
 
 open import Stdlib
