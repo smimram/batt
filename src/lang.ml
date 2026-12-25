@@ -274,8 +274,8 @@ module Unification = struct
 
   (** Metavariable blocking an eliminator (e.g. [?A] in [fst (?A x)]), for a value in weak head normal form. *)
   let blocking : value -> V.meta option = function
-    | Pair_ind (_, l) | Tens_ind (_, l) | Flat_ind (_, l) | IndType_ind (_, _, l) -> (match List.rev l with Meta (m, _) :: _ -> Some m | _ -> None)
-    | J (_, l) -> (match List.rev l with _ :: Meta (m, _) :: _ -> Some m | _ -> None)
+    | Pair_ind (_, _, l) | Tens_ind (_, _, l) | Flat_ind (_, _, l) | IndType_ind (_, _, _, l) -> (match List.rev l with Meta (m, _) :: _ -> Some m | _ -> None)
+    | J (_, _, l) -> (match List.rev l with _ :: Meta (m, _) :: _ -> Some m | _ -> None)
     | _ -> None
 
   (** Whether a metavariable spine contains an unsolved metavariable, which prevents it from being a pattern for now. *)
@@ -411,6 +411,15 @@ let unify ~pos k (t:value) (u:value) =
         (* The variable at level y in the codomain. *)
         let var y = T.Var' (r.cod - y - 1) in
         let spine l (t:term) = T.app_spine t (List.map (rename r) l) in
+        (* The type is dropped if it cannot be renamed. *)
+        let elim ty l t =
+          spine l @@
+          match ty with
+          | None -> t
+          | Some a ->
+            let s = Unification.save () in
+            try T.Ann (t, rename r (Lazy.force a)) with Unification -> Unification.restore s; t
+        in
         match V.force_meta t with
         | Def (g, l, v) ->
           (* Definitions are closed and thus kept folded, unless their arguments cannot be renamed, in which case we try again with the unfolding. NOTE: we do not perform the occurs check in the body of the definition, which could only contain metavariables created before the definition. *)
@@ -467,29 +476,29 @@ let unify ~pos k (t:value) (u:value) =
         | Type n -> Type n
         | IndType (i, l) -> IndType (i, List.map (rename r) l)
         | IndTerm (t, l) -> IndTerm (t, List.map (rename r) l)
-        | IndType_ind (i, t, l) -> spine l @@ IndType_ind (i, List.map (rename r) t)
+        | IndType_ind (i, t, ty, l) -> elim ty l @@ IndType_ind (i, List.map (rename r) t)
         | Pair (t, u) -> Pair (rename r t, rename r u)
-        | Pair_ind ((x,y,_,_) as t, l) ->
+        | Pair_ind ((x,y,_,_) as t, ty, l) ->
           let k = r.dom in
           let t = V.capp2 t (V.var k) (V.var (k+1)) in
           let t = rename (lift (lift r)) t in
-          spine l @@ Pair_ind (x, y, t)
+          elim ty l @@ Pair_ind (x, y, t)
         | Tens (a,b) -> Tens (rename r a, rename r b)
         | TensPair (t, u) -> TensPair (rename r t, rename r u)
-        | Tens_ind ((x,y,_,_) as t, l) ->
+        | Tens_ind ((x,y,_,_) as t, ty, l) ->
           let k = r.dom in
           let t = V.capp2 t (V.var k) (V.var (k+1)) in
           let t = rename (lift (lift r)) t in
-          spine l @@ Tens_ind (x, y, t)
+          elim ty l @@ Tens_ind (x, y, t)
         | Eq(a,t,u) -> Eq (rename r a, rename r t, rename r u)
         | Refl t -> Refl (rename r t)
-        | J (t, l) -> spine l @@ J (rename r t)
+        | J (t, ty, l) -> elim ty l @@ J (rename r t)
         | Flat a -> Flat (rename r a)
         | Flatten t -> Flatten (rename r t)
-        | Flat_ind ((x,_,_) as t, l) ->
+        | Flat_ind ((x,_,_) as t, ty, l) ->
           let t = V.capp t (V.var r.dom) in
           let t = rename (lift r) t in
-          spine l @@ Flat_ind (x, t)
+          elim ty l @@ Flat_ind (x, t)
         | Hole (pos, l) -> spine l @@ Hole pos
         | Var (x, l) ->
           (* x is a level in the domain and y a level in the codomain. *)
@@ -576,7 +585,7 @@ let unify ~pos k (t:value) (u:value) =
     | IndTerm (t, l), IndTerm (t', l') ->
       if t <> t' then raise Unification;
       spine k l l'
-    | IndType_ind (i, t, l), IndType_ind (i', t', l') ->
+    | IndType_ind (i, t, _, l), IndType_ind (i', t', _, l') ->
       if i <> i' then raise Unification;
       spine k t t'; (* NOTE: this is not a spine but ok *)
       spine k l l'
@@ -610,8 +619,8 @@ let unify ~pos k (t:value) (u:value) =
       unify k a a';
       unify k t t';
       unify k u u'
-    | Pair_ind (t, l), Pair_ind (t', l')
-    | Tens_ind (t, l), Tens_ind (t', l') ->
+    | Pair_ind (t, _, l), Pair_ind (t', _, l')
+    | Tens_ind (t, _, l), Tens_ind (t', _, l') ->
       unify (k+2) (V.capp2 t (V.var k) (V.var (k+1))) (V.capp2 t' (V.var k) (V.var (k+1)));
       spine k l l'
     | Arr (s, a, b), Arr (s', a', b') ->
@@ -620,12 +629,12 @@ let unify ~pos k (t:value) (u:value) =
       unify (k+1) (V.capp b (V.var k)) (V.capp b' (V.var k))
     | Flat a, Flat a' -> unify k a a'
     | Flatten t, Flatten t' -> unify k t t'
-    | Flat_ind (t, l), Flat_ind (t', l') ->
+    | Flat_ind (t, _, l), Flat_ind (t', _, l') ->
       unify (k+1) (V.capp t (V.var k)) (V.capp t' (V.var k));
       spine k l l'
     | Refl t, Refl t' ->
       unify k t t'
-    | J (r, l), J (r', l') ->
+    | J (r, _, l), J (r', _, l') ->
       unify k r r';
       spine k l l'
     | Opaque (o, l), Opaque (o', l') ->
@@ -650,16 +659,16 @@ let unify ~pos k (t:value) (u:value) =
     | t, Meta (m, l) -> solve_meta k m l t
     (* eta-expansion (needs to be after meta-variables, otherwise the spine might contain a pair and not be a pattern *)
     (* only for unapplied eliminators: an applied one is stuck (neutral) and applying it to a pair would only grow its spine, looping forever *)
-    | (Pair_ind (_, []) as t), u
-    | t, (Pair_ind (_, []) as u) ->
+    | (Pair_ind (_, _, []) as t), u
+    | t, (Pair_ind (_, _, []) as u) ->
       if not_function t || not_function u then raise Unification;
       let x = V.var k in
       let y = V.var (k+1) in
       let p = V.Pair (x,y) in
       unify (k+2) (V.app t p) (V.app u p)
     (* The η-rule for functions out of a tensor is not vanilla (it fails in the intended homotopical models). *)
-    | (Tens_ind (_, []) as t), u
-    | t, (Tens_ind (_, []) as u) when !Common.unsafe_eta ->
+    | (Tens_ind (_, _, []) as t), u
+    | t, (Tens_ind (_, _, []) as u) when !Common.unsafe_eta ->
       if not_function t || not_function u then raise Unification;
       let x = V.var k in
       let y = V.var (k+1) in
@@ -889,15 +898,23 @@ let let_crispness ~t q =
   if List.exists (fun q -> q <> (T.Crisp : T.qualifier)) q then error ~t "qualifier not supported in let";
   T.crispness_of_qualifiers q
 
-(** Split the context of the application of a term [t] to a term [u], with a lax arrow on given side. *)
-let split_app ?t:t0 ?vars ~env k (s:V.side) t u ctx =
-  match s with
-  | Left -> let ctxu, ctxt = Context.split ?t:t0 ?vars ~env k (FV.term u) (FV.term t) ctx in ctxt, ctxu
-  | Right -> Context.split ?t:t0 ?vars ~env k (FV.term t) (FV.term u) ctx
-
 (** Crispness of the induction hypothesis when eliminating an argument of crispness [c] in context [ctx]. Even when the argument is crisp, the hypothesis is the result of the elimination, which might depend on the non-crisp variables of the context, so that it is only crisp when there are none (otherwise, we could show that every type is discrete, see test/fail/crisp-nat-hypothesis.batt). *)
 let ih_crispness (c:V.crispness) ((_,b):context) : V.crispness =
   if c = Crisp && b = Bunch.Empty then Crisp else Normal
+
+(** Annotate an elaborated eliminator with its type. The variables of values are levels, which we have to convert to indices in [env]. *)
+let annotate k env (t:term) a : term =
+  match t with
+  | Pair_ind _ | Tens_ind _ | Flat_ind _ | IndType_ind _ | J _ ->
+    let index = Array.make k (-1) in
+    let rec fill n i = function
+      | (_, V.Var (l, []))::env when index.(l) < 0 -> index.(l) <- i; if n > 1 then fill (n-1) (i+1) env
+      | _::env -> fill n (i+1) env
+      | [] -> ()
+    in
+    if k > 0 then fill k 0 env;
+    Ann (t, V.reify (`Index (fun k' i -> if i >= k then k' - i - 1 else index.(i) + k' - k)) k a)
+  | t -> t
 
 (** Check that term has given type and elaborate it. Here, [k] is the current level (the number of bound variables, which is the length of [env] minus the number of definitions), values use de Bruijn levels and the elaborated terms use de Bruijn indices in [env]. *)
 let rec check k env ctx (t:term) (a:value) : term =
@@ -908,7 +925,8 @@ let rec check k env ctx (t:term) (a:value) : term =
   let pos = T.Position.find_opt t in
   (* The elaborated term inherits the position of the original one. *)
   T.Position.transfer t0 @@
-  match t, V.force a with
+  annotate k env (match t, V.force a with
+  | Ann (t, _), a -> check k env ctx t a
   | Abs (i, x, t), Pi (i', c, a, b) when i = i' || !Solution.checking ->
     let xv = V.var k in
     let k = k+1 in
@@ -1156,7 +1174,6 @@ let rec check k env ctx (t:term) (a:value) : term =
     let x = check k env ctx x b in
     let l = check k env ctx l a in
     IndTerm (`Cons, [x; l])
-  | App _, a when !Solution.checking && is_elim t -> ignore @@ check_elim k env ctx t (Some a); t
   | Hole _, _ when !Solution.checking -> raise Solution.Unknown
   | Pi _, Type m
   | Sigma _, Type m
@@ -1182,7 +1199,7 @@ let rec check k env ctx (t:term) (a:value) : term =
       | _ ->
         try unify k env t0 a' a; t
         with Unification -> error ~t:t0 "%s has type %s but %s expected" (string_of_term env t) (string_of_value k env a') (string_of_value k env a)
-    )
+    )) a
 
 (** Check that a term is a type; returns the elaborated term and its universe level. *)
 and check_type k env ctx a : term * int =
@@ -1195,15 +1212,6 @@ and check_type k env ctx a : term * int =
     | a, Type l -> a, l
     | _, b -> error ~t:a "%s has type %s by type expected" (T.to_string a) (V.to_string k b)
   *)
-  if !Solution.checking && is_elim a then
-    (* The type of an eliminator can often not be inferred, so that we have to guess its universe. *)
-    let rec aux l =
-      let s = Unification.save () in
-      try check k env ctx a (Type l), l
-      with Failure _ when l < 2 -> Unification.restore s; aux (l+1)
-    in
-    aux 0
-  else
   let a, b = infer k env ctx a in
   match V.force b with
   | Type l -> a, l
@@ -1310,8 +1318,10 @@ and infer k env ctx (t:term) : term * value =
       t, u
     in
     Eq (a, t, u), Type l
-  | App (T.App (J _, _, _), _, _) when !Solution.checking -> t, check_elim k env ctx t None
-  | App ((Pair_ind _ | Tens_ind _ | Flat_ind _ | IndType_ind _), _, _) when !Solution.checking -> t, check_elim k env ctx t None
+  | Ann (e, a) ->
+    let a', _ = check_type k env ctx a in
+    let a = V.eval env a' in
+    check k env ctx e a, a
   | App (t, icit, u) ->
     (
       let rec insert_implicits t a =
@@ -1338,7 +1348,11 @@ and infer k env ctx (t:term) : term * value =
           let u = check k env (Context.crisp ~crispness:c ctx) u a in
           App (t, icit, u), V.capp b (V.eval env u)
         | Arr (s, a, b) ->
-          let ctxt, ctxu = split_app ~t:t0 ~vars:(names k env) ~env k s t1 u ctx in
+          let ctxt, ctxu =
+            match s with
+            | Left -> let ctxu, ctxt = Context.split ~t:t0 ~vars:(names k env) ~env k (FV.term u) (FV.term t1) ctx in ctxt, ctxu
+            | Right -> Context.split ~t:t0 ~vars:(names k env) ~env k (FV.term t1) (FV.term u) ctx
+          in
           let t = check k env ctxt t1 (Arr (s, a, b)) in
           let u = check k env ctxu u a in
           App (t, Explicit, u), V.capp b (V.eval env u)
@@ -1425,134 +1439,6 @@ and infer k env ctx (t:term) : term * value =
   in
   (* The elaborated term inherits the position of the original one. *)
   T.Position.transfer t0 t, a
-
-(** Whether a term is an eliminator applied to at least its argument. *)
-and is_elim : term -> bool = function
-  | App (T.App (J _, _, _), _, _) | App ((Pair_ind _ | Tens_ind _ | Flat_ind _ | IndType_ind _), _, _) -> true
-  | App (t, _, _) -> is_elim t
-  | _ -> false
-
-(** Type of an eliminator applied to its argument, in a solution, given its expected type if there is one. The motive is not recorded in terms and thus has to be guessed. *)
-and check_elim k env ctx (t:term) (a:value option) : value =
-  let attempts l =
-    let rec aux = function
-      | [] -> error "could not find a type for %s" (string_of_term env t)
-      | f::l ->
-        let s = Unification.save () in
-        let pending = !Solution.pending in
-        try f () with Failure _ | Unification -> Unification.restore s; Solution.pending := pending; aux l
-    in
-    aux l
-  in
-  (* Name of a variable, if the term is one. *)
-  let name t = match V.force (V.eval env t) with Var (n, []) -> Solution.name n | _ -> "_" in
-  match t with
-  | App (App (J r, _, y), _, p) ->
-    let _, e = infer k env ctx p in
-    let a0, x =
-      match V.force e with
-      | Eq (a0, x, y') -> unify k env y (V.eval env y) y'; a0, x
-      | _ -> error "identity type expected"
-    in
-    let motive c ny np b () =
-      (* Beware of the case where the motive depends on y but p is not a variable. *)
-      let y0 = "#y" in
-      let e = T.Eq (Solution.reify k a0, Solution.reify k x, Var y0) in
-      let b = T.map (function Var z when z = ny -> Some (T.Var y0) | _ -> None) b in
-      let pi = T.Pi (Explicit, c, y0, Solution.reify k a0, T.Pi (Explicit, c, np, e, b)) in
-      (* Abstracting variables in a type does not necessarily give a type, since the types of other variables might depend on them. *)
-      if ny <> "_" || np <> "_" then ignore @@ check_type k env ctx pi;
-      let ctxc = Context.crisp ~crispness:c ctx in
-      ignore @@ check k env ctxc y a0;
-      ignore @@ infer k env ctxc p;
-      ignore @@ check k env ctx (J r) (V.eval env pi);
-      V.eval ((np, V.eval env p)::(y0, V.eval env y)::env) b
-    in
-    (
-      match a with
-      | Some a ->
-        let b = Solution.reify k a in
-        attempts (List.concat_map (fun c -> [motive c (name y) (name p) b; motive c "_" "_" b]) T.[Normal; Crisp])
-      | None ->
-        let _, b = infer k env ctx r in
-        let b = Solution.reify k b in
-        attempts [motive Normal "_" "_" b; motive Crisp "_" "_" b]
-    )
-  | App (T.App _ as e, _, u) ->
-    (* An eliminator applied to more arguments. *)
-    let a = match a with Some a -> a | None -> error "could not infer the type of %s" (string_of_term env t) in
-    let inferred () =
-      let _, a' = infer k env ctx t in
-      unify k env t a' a
-    in
-    (* When the type of the function cannot be inferred, we suppose that it does not depend on the argument. *)
-    let pi c () =
-      let ctxu = Context.crisp ~crispness:c ctx in
-      let _, au = infer k env ctxu u in
-      ignore @@ check k env ctx e (Pi (Explicit, c, au, ("_", Solution.reify k a, env)))
-    in
-    let arr s () =
-      let ctxe, ctxu = split_app ~env k s e u ctx in
-      let _, au = infer k env ctxu u in
-      ignore @@ check k env ctxe e (Arr (s, au, ("_", Solution.reify k a, env)))
-    in
-    attempts [inferred; pi Normal; pi Crisp; arr Left; arr Right];
-    a
-  | App (e, _, u) ->
-    let _, au = infer k env ctx u in
-    let au = V.force au in
-    (* Try to type the eliminator with codomain [b], depending on the variable [x]. *)
-    let motive x b () =
-      let pi c () =
-        ignore @@ check k env (Context.crisp ~crispness:c ctx) u au;
-        if x <> "_" then ignore @@ check_type k env ctx (Pi (Explicit, c, x, Solution.reify k au, b));
-        ignore @@ check k env ctx e (Pi (Explicit, c, au, (x, b, env)));
-        V.eval ((x, V.eval env u)::env) b
-      in
-      let arr s () =
-        let ctxe, ctxu = split_app ~env k s e u ctx in
-        ignore @@ check k env ctxu u au;
-        if x <> "_" then ignore @@ check_type k env ctx (Arr (s, x, Solution.reify k au, b));
-        ignore @@ check k env ctxe e (Arr (s, au, (x, b, env)));
-        V.eval ((x, V.eval env u)::env) b
-      in
-      attempts [pi Normal; pi Crisp; arr Left; arr Right]
-    in
-    (
-      match a with
-      | Some a ->
-        let b = Solution.reify k a in
-        let x = name u in
-        attempts (if x = "_" then [motive "_" b] else [motive x b; motive "_" b])
-      | None ->
-        (* Infer the type of a branch, in a context extended with given variables. *)
-        let branch l t =
-          let k, env, ctx =
-            List.fold_left
-              (fun (k, env, ctx) (crispness, a) ->
-                 let x = Solution.name k in
-                 let env = (x, V.var k)::env in
-                 k+1, env, Context.ext ~crispness ctx env x (a k)
-              ) (k, env, ctx) l
-          in
-          let _, a = infer k env ctx t in
-          Solution.reify k a
-        in
-        match e, au with
-        | Pair_ind (_, _, t), Sigma (a1, a2) ->
-          let b = branch [Normal, (fun _ -> a1); Normal, (fun k -> V.capp a2 (V.var (k-1)))] t in
-          (* When the type depends on the components, we use the projections of the argument. *)
-          let x, y, z = Solution.name k, Solution.name (k+1), "#z" in
-          let proj i = T.App (Pair_ind (x, y, Var i), Explicit, Var z) in
-          if T.FV.mem x (T.FV.term b) || T.FV.mem y (T.FV.term b) then
-            motive z (T.map (function Var i when i = x || i = y -> Some (proj i) | _ -> None) b) ()
-          else motive "_" b ()
-        | Tens_ind (_, _, t), Tens (a1, a2) -> motive "_" (branch [Normal, (fun _ -> a1); Normal, (fun _ -> a2)] t) ()
-        | Flat_ind (_, t), Flat a -> motive "_" (branch [Crisp, (fun _ -> a)] t) ()
-        | IndType_ind ((`Unit | `Bool | `Nat | `List), t::_), _ -> motive "_" (branch [] t) ()
-        | _ -> error "could not infer the type of %s" (string_of_term env t)
-    )
-  | _ -> assert false
 
 (** Check that the solutions of metavariables found so far have the expected type. This has to be called before considering that a module is correct: unification does not take types in account and could thus solve a metavariable with an ill-typed term (see test/fail/meta-*.batt). *)
 and check_solutions () =

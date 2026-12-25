@@ -31,6 +31,13 @@ path-ind ∷ (x y : A) (p : x ≡ y) (Q : (y : A) → x ≡ y → U) (r : Q x re
   (let j : (y : A) (p : x ≡ y) → Q y p = λ refl . r in P (j y p)) → ⊤
 path-ind x y p Q r q = use q
 
+-- same with a path which is not a variable: the motive cannot be guessed from the expected type
+postulate g ∷ {x y : A} → x ≡ y → x ≡ y
+
+path-ind-app ∷ (x y : A) (p : x ≡ y) (Q : (y : A) → x ≡ y → U) (r : Q x refl) →
+  (let j : (y : A) (p : x ≡ y) → Q y p = λ refl . r in P (j y (g p))) → ⊤
+path-ind-app x y p Q r q = use q
+
 abst ∷ P {A → A} (λ x . x) → ⊤
 abst p = use p
 
