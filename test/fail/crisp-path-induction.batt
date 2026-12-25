@@ -1,0 +1,3 @@
+-- the path has to be crisp when its endpoint is: otherwise, every path between crisp points would be crisp
+crispify ∷ {A ∷ U} {x ∷ A} (y ∷ A) (p : x ≡ y) → ♭ (x ≡ y)
+crispify {A} {x} refl = 𝄫refl

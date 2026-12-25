@@ -115,9 +115,9 @@ edges-tri {X} Θ = tri-shape {X} Θ Simplex3.edge₀₁ Simplex3.edge₁₂ Simp
 -- homotopic shape data give the same triple: by crisp path induction, then the glues are images
 -- of crisp paths in the set Δ³
 private
-tri-shape-path ∷ {X : U} (Θ : simplex 3 →ᵣ X) (path-u ∷ 𝕀 → simplex 3) {path-u' ∷ 𝕀 → simplex 3} (htpy-u : path-u ≡ path-u')
-  (path-v ∷ 𝕀 → simplex 3) {path-v' ∷ 𝕀 → simplex 3} (htpy-v : path-v ≡ path-v') (path-w ∷ 𝕀 → simplex 3)
-    {path-w' ∷ 𝕀 → simplex 3} (htpy-w : path-w ≡ path-w')
+tri-shape-path ∷ {X : U} (Θ : simplex 3 →ᵣ X) (path-u ∷ 𝕀 → simplex 3) {path-u' ∷ 𝕀 → simplex 3} (htpy-u ∷ path-u ≡ path-u')
+  (path-v ∷ 𝕀 → simplex 3) {path-v' ∷ 𝕀 → simplex 3} (htpy-v ∷ path-v ≡ path-v') (path-w ∷ 𝕀 → simplex 3)
+    {path-w' ∷ 𝕀 → simplex 3} (htpy-w ∷ path-w ≡ path-w')
   (glue-uv ∷ path-u 𝕀1 ≡ path-v 𝕀0) (glue-uv' ∷ path-u' 𝕀1 ≡ path-v' 𝕀0) (glue-vw ∷ path-v 𝕀1 ≡ path-w 𝕀0)
     (glue-vw' ∷ path-v' 𝕀1 ≡ path-w' 𝕀0) →
   tri-shape {X} Θ path-u path-v path-w (congᵣ {simplex 3} {X} Θ glue-uv) (congᵣ {simplex 3} {X} Θ glue-vw)
