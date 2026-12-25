@@ -1321,9 +1321,10 @@ and check_decls k env ctx (decls:T.decls) =
           t, a
         | None ->
           let t, a = infer k !env (Context.crisp ~crispness:c !ctx) t in
+          (* The type might contain metavariables which are not in the term (e.g. for [nil]). We skip references to previous declarations, whose type is already registered: this is important for performance because [open] generates one for each field. *)
           (
             match t with
-            | Var' _ | RecordField _ | Global _ | Opaque _ -> () (* the type is the one of a previous declaration *)
+            | Var' _ | RecordField _ | Global _ | Opaque _ -> ()
             | _ -> elaborated := (x, pos, lazy (V.readback k a)) :: !elaborated
           );
           t, a
