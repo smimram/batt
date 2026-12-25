@@ -49,3 +49,4 @@ open import Column-families
 open import Cocart-column
 open import Column-yoneda
 open import Lift-column
+open import Brown-Mosa
