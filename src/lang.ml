@@ -805,7 +805,7 @@ let check_metas () =
           let pos = if m.pos <> None then m.pos else Lazy.force pos in
           unsolved := Printf.sprintf "- %s: %s in the declaration of %s" (Pos.opt_to_string pos) (V.Meta.to_string m) x :: !unsolved
       )
-    | _ -> ignore @@ T.map (fun u -> if u == t then None else (check x pos u; Some u)) t
+    | _ -> T.iter (check x pos) t
   in
   List.iter (fun (x, pos, t) -> check x (lazy pos) (Lazy.force t)) (List.rev !elaborated);
   if !unsolved <> [] then failwith @@ "unsolved metavariables:\n" ^ String.concat "\n" (List.rev !unsolved)

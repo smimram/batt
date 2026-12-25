@@ -177,6 +177,11 @@ let rec map f t =
     | Iv (i, j) -> Iv (map i, map j)
     | Iw (i, j) -> Iw (map i, map j)
 
+(** Apply a function to all the immediate subterms (in an unspecified order). *)
+let iter f t =
+  (* The function is not defined on [t] itself, so that we go exactly one level down. *)
+  ignore @@ map (fun u -> if u == t then None else (f u; Some u)) t
+
 module FV = struct
   include Set.Make(String)
 
