@@ -8,7 +8,7 @@
 --     (hom-family-lift-comp), and every cocartesian 1-cell is some χ̄_σ (hom-family-cocart-cell-ind).
 --   - Pushforward is postcomposition: u_! t = t ; u (push-hom-family).
 --
--- Postulates relied on: fold-lemma, objectwise-equiv, pushout-up, univalence, truncation, is-set-𝕀.
+-- Postulates relied on: fold-lemma, pushout-up, univalence, truncation, is-set-𝕀.
 --
 
 open import Stdlib

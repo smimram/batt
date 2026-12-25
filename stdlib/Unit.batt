@@ -31,10 +31,10 @@ terminal-equiv ∷ {A : U} → (A → ⊤) ≃ ⊤
 terminal-equiv {A} = iso→equiv {A → ⊤} {⊤} (λ _ . tt) (λ _ _ . tt) (λ tt . refl) (λ f . funext-nd (λ _ . tt) f (λ a . ind (λ y . tt ≡ y) refl (f a)))
 
 terminal-equivₗ ∷ {A ∷ U} → (A →ₗ ⊤) ≃ ⊤
-terminal-equivₗ {A} = iso→equiv {A →ₗ ⊤} {⊤} (λ _ . tt) (λ _ _ . tt) (λ tt . refl) (λ f . snd _ (snd _ (funextₗ A ⊤ (λ a . (tt , f a , ind (λ y . tt ≡ y) refl (f a))))))
+terminal-equivₗ {A} = iso→equiv {A →ₗ ⊤} {⊤} (λ _ . tt) (λ _ _ . tt) (λ tt . refl) (λ f . funextₗ (λ a . ind (λ y . tt ≡ y) refl (f a)))
 
 terminal-equivᵣ ∷ {A ∷ U} → (A →ᵣ ⊤) ≃ ⊤
-terminal-equivᵣ {A} = iso→equiv {A ⇁ ⊤} {⊤} (λ _ . tt) (λ _ _ . tt) (λ tt . refl) (λ f . snd _ (snd _ (funextᵣ A ⊤ (λ a . (tt , f a , ind (λ y . tt ≡ y) refl (f a))))))
+terminal-equivᵣ {A} = iso→equiv {A ⇁ ⊤} {⊤} (λ _ . tt) (λ _ _ . tt) (λ tt . refl) (λ f . funextᵣ (λ a . ind (λ y . tt ≡ y) refl (f a)))
 
 ---
 --- The unit type is a proposition

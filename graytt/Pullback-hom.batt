@@ -7,7 +7,7 @@
 -- Proof: by the oplax universal property of pullbacks, after totalising over the endpoints, where
 -- both sides are path-cones.
 --
--- Postulates relied on: objectwise-equiv, univalence, truncation, is-set-𝕀.
+-- Postulates relied on: univalence, truncation, is-set-𝕀.
 --
 
 open import Stdlib
@@ -236,19 +236,14 @@ point-pullback-arr-null-eq ∷ {Y B ∷ U} (r ∷ Y → B) (b ∷ B) (c : arrᵣ
   cong (λ φ . postᵣ {𝕀} {point-pullback {Y} {B} r b} {B} φ c) (point-pullback-null {Y} {B} r b) ≡ point-pullback-arr-null {Y} {B} r b c
 point-pullback-arr-null-eq {Y} {B} r b c =
   let S ∷ U = point-pullback {Y} {B} r b in
-  let ι ∷ S → Y = point-pullback-proj {Y} {B} r b in
-  let f ∷ S → B = λ w . r (ι w) in
+  let f ∷ S → B = λ w . r (point-pullback-proj {Y} {B} r b w) in
   let fc : arrᵣ B = postᵣ {𝕀} {S} {B} f c in
-  let hf : (λ k . b) ≡{arrᵣ B} fc → Htpyᵣ 𝕀 B (λ k . b) fc = happlyᵣ-fib 𝕀 B (λ k . b) fc in
-  let ef : is-equiv hf = is-equiv-happlyᵣ-fib 𝕀 B (λ k . b) fc in
-  let h : Htpyᵣ 𝕀 B (λ k . b) fc = snd (λ u' . Htpyᵣ 𝕀 B (λ k . b) (postᵣ {𝕀} {Y} {B} r u')) (point-pullback→coneᵣ 𝕀 {Y} {B} r b c) in
-  let e1 : hf (cong (λ φ . postᵣ {𝕀} {S} {B} φ c) (point-pullback-null {Y} {B} r b)) ≡ h =
-    trans (happlyᵣ-fib-cong-postᵣ {𝕀} {S} {B} c {λ _ . b} {f} (point-pullback-null {Y} {B} r b))
-      (cong {(w : S) → b ≡ f w} {Htpyᵣ 𝕀 B (λ k . b) fc}
-        (λ d . ((λ k . (b , f (c k) , d (c k))) , refl , refl))
-        (happly-funext-htpy {S} {λ _ . B} (λ _ . b) f (point-pullback-path {Y} {B} r b))) in
-  retraction-inj hf (is-equiv-ret hf ef)
-    (trans e1 (sym (snd (is-section hf) (is-equiv-sec hf ef) h)))
+  let N : (λ _ . b) ≡{S → B} f = point-pullback-null {Y} {B} r b in
+  trans (sym (funext-happlyᵣ {𝕀} {B} {λ k . b} {fc} (cong (λ φ . postᵣ {𝕀} {S} {B} φ c) N)))
+    (cong (funextᵣ {𝕀} {B} {λ k . b} {fc})
+      (trans (happlyᵣ-fib-cong-postᵣ {𝕀} {S} {B} c {λ _ . b} {f} N)
+        (cong {(w : S) → b ≡ f w} {Htpyᵣ 𝕀 B (λ k . b) fc} (λ d . λ k . d (c k))
+          (happly-funext-htpy {S} {λ _ . B} (λ _ . b) f (point-pullback-path {Y} {B} r b)))))
 
 -- the path of the split form of point-pullback-hom→data is that of the cone (at trivial endpoint paths)
 private

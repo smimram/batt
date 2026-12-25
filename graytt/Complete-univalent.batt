@@ -8,7 +8,7 @@
 -- (inverse , f , inverse), with collapsed faces); by completeness this map is constant, so the
 -- isomorphism is an identity, which is univalence by the fundamental theorem of identity types.
 --
--- Postulates relied on: objectwise-equiv, pushout-up, univalence, truncation, is-set-𝕀.
+-- Postulates relied on: pushout-up, univalence, truncation, is-set-𝕀.
 --
 
 open import Stdlib

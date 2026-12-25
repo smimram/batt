@@ -386,14 +386,12 @@ being recorded. Not every element of a tensor is a pure tensor either:
 
 As in the paper, tensors have no definitional η-rule: a function
 `f : A ⨂ B → C` is not definitionally equal to `λ (a ⊗ b) . f (a ⊗ b)` (this
-would fail in the intended homotopical models). For cartesian functions, the
-equality holds pointwise, by matching on the argument. For lax and oplax
-functions, the pointwise equality cannot be stated as a dependent lax function,
-but it can be stated over the tensor of the point and the function, where it is
-proved by matching. Function extensionality (`Funext.funextₗ` and
-`Funext.funextᵣ`, which follow from univalence) then turns it into a path
-(`Tensor.uncurry-curryₗ` and `Tensor.uncurry-curryᵣ`, along with their
-computation on eliminators). The `--unsafe-eta` option makes it definitional.
+would fail in the intended homotopical models). The
+equality holds pointwise, by matching on the argument: for lax and oplax
+functions, it is a dependent lax or oplax function, e.g.
+`λ (a ⊗ b) . refl : (x : A ⨂ B) →ₗ g x ≡ f x`. Function extensionality
+(`Funext.funextₗ` and `Funext.funextᵣ`, which follow from univalence) then turns
+it into a path (`Tensor.uncurry-curryₗ` and `Tensor.uncurry-curryᵣ`). The `--unsafe-eta` option makes it definitional.
 
 ### Lax function types
 
