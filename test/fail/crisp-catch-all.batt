@@ -1,0 +1,4 @@
+-- the variable of a catch-all pattern is not crisp when the argument is not
+flat-nat ∷ (n : ℕ) → ♭ ℕ
+flat-nat zero = 𝄫zero
+flat-nat n = 𝄫n

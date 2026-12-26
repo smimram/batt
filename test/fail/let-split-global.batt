@@ -1,0 +1,6 @@
+-- the non-crisp declaration x cannot be used on both sides of a tensor, even through a let
+postulate A ∷ U
+postulate x : A
+
+t : A ⨂ A
+t = let z : A = x in z ⊗ z
