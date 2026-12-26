@@ -12,6 +12,8 @@ equiv-eq {A} refl = id-equiv A
 
 -- equivalences between large types: this is needed in order to state univalence, because A ≡ B is
 -- not in U when A and B are types
+-- TODO: SECTION, RETRACTION and IS-EQUIV should go away (in favor of section, retraction and
+-- is-equiv) when we properly handle universes
 
 SECTION ∷ {A B : TYPE} → (A → B) → TYPE
 SECTION {A} {B} f = Σ (s : B → A) . (y : B) → f (s y) ≡ y
