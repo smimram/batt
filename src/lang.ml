@@ -145,8 +145,7 @@ module Bunch = struct
       | Prod (b, Empty) -> aux fvl fvr b
       | Decl _ -> failwith @@ Printf.sprintf "trying to split %s as %s / %s" (to_string b) (FV.to_string fvl) (FV.to_string fvr)
       | Prod (b1, b2) ->
-        (* Crisp variables are always available. *)
-        let fv = FV.diff (FV.union fvl fvr) fvc in
+        let fv = FV.union fvl fvr in
         if FV.subset fv (dom b1) then aux fvl fvr b1
         else if FV.subset fv (dom b2) then aux fvl fvr b2
         else failwith @@ Printf.sprintf "cannot split %s as %s / %s" (to_string b) (FV.to_string fvl) (FV.to_string fvr)
