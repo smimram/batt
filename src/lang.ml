@@ -526,42 +526,29 @@ let unify ~pos k (t:value) (u:value) =
     in
     Unification.set m t
   in
-  (* Definitions are unfolded lazily. When the same definition occurs on both sides, we try to unify the arguments before unfolding it:
-     1. first without unfolding any definition ([flex] mode), as in smalltt,
-     2. then with unfolding, but without solving metavariables ([solve] is false): arguments often only agree after unfolding (e.g. [union-ext (a , r)] and [union-ext3 a b c]), whereas unfolding the definition is costly; we do not solve metavariables there, because the definition might not be injective and we would thus commit to a solution which is not the most general one,
-     3. and finally unfold the definition if this fails. *)
-  let rec unify ?(flex=false) ?(solve=true) k t u =
+  (* Unification does not take types in account, so that we should only solve metavariables when unifying values which have the same type. This is not the case for the arguments of stuck eliminators, whose motives might differ: those are compared without solving metavariables ([solve] is false).
+
+     Definitions are unfolded lazily. When the same definition occurs on both sides, we try to unify the arguments before unfolding it: this avoids costly unfoldings, and metavariables could often not be solved anymore if the definition unfolds to a stuck eliminator. NOTE: the definition might not be injective, in which case the solution might not be the most general one. *)
+  let rec unify ?(solve=true) k t u =
     let unfold = function V.Def (_, _, v) -> Lazy.force v | t -> t in
     match V.force_meta t, V.force_meta u with
     | (Def (g, l, _) as t), (Def (g', l', _) as u) when g.id = g'.id && List.length l = List.length l' ->
-      let args ~flex ~solve = List.iter2 (unify ~flex ~solve k) l l' in
-      if flex then args ~flex ~solve else
-        (
-          try
-            if not solve then raise Unification;
-            let s = Unification.save () in
-            try args ~flex:true ~solve
-            with Unification -> Unification.restore s; raise Unification
-          with Unification ->
-            try args ~flex:false ~solve:false
-            with Unification ->
-              if !Common.show_debug then debug "UNFOLD %s\n" g.name;
-              unify ~solve k (unfold t) (unfold u)
-        )
+      let s = Unification.save () in
+      (
+        try List.iter2 (unify ~solve k) l l'
+        with Unification -> Unification.restore s; unify ~solve k (unfold t) (unfold u)
+      )
     (* Metavariables are solved with folded definitions. *)
-    | (Meta _ as t), u | t, (Meta _ as u) -> unify_whnf ~flex ~solve k t u
-    | Def _, _ | _, Def _ when flex ->
-      if !Common.show_debug then debug "FLEX %s VS %s\n" (V.to_string k t) (V.to_string k u);
-      raise Unification
+    | (Meta _ as t), u | t, (Meta _ as u) -> unify_whnf ~solve k t u
     (* Unfold the most recent definition first, since it might unfold to the other one. *)
     | (Def (g, _, _) as t), (Def (g', _, _) as u) ->
       if g.id > g'.id then unify ~solve k (unfold t) u else unify ~solve k t (unfold u)
     | (Def _ as t), u -> unify ~solve k (unfold t) u
     | t, (Def _ as u) -> unify ~solve k t (unfold u)
-    | t, u -> unify_whnf ~flex ~solve k t u
+    | t, u -> unify_whnf ~solve k t u
   (* Unify values in weak head normal form (except for definitions opposite to a metavariable). *)
-  and unify_whnf ~flex ~solve k t u =
-    let unify = unify ~flex ~solve in
+  and unify_whnf ~solve k t u =
+    let unify = unify ~solve in
     (* Values which are not functions: eta-expansion fails for those (they can occur when unifying ill-typed values, e.g. arguments of a definition after a previous argument failed to unify). *)
     let not_function : V.t -> bool = function
       | Type _ | IndType _ | IndTerm _ | Pi _ | Sigma _ | Pair _ | Arr _ | Tens _ | TensPair _ | Flat _ | Flatten _ | Eq _ | Refl _ | RecordType _ | Record _ | I | I0 | I1 | Iv _ | Iw _ -> true
@@ -572,6 +559,12 @@ let unify ~pos k (t:value) (u:value) =
       List.iter2 (unify k) l l'
     in
     match t, u with
+    (* The arguments of stuck eliminators might have different types: do not solve metavariables there (see test/fail/meta-ill-typed.batt). *)
+    | t, u when solve && V.is_applied_eliminator t && V.is_applied_eliminator u ->
+      (
+        try unify_whnf ~solve:false k t u
+        with Unification when Unification.blocked t || Unification.blocked u -> Unification.defer pos k t u
+      )
     | Type l, Type l' ->
       if l <> l' then raise Unification
     | IndType (i, l), IndType (i', l') ->
@@ -642,6 +635,8 @@ let unify ~pos k (t:value) (u:value) =
       if pos <> pos' then raise Unification;
       spine k l l'
     | I, I | I0, I0 | I1, I1 -> ()
+    | (Iv _ | Iw _), _ | _, (Iv _ | Iw _) when interval_le k t u && interval_le k u t -> ()
+    (* The two are not equal yet, but might be if we solve metavariables. *)
     | Iv (i, j), Iv (i', j')
     | Iw (i, j), Iw (i', j') ->
       unify k i i';
@@ -670,10 +665,34 @@ let unify ~pos k (t:value) (u:value) =
       let p = V.TensPair (x,y) in
       unify (k+2) (V.app t p) (V.app u p)
     (* The eliminator might compute once the metavariable is solved: postpone. *)
-    | t, u when solve && not flex && (Unification.blocked t || Unification.blocked u) -> Unification.defer pos k t u
+    | t, u when solve && (Unification.blocked t || Unification.blocked u) -> Unification.defer pos k t u
     | t, u ->
       if !Common.show_debug then debug "CLASH %s VS %s \n%!" (V.to_string k t) (V.to_string k u);
       raise Unification
+  (* Whether [t] is below [u] in the free distributive lattice on atoms (values which are not lattice operations), which are compared up to conversion. *)
+  and interval_le k t u =
+    let equal a b = try unify ~solve:false k a b; true with Unification -> false in
+    (* Proof search in sequent calculus: a sequent l ⊢ r means that the meet of l is below the join of r. We first decompose the values on the left, and then those on the right, accumulating atoms. All the rules are invertible, so that there is no need for backtracking. *)
+    let rec left atoms = function
+      | [] -> right atoms [] [u]
+      | i::l ->
+        match V.force i with
+        | I0 -> true
+        | I1 -> left atoms l
+        | Iw (i, j) -> left atoms (i::j::l)
+        | Iv (i, j) -> left atoms (i::l) && left atoms (j::l)
+        | _ -> left (i::atoms) l
+    and right l atoms = function
+      | [] -> List.exists (fun a -> List.exists (equal a) atoms) l
+      | i::r ->
+        match V.force i with
+        | I1 -> true
+        | I0 -> right l atoms r
+        | Iv (i, j) -> right l atoms (i::j::r)
+        | Iw (i, j) -> right l atoms (i::r) && right l atoms (j::r)
+        | _ -> right l (i::atoms) r
+    in
+    left [] [t]
   in
   unify k t u;
   while Unification.has_solvable () do

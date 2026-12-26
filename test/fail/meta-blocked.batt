@@ -1,0 +1,19 @@
+-- the type of w can only be checked once A is determined, which is done when checking w1: otherwise, we could prove ⊥
+fst ∷ {A B : U} → A × B → A
+fst (x , y) = x
+
+snd ∷ {A B : U} → A × B → B
+snd (x , y) = y
+
+-- not an instance of fst, so that unification does not compare the implicit arguments
+fst1 ∷ ⊤ × ⊤ → ⊤
+fst1 (x , y) = x
+
+postulate pick ∷ (A : U) → ⊤ × ⊤
+postulate z0 ∷ ⊤ × ⊤
+
+get ∷ {A : U} (w : ⊤ × ⊥) → fst {⊤} {⊤} (pick A) ≡{⊤} fst {⊤} {⊥} w → (w1 : ⊤ × A) → fst1 z0 ≡{⊤} fst {⊤} {A} w1 → ⊥
+get w p w1 q = snd w
+
+bot ∷ ⊥
+bot = get _ refl _ refl
