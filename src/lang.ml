@@ -242,6 +242,10 @@ module Context = struct
     | Some a -> Some a
     | None -> List.find_map (fun (_,e',a) -> if e = e' then Some a else None) cenv
 
+  (** Whether variables (given by name, and looked up in the environment [env]) are all crisp. *)
+  let is_crisp ~env fv ((cenv,_):t) =
+    T.FV.for_all (fun x -> match Env.find_opt env x with Some e -> List.exists (fun (_,e',_) -> e = e') cenv | None -> false) fv
+
   (** Split a context so that the left part contains the variables of [fvl] and the right one those of [fvr] (given by name, and looked up in the environment [env]). *)
   let split ?t ?vars ~env k fvl fvr ((cenv,benv):t) =
     let entries fv = T.FV.fold (fun x s -> match Env.find_opt env x with Some e -> Entries.add e s | None -> s) fv Entries.empty in
@@ -913,10 +917,12 @@ let importing = ref ([] : string list)
 (** Dependencies of the module being imported, most recent first. *)
 let dependencies = ref ([] : string list)
 
-(** Crispness of a let with given qualifiers (other qualifiers only make sense for declarations). *)
-let let_crispness ~t q =
-  if List.exists (fun q -> q <> (T.Crisp : T.qualifier)) q then error ~t "qualifier not supported in let";
-  T.crispness_of_qualifiers q
+(** Crispness of a let with given qualifiers (other qualifiers only make sense for declarations), binding a variable to [u]. *)
+let let_crispness ~t env ctx q u : V.crispness =
+  if List.exists (fun q -> q <> (T.Crisp : T.qualifier) && q <> T.Matched) q then error ~t "qualifier not supported in let";
+  (* The matched argument is expressed with the variables bound by the pattern, which are crisp when it is. *)
+  if List.mem T.Matched q then (if Context.is_crisp ~env (FV.term u) ctx then Crisp else Normal)
+  else T.crispness_of_qualifiers q
 
 (** Crispness of the induction hypothesis when eliminating an argument of crispness [c] in context [ctx]. Even when the argument is crisp, the hypothesis is the result of the elimination, which might depend on the non-crisp variables of the context, so that it is only crisp when there are none (otherwise, we could show that every type is discrete, see test/fail/crisp-nat-hypothesis.batt). *)
 let ih_crispness (c:V.crispness) ((_,b):context) : V.crispness =
@@ -968,7 +974,8 @@ let rec check k env ctx (t:term) (a:value) : term =
     let t = check k env ctx t (V.capp b xv) in
     Abs (i, x, t)
   | Let (q, x, a, t, u), b ->
-    let c = let_crispness ~t:t0 q in
+    let c = let_crispness ~t:t0 env ctx q t in
+    let q = T.qualifiers_of_crispness c in
     let a, _level = check_type k env (Context.crisp ~crispness:c ctx) a in
     let av = V.eval env a in
     let t = check k env (Context.crisp ~crispness:c ctx) t av in
@@ -1105,7 +1112,20 @@ let rec check k env ctx (t:term) (a:value) : term =
         unify k env t a (IndType (`List, [ea]));
         ea
     in
-    let tn = check k env ctx tn (V.capp b (IndTerm (`Nil, []))) in
+    let tn =
+      let b = V.capp b (IndTerm (`Nil, [])) in
+      match tn with
+      | Let ([Matched], x, l, t, u) ->
+        (* The branch begins by binding the matched list, which has the type and the crispness of the argument. *)
+        let actx = Context.crisp ~crispness:c ctx in
+        let l, _level = check_type k env actx l in
+        let lv = V.eval env l in
+        unify k env tn lv a;
+        let t = check k env actx t lv in
+        let ctx, env = ext_let ~crispness:c ctx env x l lv t in
+        T.Position.transfer tn @@ T.Let (T.qualifiers_of_crispness c, x, l, t, check k env ctx u b)
+      | _ -> check k env ctx tn b
+    in
     (* The type (x : A) → (l : List A) → C l → C (cons x l) of the step. *)
     let s =
       let env = ["C", V.Abs b; "A", ea] in
@@ -1377,7 +1397,8 @@ and infer k env ctx (t:term) : term * value =
     let _,tm,ty = check_decls k env ctx decls in
     T.Record (`Recursive, tm), V.RecordType ty
   | Let (q, x, a, t, u) ->
-    let c = let_crispness ~t:t0 q in
+    let c = let_crispness ~t:t0 env ctx q t in
+    let q = T.qualifiers_of_crispness c in
     let a, _level = check_type k env (Context.crisp ~crispness:c ctx) a in
     let av = V.eval env a in
     let t = check k env (Context.crisp ~crispness:c ctx) t av in
