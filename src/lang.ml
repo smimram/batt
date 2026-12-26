@@ -556,8 +556,7 @@ let unify ~pos k (t:value) (u:value) =
     in
     match t, u with
     (* The arguments of stuck eliminators might have different types: do not solve metavariables there (see test/fail/meta-ill-typed.batt). *)
-    | (IndType_ind (_, _, _::_) | Pair_ind (_, _::_) | Tens_ind (_, _::_) | Flat_ind (_, _::_) | J (_, _::_)),
-      (IndType_ind (_, _, _::_) | Pair_ind (_, _::_) | Tens_ind (_, _::_) | Flat_ind (_, _::_) | J (_, _::_)) when solve ->
+    | t, u when solve && V.is_applied_eliminator t && V.is_applied_eliminator u ->
       (
         try unify_whnf ~solve:false k t u
         with Unification when Unification.blocked t || Unification.blocked u -> Unification.defer pos k t u

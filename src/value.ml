@@ -426,6 +426,11 @@ and readback k v : Term.t =
 (** String representation of a value at level [k]: [vars] are the names of the variables at levels [k-1], ..., [0]. *)
 let to_string ?vars k v = Term.to_string ?vars @@ readback k v
 
+(** Whether a value (in weak head normal form) is an eliminator applied to at least one argument. Unapplied eliminators are excluded: those are functions, for which we might have η-rules. *)
+let is_applied_eliminator = function
+  | IndType_ind (_, _, l) | Pair_ind (_, l) | Tens_ind (_, l) | Flat_ind (_, l) | J (_, l) -> l <> []
+  | _ -> false
+
 (** Whether two values are the same global definition or opaque constant, or physically equal. *)
 let same_head t u =
   match t, u with
