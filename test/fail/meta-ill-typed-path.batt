@@ -1,0 +1,17 @@
+-- as meta-ill-typed, for paths: path induction applied to the endpoint only (and not to the path) does not determine its motive either
+T ∷ U → bool → U
+T A true = A
+T A false = ⊤
+
+transp ∷ (A : U) (a : A) {y : bool} → true ≡ y → T A y
+transp A a refl = a
+
+-- here, both members have type true ≡ false → ⊤, and unification solves _ : ⊥ with z : ⊤
+ex ∷ (z : ⊤) → Σ (w : ⊥) . transp ⊤ z {false} ≡{true ≡ false → ⊤} transp ⊥ w {false}
+ex z = (_ , refl)
+
+fst ∷ {A : U} {B : A → U} → (Σ (x : A) . B x) → A
+fst (x , y) = x
+
+bot ∷ ⊥
+bot = fst (ex tt)
