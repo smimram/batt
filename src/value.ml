@@ -74,6 +74,7 @@ and meta =
     id : int;
     pos : Pos.t option [@opaque];
     mutable value : t option;
+    hidden : t list; (** the non-crisp toplevel declarations which are not available in the context where the metavariable was created *)
   }
 
 (** A list of arguments: first in the list, last to be applied. *)
@@ -103,8 +104,8 @@ module Meta = struct
   let to_string (m:t) = "?" ^ string_of_int m.id
 
   (** Generate a fresh metavariable. *)
-  let fresh ?pos () =
-    let m : t = { id = Dynarray.length variables; pos; value = None } in
+  let fresh ?pos ?(hidden=[]) () =
+    let m : t = { id = Dynarray.length variables; pos; value = None; hidden } in
     Dynarray.add_last variables m;
     m
 

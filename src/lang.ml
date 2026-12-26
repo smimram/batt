@@ -377,6 +377,9 @@ let error ?t fmt =
 let unify ~pos k (t:value) (u:value) =
   incr Stats.unifications;
   if !Common.show_debug then debug "UNIFY %s WITH %s\n%!" (V.to_string k t) (V.to_string k u);
+  (* Whether a toplevel declaration is not available for m, and whether there are some which are available for m' (see test/fail/meta-crisp*.batt). *)
+  let hidden (m:V.meta) t = List.exists (V.same_head t) m.hidden in
+  let more_hidden m (m':V.meta) = List.exists (fun t -> not (hidden m' t)) m.V.hidden in
   (* Make sure that metavariable m applied to spine s equals t. *)
   let solve_meta k m s t =
     if !Common.show_debug then debug "SOLVE %s =? %s\n" (V.to_string k (Meta (m, s))) (V.to_string k t);
@@ -415,7 +418,7 @@ let unify ~pos k (t:value) (u:value) =
         | Def (g, l, v) ->
           (* Definitions are closed and thus kept folded, unless their arguments cannot be renamed, in which case we try again with the unfolding. NOTE: we do not perform the occurs check in the body of the definition, which could only contain metavariables created before the definition. *)
           (
-            try spine l @@ Global (g.name, g.id)
+            try if hidden m (V.Def (g, [], v)) then raise Unification; spine l @@ Global (g.name, g.id)
             with Unification -> rename r (Lazy.force v)
           )
         | t ->
@@ -424,7 +427,7 @@ let unify ~pos k (t:value) (u:value) =
         | Meta (m',l) ->
           if m'.id = m.id then (debug "OCCURS\n"; raise Unification); (* Occurs-check. *)
           (
-            try spine l @@ Meta (`Generated m'.id)
+            try if more_hidden m m' then raise Unification; spine l @@ Meta (`Generated m'.id)
             with Unification ->
               (* Pruning: m' is applied to variables some of which cannot be renamed, because m' was
                  created in a context where more variables are available than for m (e.g. a
@@ -440,9 +443,9 @@ let unify ~pos k (t:value) (u:value) =
                      | _ -> raise Unification)
                   l
               in
-              if List.for_all Fun.id keep then raise Unification;
+              if List.for_all Fun.id keep && not (more_hidden m m') then raise Unification;
               let n = List.length l in
-              let m'' = V.Meta.fresh ?pos:m'.pos () in
+              let m'' = V.Meta.fresh ?pos:m'.pos ~hidden:(m.hidden @ m'.hidden) () in
               let args = List.rev @@ List.filter_map Fun.id @@ List.mapi (fun p b -> if b then Some (T.Var' p) else None) keep in
               let body = T.apps (T.Meta (`Generated m''.id)) args in
               if !Common.show_debug then debug "PRUNE %s\n" (V.Meta.to_string m');
@@ -505,6 +508,7 @@ let unify ~pos k (t:value) (u:value) =
               raise Unification
           )
         | Opaque (o, l) ->
+          if hidden m (V.Opaque (o, [])) then raise Unification;
           spine l @@ Opaque (Some o)
         | I -> I
         | I0 -> I0
@@ -725,11 +729,15 @@ let check_metas () =
   List.iter (check None) (List.rev !metas);
   if !unsolved <> [] then failwith @@ "unsolved metavariables:\n" ^ String.concat "\n" (List.rev !unsolved)
 
+(** Non-crisp toplevel declarations in scope, with their entry. *)
+let normal = ref ([] : (entry * value) list)
+
 (** Generate a fresh metavariable in the context [ctx]: it may only depend on the variables available
     in this context (e.g. only on crisp variables in a crisp context, such as the one of an implicit
     crisp argument {A ∷ U}, see test/fail/crisp-implicit.batt). *)
 let fresh_meta ~ctx ?pos env =
-  let m = V.Meta.fresh ?pos () in
+  let hidden = List.filter_map (fun (e, t) -> if Context.assoc_opt e ctx = None then Some t else None) !normal in
+  let m = V.Meta.fresh ?pos ~hidden () in
   metas := m :: !metas;
   (* Variables are looked up by entry, so that a variable is not mistaken for another one with the
      same name. *)
@@ -1252,7 +1260,9 @@ and infer k env ctx (t:term) : term * value =
     let md = import_module ?pos:(T.Position.find_opt t) m in
     T.Global (m, md.global.id), md.ty
   | RecordDecls decls ->
+    let previous_normal = !normal in
     let _,tm,ty = check_decls k env ctx decls in
+    normal := previous_normal;
     T.Record (`Recursive, tm), V.RecordType ty
   | Let (q, x, a, t, u) ->
     let c = let_crispness ~t:t0 q in
@@ -1344,7 +1354,10 @@ and check_decls k env ctx (decls:T.decls) =
             T.Global (x, g.id)
       in
       tm := (x,t) :: !tm;
-      env := (x, V.eval !env t) :: !env;
+      let v = V.eval !env t in
+      let is_new = match t with Global _ | Opaque _ -> not (List.exists (fun (_, u) -> V.same_head u v) !env) | _ -> false in
+      env := (x, v) :: !env;
+      if c = Normal && is_new then normal := (Env.last !env, v) :: !normal;
       ctx := Context.ext ~crispness:c !ctx !env x a;
       (* Private declarations are kept in the record (later fields might refer to them) but not in its type, so that they cannot be accessed. *)
       (* Shadowed fields are removed from the type: they cannot be accessed anyway, and otherwise modules re-exporting opened modules accumulate them (and [open] declares each of them again). *)
@@ -1426,8 +1439,10 @@ and import_module ?pos m =
                let deferred = Unification.suspend () in
                let parent_metas = !metas in
                metas := [];
+               let previous_normal = !normal in
+               normal := [];
                V.Origin.current := m;
-               Fun.protect ~finally:(fun () -> V.Origin.current := current; Unification.resume deferred)
+               Fun.protect ~finally:(fun () -> normal := previous_normal; V.Origin.current := current; Unification.resume deferred)
                  (fun () ->
                     let _,tm,ty = check_decls 0 env ctx decls in
                     if List.mem_assoc m tm then failwith @@ Printf.sprintf "%s: module %s contains a field %s, this is expected to cause problems" (Pos.opt_to_string pos) m m;
@@ -1466,6 +1481,7 @@ let check_decls_toplevel decls =
   (* Forget about what remains of a previous run which failed (this can happen on the webpage). *)
   ignore @@ Unification.suspend ();
   metas := [];
+  normal := [];
   ignore @@ check_decls 0 env ctx decls;
   finalize_unify ();
   check_metas ()
