@@ -8,3 +8,12 @@ b : A
 b = a
 t : ⊤
 t = f p
+
+-- the same holds for local aliases
+u : ⊤ → ⊤
+u z = (record
+  c : A
+  c = a
+  v : ⊤
+  v = f p
+end).v

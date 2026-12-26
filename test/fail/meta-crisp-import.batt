@@ -1,0 +1,5 @@
+-- the crisp argument cannot be a non-crisp declaration of an opened module
+open import MetaCrispLib
+
+t : ⊤
+t = f p

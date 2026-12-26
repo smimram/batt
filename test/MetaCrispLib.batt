@@ -1,0 +1,6 @@
+-- Module used by fail/meta-crisp-import.batt to test non-crisp declarations of other modules.
+postulate A ∷ U
+postulate P ∷ A → U
+postulate f ∷ {x ∷ A} → P x → ⊤
+postulate x : A
+postulate p : P x
