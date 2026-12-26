@@ -174,6 +174,10 @@ on their own line(s) just before the signature, and are only
 allowed before a type signature, in modules as well as in `record … end` (where
 `private` and `local` apply to the record instead of the module).
 
+Postulates and abstract definitions are not allowed in records in the scope of
+variables (e.g. in the body of a function), because they are constants and would
+thus be the same for all the values of those variables.
+
 ## Terms
 
 ### Universes
