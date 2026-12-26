@@ -631,7 +631,7 @@ let unify ~pos k (t:value) (u:value) =
       if pos <> pos' then raise Unification;
       spine k l l'
     | I, I | I0, I0 | I1, I1 -> ()
-    | (Iv _ | Iw _), _ | _, (Iv _ | Iw _) when interval_le k [t] [u] && interval_le k [u] [t] -> ()
+    | (Iv _ | Iw _), _ | _, (Iv _ | Iw _) when interval_le k t u && interval_le k u t -> ()
     (* The two are not equal yet, but might be if we solve metavariables. *)
     | Iv (i, j), Iv (i', j')
     | Iw (i, j), Iw (i', j') ->
@@ -665,11 +665,12 @@ let unify ~pos k (t:value) (u:value) =
     | t, u ->
       if !Common.show_debug then debug "CLASH %s VS %s \n%!" (V.to_string k t) (V.to_string k u);
       raise Unification
-  (* Whether the meet of [l] is below the join of [r] in the free distributive lattice on atoms (values which are not lattice operations), which are compared up to conversion. This is proof search in sequent calculus: all the rules are invertible, so that there is no need for backtracking. *)
-  and interval_le k l r =
+  (* Whether [t] is below [u] in the free distributive lattice on atoms (values which are not lattice operations), which are compared up to conversion. *)
+  and interval_le k t u =
     let equal a b = try unify ~solve:false k a b; true with Unification -> false in
+    (* Proof search in sequent calculus: a sequent l ⊢ r means that the meet of l is below the join of r. We first decompose the values on the left, and then those on the right, accumulating atoms. All the rules are invertible, so that there is no need for backtracking. *)
     let rec left atoms = function
-      | [] -> right atoms [] r
+      | [] -> right atoms [] [u]
       | i::l ->
         match V.force i with
         | I0 -> true
@@ -687,7 +688,7 @@ let unify ~pos k (t:value) (u:value) =
         | Iw (i, j) -> right l atoms (i::r) && right l atoms (j::r)
         | _ -> right l (i::atoms) r
     in
-    left [] l
+    left [] [t]
   in
   unify k t u;
   while Unification.has_solvable () do
