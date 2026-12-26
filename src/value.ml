@@ -251,8 +251,8 @@ let rec eval (env:environment) : Term.t -> t = function
   | I -> I
   | I0 -> I0
   | I1 -> I1
-  | Iv (i, j) -> sup (eval env i) (eval env j)
-  | Iw (i, j) -> inf (eval env i) (eval env j)
+  | Iv (i, j) -> interval_sup (eval env i) (eval env j)
+  | Iw (i, j) -> interval_inf (eval env i) (eval env j)
 
 (** Make a variable with given de Bruijn level. *)
 and var k = Var (k, [])
@@ -346,14 +346,14 @@ and unblock t =
   | _ -> None
 
 (** Join and meet of interval values. Only the laws for the constants are applied here, the other ones being handled during conversion (see [interval_le] in lang.ml). *)
-and sup i j =
+and interval_sup i j =
   match force i, force j with
   | I0, _ -> j
   | _, I0 -> i
   | I1, _ | _, I1 -> I1
   | _ -> Iv (i, j)
 
-and inf i j =
+and interval_inf i j =
   match force i, force j with
   | I1, _ -> j
   | _, I1 -> i
