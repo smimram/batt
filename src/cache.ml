@@ -4,7 +4,7 @@ module T = Term
 module V = Value
 
 (** Version of the format of cached files. *)
-let version = "1"
+let version = "2"
 
 (** Cached file for a source file. *)
 let filename fname =
@@ -32,8 +32,8 @@ type reference = [`Global | `Opaque] * V.origin
 type payload =
   {
     references : reference array; (** global definitions and opaque constants referred to *)
-    opaques : int; (** number of opaque constants created by the module *)
-    globals : (string * T.t) list; (** global definitions created by the module along with their value *)
+    opaques : T.t list; (** types of the opaque constants created by the module *)
+    globals : (string * T.t * T.t) list; (** global definitions created by the module along with their type and value *)
     record : T.t; (** value of the module *)
     ty : (string * T.qualifier list * [`Type of T.t | `Module of string]) list; (** type of the module: fields which are modules are given by name since their types are large *)
   }
@@ -145,10 +145,11 @@ let save ~module_type fname h m (g:V.global) ty =
         | _ -> None
       ) t
   in
+  let opaques = List.init (V.Origin.count `Opaque m) (fun i -> rename (V.readback 0 (V.Opaque.ty (V.Opaque.of_origin (m, i))))) in
   let globals =
     V.Meta.Dynarray.to_list V.Global.definitions
     |> List.filter (fun (g':V.global) -> fst g'.origin = m && g'.id <> g.id)
-    |> List.map (fun (g:V.global) -> g.name, rename (Hashtbl.find definitions g.id))
+    |> List.map (fun (g:V.global) -> g.name, rename (V.readback 0 (Lazy.force g.ty)), rename (Hashtbl.find definitions g.id))
   in
   (* The fields of the module are global definitions or opaque constants, so that its readback is small. *)
   let record = rename @@ V.readback 0 (Lazy.force g.value) in
@@ -168,7 +169,7 @@ let save ~module_type fname h m (g:V.global) ty =
     Hashtbl.iter (fun r i -> a.(i) <- r) references;
     a
   in
-  let payload = { references; opaques = V.Origin.count `Opaque m; globals; record; ty } in
+  let payload = { references; opaques; globals; record; ty } in
   (* Write to a temporary file first so that the cached file is never partially written. Its name is unique because multiple processes might be caching the same module at the same time (e.g. when running tests in parallel). *)
   let tmp, oc =
     let prefix = Filename.(remove_extension @@ basename fname) ^ "." in
@@ -192,7 +193,7 @@ let load ~module_type m (p:payload) =
     (fun (k, (m', i)) ->
        if m' = m then
          (
-           let n = match k with `Global -> List.length p.globals + 1 | `Opaque -> p.opaques in
+           let n = match k with `Global -> List.length p.globals + 1 | `Opaque -> List.length p.opaques in
            if i >= n then failwith "invalid reference"
          )
        else
@@ -217,11 +218,12 @@ let load ~module_type m (p:payload) =
   Fun.protect ~finally:(fun () -> V.Origin.current := current)
     (fun () ->
        try
-         for _ = 1 to p.opaques do ignore (V.Opaque.fresh ()) done;
-         List.iter (fun (x, t) -> ignore @@ V.Global.fresh x (lazy (V.eval [] (import t)))) p.globals;
-         let g = V.Global.fresh m (lazy (V.eval [] (import p.record))) in
+         let eval t = lazy (V.eval [] (import t)) in
+         List.iter (fun a -> ignore @@ V.Opaque.fresh (eval a)) p.opaques;
+         List.iter (fun (x, a, t) -> ignore @@ V.Global.fresh x (eval a) (eval t)) p.globals;
          let ty = List.map (fun (x, q, a) -> x, q, match a with `Type a -> V.eval [] (import a) | `Module m -> module_type m) p.ty in
-         g, V.RecordType ty
+         let ty = V.RecordType ty in
+         V.Global.fresh m (Lazy.from_val ty) (eval p.record), ty
        with e ->
          (* Make sure that the origins are the expected ones when the module is checked instead. *)
          V.Origin.reset m;

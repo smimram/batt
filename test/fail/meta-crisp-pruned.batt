@@ -1,0 +1,10 @@
+-- the solution of the crisp argument contains a metavariable which is solved afterward by a non-crisp declaration
+postulate A ∷ U
+postulate P ∷ A × A → U
+postulate Q ∷ A → A → U
+postulate f ∷ {x ∷ A × A} → P x → ⊤
+postulate g ∷ {y : A} (p : P (y , y)) (q : Q y y) → P (y , y)
+postulate a : A
+postulate q : Q a a
+t : ⊤
+t = f (g _ q)

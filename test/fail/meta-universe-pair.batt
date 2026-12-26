@@ -1,0 +1,3 @@
+-- U is not in U, and thus cannot be the first component
+s ∷ Σ (X : U) . (X ≡{TYPE} U)
+s = (_ , refl)

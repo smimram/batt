@@ -1,0 +1,10 @@
+-- a non-crisp alias does not prevent from using a crisp declaration in crisp positions
+postulate A ∷ U
+postulate P ∷ A → U
+postulate f ∷ {x ∷ A} → P x → ⊤
+postulate a ∷ A
+postulate p ∷ P a
+b : A
+b = a
+t : ⊤
+t = f p

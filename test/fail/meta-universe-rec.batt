@@ -1,0 +1,8 @@
+-- the level of a family defined by recursion is the one of all its cases
+pow ∷ ℕ → TYPE
+pow zero = U
+pow (succ n) = ⊤ × rec
+id ∷ {X : U} → X → X
+id x = x
+t ∷ (n : ℕ) → pow (succ n) → pow (succ n)
+t n x = id x

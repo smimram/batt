@@ -1,0 +1,5 @@
+-- U := F x for a family in U
+ap ∷ {A : U} {F : A → U} (x : A) → ((x : A) → F x) → F x
+ap x f = f x
+t ∷ (⊤ → U) → U
+t f = ap tt f
