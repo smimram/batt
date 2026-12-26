@@ -22,3 +22,10 @@ postulate a ∷ 𝕀 → 𝕀
 
 unfold-arg ∷ (i : 𝕀) → a (h i) 𝕀∧ a i ≡ a i
 unfold-arg i = refl
+
+-- units are simplified, so that the implicit argument of p can be found
+postulate P ∷ 𝕀 → U
+postulate p ∷ {i : 𝕀} → P (i 𝕀∨ 𝕀0) → P i
+
+solve-unit ∷ (i : 𝕀) → P i → P i
+solve-unit i x = p x
