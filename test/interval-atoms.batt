@@ -6,3 +6,19 @@ g i = f (λ x . x) 𝕀∧ f (λ y . y)
 
 t ∷ (i : 𝕀) → g i ≡ f (λ x . x)
 t i = refl
+
+-- atoms are compared up to η
+eta ∷ (g : 𝕀 → 𝕀) → f g 𝕀∧ f (λ x . g x) ≡ f g
+eta g = refl
+
+-- atoms are compared up to unfolding of definitions
+h ∷ 𝕀 → 𝕀
+h x = x
+
+unfold ∷ f h 𝕀∧ f (λ x . x) ≡ f h
+unfold = refl
+
+postulate a ∷ 𝕀 → 𝕀
+
+unfold-arg ∷ (i : 𝕀) → a (h i) 𝕀∧ a i ≡ a i
+unfold-arg i = refl

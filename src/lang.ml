@@ -631,6 +631,8 @@ let unify ~pos k (t:value) (u:value) =
       if pos <> pos' then raise Unification;
       spine k l l'
     | I, I | I0, I0 | I1, I1 -> ()
+    | (Iv _ | Iw _), _ | _, (Iv _ | Iw _) when interval_le k [t] [u] && interval_le k [u] [t] -> ()
+    (* The two are not equal yet, but might be if we solve metavariables. *)
     | Iv (i, j), Iv (i', j')
     | Iw (i, j), Iw (i', j') ->
       unify k i i';
@@ -663,6 +665,29 @@ let unify ~pos k (t:value) (u:value) =
     | t, u ->
       if !Common.show_debug then debug "CLASH %s VS %s \n%!" (V.to_string k t) (V.to_string k u);
       raise Unification
+  (* Whether the meet of [l] is below the join of [r] in the free distributive lattice on atoms (values which are not lattice operations), which are compared up to conversion. This is proof search in sequent calculus: all the rules are invertible, so that there is no need for backtracking. *)
+  and interval_le k l r =
+    let equal a b = try unify ~solve:false k a b; true with Unification -> false in
+    let rec left atoms = function
+      | [] -> right atoms [] r
+      | i::l ->
+        match V.force i with
+        | I0 -> true
+        | I1 -> left atoms l
+        | Iw (i, j) -> left atoms (i::j::l)
+        | Iv (i, j) -> left atoms (i::l) && left atoms (j::l)
+        | _ -> left (i::atoms) l
+    and right l atoms = function
+      | [] -> List.exists (fun a -> List.exists (equal a) atoms) l
+      | i::r ->
+        match V.force i with
+        | I1 -> true
+        | I0 -> right l atoms r
+        | Iv (i, j) -> right l atoms (i::j::r)
+        | Iw (i, j) -> right l atoms (i::r) && right l atoms (j::r)
+        | _ -> right l (i::atoms) r
+    in
+    left [] l
   in
   unify k t u;
   while Unification.has_solvable () do
