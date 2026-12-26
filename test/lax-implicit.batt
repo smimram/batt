@@ -1,0 +1,36 @@
+-- Implicit arguments are inserted when applying lax functions.
+idᵣ ∷ {A ∷ U} → A →ᵣ A
+idᵣ a = a
+
+idₗ ∷ {A ∷ U} → A →ₗ A
+idₗ a = a
+
+appᵣ ∷ {A ∷ U} → A → A
+appᵣ a = idᵣ a
+
+appₗ ∷ {A ∷ U} → A → A
+appₗ a = idₗ a
+
+-- in a tensor
+tensᵣ ∷ {A B ∷ U} → A ⨂ B → A ⨂ B
+tensᵣ (a ⊗ b) = idᵣ a ⊗ b
+
+tensₗ ∷ {A B ∷ U} → A ⨂ B → A ⨂ B
+tensₗ (a ⊗ b) = a ⊗ idₗ b
+
+-- multiple implicit arguments, and the context is split between the arguments
+pairᵣ ∷ {A B ∷ U} → A →ᵣ B →ᵣ A ⨂ B
+pairᵣ a b = a ⊗ b
+
+pairₗ ∷ {A B ∷ U} → B →ₗ A →ₗ A ⨂ B
+pairₗ b a = a ⊗ b
+
+repairᵣ ∷ {A B ∷ U} → A ⨂ B → A ⨂ B
+repairᵣ (a ⊗ b) = pairᵣ a b
+
+repairₗ ∷ {A B ∷ U} → A ⨂ B → A ⨂ B
+repairₗ (a ⊗ b) = pairₗ b a
+
+-- a lax function given as argument of a lax function type
+eta ∷ {A ∷ U} → A →ᵣ A
+eta = idᵣ

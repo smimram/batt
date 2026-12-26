@@ -1086,7 +1086,7 @@ let rec check k env ctx (t:term) (a:value) : term =
     (
       match V.force a', V.force a with
       | Type n, Type m when n <= m -> t  (* cumulativity *)
-      | Pi (Implicit, _, _, _), Pi (Explicit, _, _, _) ->
+      | Pi (Implicit, _, _, _), (Pi (Explicit, _, _, _) | Arr _) ->
         let pos = T.Position.find_opt t in
         (* The elaboration of t is discarded. *)
         metas := previous_metas;

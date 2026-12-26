@@ -1,0 +1,6 @@
+-- the argument of a lax function whose implicit arguments are inserted is still separated from the function
+pairᵣ ∷ {A B ∷ U} → A →ᵣ B →ᵣ A ⨂ B
+pairᵣ a b = a ⊗ b
+
+diag ∷ {A ∷ U} → A → A ⨂ A
+diag a = pairᵣ a a
