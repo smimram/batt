@@ -1,6 +1,6 @@
 --
 -- Binary sums, encoded as Σ (b : bool) . (A if b = false, B if b = true).
--- The family is defined with Bool.rec.
+-- The family is defined with Bool.REC.
 -- The cartesian eliminators are primitive. The non-dependent oplax and lax eliminators,
 -- with non-crisp branches, (A →ᵣ C) → (B →ᵣ C) → (A + B →ᵣ C) and its lax counterpart, are derived
 -- at the end of the file from the cartesian one. 
@@ -11,7 +11,7 @@ open import Product
 open import Sigma
 
 sum ∷ Type → Type → Type
-sum A B = Σ (b : bool) . Bool.rec A B b
+sum A B = Σ (b : bool) . Bool.REC A B b
 
 add = sum
 
@@ -23,7 +23,7 @@ inr b = (true , b)
 
 -- dependent eliminator; β holds judgmentally
 ind ∷ {A B : Type} (C : A + B → Type) → ((a : A) → C (inl a)) → ((b : B) → C (inr b)) → (u : A + B) → C u
-ind {A} {B} C l r (b , x) = Bool.ind (λ b . (x : Bool.rec A B b) → C (b , x)) l r b x
+ind {A} {B} C l r (b , x) = Bool.ind (λ b . (x : Bool.REC A B b) → C (b , x)) l r b x
 
 rec ∷ {A B C : Type} → (A → C) → (B → C) → A + B → C
 rec {A} {B} {C} l r = ind {A} {B} (λ _ . C) l r

@@ -290,10 +290,10 @@ is-contr-is-equiv-eq {A} refl = is-contr-prod (is-contr-htpy-id A) (is-contr-htp
 
 is-contr-is-equiv ∷ {A B : U} (f : A → B) → is-equiv f → is-contr (is-equiv f)
 is-contr-is-equiv {A} {B} f e =
-  let k : section (equiv-eq {A} {B}) → is-contr (is-equiv f) = fun (ua , uae) →
+  let k : SECTION (equiv-eq {A} {B}) → is-contr (is-equiv f) = fun (ua , uae) →
     subst {A → B} (fun g → is-contr (is-equiv g)) (cong map-equiv (uae (f , e))) (is-contr-is-equiv-eq (ua (f , e)))
   in
-  k (is-equiv-sec equiv-eq (univalence A B))
+  k (univalence-sec A B)
 
 is-prop-is-equiv ∷ {A B : U} (f : A → B) → is-prop (is-equiv f)
 is-prop-is-equiv f e e' = is-contr→is-prop (is-contr-is-equiv f e) e e'

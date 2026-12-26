@@ -1,4 +1,4 @@
-Vec ∷ {A : Type} → A → Type
+Vec ∷ {A : TYPE} → A → Type
 Vec = ?
 
 x ∷ Vec bool
