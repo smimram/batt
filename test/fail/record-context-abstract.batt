@@ -1,0 +1,21 @@
+-- abstract definitions and postulates cannot depend on the variables of the context, because the
+-- constant would be the same for all their instances: here, we could prove ⊥
+open import Equality
+import Bool
+
+f ∷ (x : bool) → Σ (y : bool) . y ≡ x
+f x =
+  let r : (Σ (y : bool) . y ≡ x) = (record
+    abstract p : Σ (y : bool) . y ≡ x
+    p = (x , refl)
+  end).p in
+  r
+
+fst-bool ∷ (x : bool) → (Σ (y : bool) . y ≡ x) → bool
+fst-bool x (y , p) = y
+
+snd-bool ∷ (x : bool) (z : Σ (y : bool) . y ≡ x) → fst-bool x z ≡ x
+snd-bool x (y , p) = p
+
+false-true ∷ false ≡ true
+false-true = trans (sym (snd-bool false (f false))) (snd-bool true (f true))

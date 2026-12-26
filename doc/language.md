@@ -87,10 +87,11 @@ id : {A : U} → A → A
 id x = x
 ```
 
-The signature uses `:` for a _normal_ definition or `∷` for a _crisp_ one.
-Only crisp definitions can be used in crisp positions (under `♭`, `𝄫`, or as a
-crisp argument, see [Crisp variables](#crisp-variables-and-the-flat-modality)).
-Most of the standard library is declared crisp.
+The signature can also be written with `∷` instead of `:`. The two are equivalent
+because declarations do not depend on any variable: they are always _crisp_ and
+can thus be used in crisp positions (under `♭`, `𝄫`, or as a crisp argument, see
+[Crisp variables](#crisp-variables-and-the-flat-modality)). The difference only
+matters for the fields of a `record … end` in the scope of non-crisp variables.
 
 The arguments on the left of `=` are patterns (see
 [Pattern matching](#pattern-matching)). The same name can be redefined: the
@@ -173,6 +174,10 @@ opened. Qualifiers can be combined (e.g. `private abstract f : A`), may be put
 on their own line(s) just before the signature, and are only
 allowed before a type signature, in modules as well as in `record … end` (where
 `private` and `local` apply to the record instead of the module).
+
+Postulates and abstract definitions are not allowed in records in the scope of
+variables (e.g. in the body of a function), because they are constants and would
+thus be the same for all the values of those variables.
 
 ## Terms
 

@@ -1,0 +1,9 @@
+-- same as record-context-abstract.batt with a postulate
+f ∷ (x : bool) → ⊤
+f x =
+  let r : ⊤ = (record
+    postulate p : x ≡ x
+    q : ⊤
+    q = tt
+  end).q in
+  r
