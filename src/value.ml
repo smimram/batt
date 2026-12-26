@@ -251,8 +251,8 @@ let rec eval (env:environment) : Term.t -> t = function
   | I -> I
   | I0 -> I0
   | I1 -> I1
-  | Iv (i, j) -> interval @@ Iv (eval env i, eval env j)
-  | Iw (i, j) -> interval @@ Iw (eval env i, eval env j)
+  | Iv (i, j) -> interval_sup (eval env i) (eval env j)
+  | Iw (i, j) -> interval_inf (eval env i) (eval env j)
 
 (** Make a variable with given de Bruijn level. *)
 and var k = Var (k, [])
@@ -345,39 +345,20 @@ and unblock t =
   | J (r, l) -> elim (J (r, [])) l 1
   | _ -> None
 
-(** Put an interval value in canonical conjunctive normal form: a meet of joins
-    of atoms, with atoms sorted and deduplicated in each join, and absorbed
-    joins removed. *)
-and interval i =
-  (* Atoms are compared through their readback (at level 0, which is enough for a canonical form) and not directly as values: these contain closures, whose environments depend on how the value was obtained. *)
-  let compare (k,_) (k',_) = compare k k' in
-  let subset c c' = List.for_all (fun a -> List.exists (fun a' -> compare a a' = 0) c') c in
-  let rec cnf i : (Term.t * t) list list =
-    match force i with
-    | I0 -> [[]]
-    | I1 -> []
-    | Iv (i, j) ->
-      let j = cnf j in
-      List.concat_map (fun c -> List.map (fun c' -> c @ c') j) (cnf i)
-    | Iw (i, j) -> cnf i @ cnf j
-    | a -> [[readback 0 a, a]]
-  in
-  let clauses = List.map (List.sort_uniq compare) (cnf i) in
-  (* Absorption: remove joins containing another one. *)
-  let clauses = List.stable_sort (fun c c' -> Int.compare (List.length c) (List.length c')) clauses in
-  let clauses = List.fold_left (fun kept c -> if List.exists (fun c' -> subset c' c) kept then kept else c::kept) [] clauses in
-  let clauses = List.sort (List.compare compare) clauses in
-  let rec sup = function
-    | [] -> I0
-    | [_,i] -> i
-    | (_,i)::l -> Iv (i, sup l)
-  in
-  let rec inf = function
-    | [] -> I1
-    | [i] -> i
-    | i::l -> Iw (i, inf l)
-  in
-  inf @@ List.map sup clauses
+(** Join and meet of interval values. Only the laws for the constants are applied here, the other ones being handled during conversion (see [interval_le] in lang.ml). *)
+and interval_sup i j =
+  match force i, force j with
+  | I0, _ -> j
+  | _, I0 -> i
+  | I1, _ | _, I1 -> I1
+  | _ -> Iv (i, j)
+
+and interval_inf i j =
+  match force i, force j with
+  | I1, _ -> j
+  | _, I1 -> i
+  | I0, _ | _, I0 -> I0
+  | _ -> Iw (i, j)
 
 (** Reify a value as a term, [k] being the current level: value variables are levels, whereas term variables are de Bruijn indices. *)
 and readback k v : Term.t =

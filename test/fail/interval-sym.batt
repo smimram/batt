@@ -1,0 +1,3 @@
+-- same as interval.batt with the two sides exchanged: conversion has to check inequality in both directions
+inf-sup-wrong :: (i j : 𝕀) → i 𝕀∧ j ≡ i 𝕀∨ j
+inf-sup-wrong i j = refl
