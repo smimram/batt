@@ -1,0 +1,6 @@
+-- as meta-ill-typed, for lists
+isnil ∷ {A : U} → list A → bool
+isnil nil = true
+isnil (cons x l) = false
+ex ∷ (z : list ⊤) → Σ (w : list ⊥) . isnil {⊤} z ≡ isnil {⊥} w
+ex z = (_ , refl)

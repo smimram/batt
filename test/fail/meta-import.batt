@@ -1,0 +1,21 @@
+-- solutions of metavariables found before an import should be checked too, even when they contain metavariables which are only solved after it: otherwise, we could prove ⊥
+fst ∷ {A B : U} → A × B → A
+fst (x , y) = x
+
+snd ∷ {A B : U} → A × B → B
+snd (x , y) = y
+
+postulate pick ∷ {A : U} → list A → ⊤ × ⊤
+
+l = nil
+
+get ∷ (z : ⊤ × ⊤) (w : ⊤ × ⊥) → fst {⊤} {⊤} z ≡{⊤} fst {⊤} {⊥} w → ⊥
+get z w p = snd w
+
+bot : ⊥
+bot = get (pick l) _ refl
+
+open import QualifiersLib
+
+m : list bool
+m = l

@@ -1,0 +1,36 @@
+-- Solutions of metavariables containing eliminators whose type is a dependent lax arrow. Here, f is not crisp and thus has to be on the other side of the tensor, so that the eliminators cannot be typed with a Π-type.
+
+idp ∷ {X : U} {x y : X} → x ≡ y → x ≡ y
+idp p = p
+
+sigmaᵣ-type ∷ (A B ∷ U) (C ∷ A × B → U) (f : (p : A × B) →ᵣ C p) → (p : A × B) →ᵣ U
+sigmaᵣ-type A B C f p =
+  let ap ∷ (h : (p : A × B) →ᵣ C p) → (p : A × B) →ᵣ C p = λ h p . h p in
+  ap (λ (a , b) . f (a , b)) p ≡ ap (λ (a , b) . f (a , b)) p
+
+sigmaᵣ ∷ (A B ∷ U) (C ∷ A × B → U) (f : (p : A × B) →ᵣ C p) → (p : A × B) →ᵣ sigmaᵣ-type A B C f p
+sigmaᵣ A B C f p = idp refl
+
+sigmaₗ-type ∷ (A B ∷ U) (C ∷ A × B → U) (f : (p : A × B) →ₗ C p) → (p : A × B) →ₗ U
+sigmaₗ-type A B C f p =
+  let ap ∷ (h : (p : A × B) →ₗ C p) → (p : A × B) →ₗ C p = λ h p . h p in
+  ap (λ (a , b) . f (a , b)) p ≡ ap (λ (a , b) . f (a , b)) p
+
+sigmaₗ ∷ (A B ∷ U) (C ∷ A × B → U) (f : (p : A × B) →ₗ C p) → (p : A × B) →ₗ sigmaₗ-type A B C f p
+sigmaₗ A B C f p = idp refl
+
+tensᵣ-type ∷ (A B ∷ U) (C ∷ A ⨂ B → U) (f : (p : A ⨂ B) →ᵣ C p) → (p : A ⨂ B) →ᵣ U
+tensᵣ-type A B C f p =
+  let ap ∷ (h : (p : A ⨂ B) →ᵣ C p) → (p : A ⨂ B) →ᵣ C p = λ h p . h p in
+  ap (λ (a ⊗ b) . f (a ⊗ b)) p ≡ ap (λ (a ⊗ b) . f (a ⊗ b)) p
+
+tensᵣ ∷ (A B ∷ U) (C ∷ A ⨂ B → U) (f : (p : A ⨂ B) →ᵣ C p) → (p : A ⨂ B) →ᵣ tensᵣ-type A B C f p
+tensᵣ A B C f p = idp refl
+
+tensₗ-type ∷ (A B ∷ U) (C ∷ A ⨂ B → U) (f : (p : A ⨂ B) →ₗ C p) → (p : A ⨂ B) →ₗ U
+tensₗ-type A B C f p =
+  let ap ∷ (h : (p : A ⨂ B) →ₗ C p) → (p : A ⨂ B) →ₗ C p = λ h p . h p in
+  ap (λ (a ⊗ b) . f (a ⊗ b)) p ≡ ap (λ (a ⊗ b) . f (a ⊗ b)) p
+
+tensₗ ∷ (A B ∷ U) (C ∷ A ⨂ B → U) (f : (p : A ⨂ B) →ₗ C p) → (p : A ⨂ B) →ₗ tensₗ-type A B C f p
+tensₗ A B C f p = idp refl

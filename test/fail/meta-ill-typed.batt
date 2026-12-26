@@ -1,0 +1,7 @@
+-- solutions of metavariables should have the expected type: otherwise, we could prove ⊥
+fst ∷ {A B : U} → A × B → A
+fst (x , y) = x
+
+-- here, unification solves _ : ⊤ × ⊥ with z : ⊤ × ⊤
+ex ∷ (z : ⊤ × ⊤) → Σ (w : ⊤ × ⊥) . fst {⊤} {⊤} z ≡{⊤} fst {⊤} {⊥} w
+ex z = (_ , refl)
