@@ -379,7 +379,7 @@ and interval i =
   in
   inf @@ List.map sup clauses
 
-(** Reify a value as a term, [k] being the current level: value variables are levels, whereas term variables are de Bruijn indices. *)
+(** Reify a value as a term, [k] being the current level: value variables are levels, whereas term variables are de Bruijn indices. When [names] is false, the names of bound variables are erased, so that structural equality of the results is α-equivalence. *)
 and readback ?(names=true) k v : Term.t =
   let readback = readback ~names in
   let name x = if names then x else "_" in
