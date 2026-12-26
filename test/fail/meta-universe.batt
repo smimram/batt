@@ -1,0 +1,6 @@
+-- U is not in U, and thus cannot be used for X
+id ∷ {X : U} → X → X
+id x = x
+
+f ∷ U → U
+f A = id A

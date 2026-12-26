@@ -131,8 +131,26 @@ not to be fully satisfied are marked with ⚠.
     [fail/meta-ill-typed-path](test/fail/meta-ill-typed-path.batt),
     [fail/meta-blocked](test/fail/meta-blocked.batt),
     [fail/meta-import](test/fail/meta-import.batt).
-  - ⚠ Universe levels are not checked: with `id ∷ {A : U} → A → A`, the term
-    `id U` is accepted although its implicit argument is not in `U`.
+
+- **Solutions of metavariables are in the expected universe**. Because of
+  cumulativity, `unify` is only called on values of the same type up to universe
+  levels, so that the level of a solution is checked when solving a metavariable.
+  For this, metavariables record their type and the context where they were
+  created, and global definitions and opaque constants record their type. A
+  metavariable standing for a type in a universe which is not known yet has type
+  `Type unknown`.
+  - _Where:_ `check_level` in `solve_meta`, `level` (which fails when the level
+    cannot be determined). When `level` determines the universe of a metavariable,
+    this is recorded in the trail, so that `Unification.restore` can undo it.
+  - _Why:_ with `id ∷ {A : U} → A → A`, the term `id U` would otherwise be
+    accepted although its implicit argument is not in `U`.
+  - _Tests:_ [meta-solutions](test/meta-solutions.batt),
+    [fail/eq-universe](test/fail/eq-universe.batt),
+    [fail/meta-universe](test/fail/meta-universe.batt),
+    [fail/meta-universe-family](test/fail/meta-universe-family.batt),
+    [fail/meta-universe-later](test/fail/meta-universe-later.batt),
+    [fail/meta-universe-pair](test/fail/meta-universe-pair.batt),
+    [fail/meta-universe-rec](test/fail/meta-universe-rec.batt).
 
 - **Metavariables are only applied to the variables available in their context**,
   each one occurring once. Since solutions can only use those, a crisp
