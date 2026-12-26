@@ -1,0 +1,5 @@
+-- the two atoms are different: i should not be confused with a bound variable
+postulate f ∷ (𝕀 → 𝕀) → 𝕀
+
+t ∷ (i : 𝕀) → (f (λ x . x) 𝕀∧ f (λ x . i)) ≡ f (λ x . x)
+t i = refl

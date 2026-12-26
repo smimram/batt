@@ -349,7 +349,7 @@ and unblock t =
     of atoms, with atoms sorted and deduplicated in each join, and absorbed
     joins removed. *)
 and interval i =
-  (* Atoms are compared through their readback (at level 0, which is enough for a canonical form) and not directly as values: these contain closures, whose environments depend on how the value was obtained. *)
+  (* Atoms are compared through their readback and not directly as values: these contain closures, whose environments depend on how the value was obtained. We do not know the current level, but any level which is greater than those of the variables is suitable (with a smaller one, such as 0, free variables could be confused with bound ones, see test/fail/interval-atoms.batt). *)
   let compare (k,_) (k',_) = compare k k' in
   let subset c c' = List.for_all (fun a -> List.exists (fun a' -> compare a a' = 0) c') c in
   let rec cnf i : (Term.t * t) list list =
@@ -360,7 +360,7 @@ and interval i =
       let j = cnf j in
       List.concat_map (fun c -> List.map (fun c' -> c @ c') j) (cnf i)
     | Iw (i, j) -> cnf i @ cnf j
-    | a -> [[readback 0 a, a]]
+    | a -> [[readback ~names:false (max_int / 2) a, a]]
   in
   let clauses = List.map (List.sort_uniq compare) (cnf i) in
   (* Absorption: remove joins containing another one. *)
@@ -380,7 +380,9 @@ and interval i =
   inf @@ List.map sup clauses
 
 (** Reify a value as a term, [k] being the current level: value variables are levels, whereas term variables are de Bruijn indices. *)
-and readback k v : Term.t =
+and readback ?(names=true) k v : Term.t =
+  let readback = readback ~names in
+  let name x = if names then x else "_" in
   (* Binders keep the name of the original variable (Term.to_string takes care of avoiding clashes). *)
   let spine l t = Term.app_spine t (List.map (readback k) l) in
   match force_meta v with
@@ -389,18 +391,18 @@ and readback k v : Term.t =
   | IndType (ind, l) -> IndType (ind, List.map (readback k) l)
   | IndType_ind (ind, args, l) -> spine l @@ IndType_ind (ind, List.map (readback k) args)
   | IndTerm (t, l) -> IndTerm (t, List.map (readback k) l)
-  | Pi (i, c, a, ((x,_,_) as b)) -> Pi (i, c, x, readback k a, readback (k+1) (capp b (var k)))
-  | Abs ((x,_,_) as f) -> Abs (Explicit, x, readback (k+1) (capp f (var k)))
-  | Sigma (a, ((x,_,_) as b)) -> Sigma (x, readback k a, readback (k+1) (capp b (var k)))
+  | Pi (i, c, a, ((x,_,_) as b)) -> Pi (i, c, name x, readback k a, readback (k+1) (capp b (var k)))
+  | Abs ((x,_,_) as f) -> Abs (Explicit, name x, readback (k+1) (capp f (var k)))
+  | Sigma (a, ((x,_,_) as b)) -> Sigma (name x, readback k a, readback (k+1) (capp b (var k)))
   | Pair (t, u) -> Pair (readback k t, readback k u)
-  | Pair_ind ((x,y,_,_) as t, l) -> spine l @@ Pair_ind (x, y, readback (k+2) @@ capp2 t (var k) (var (k+1)))
-  | Arr (s, a, ((x,_,_) as b)) -> Arr (s, x, readback k a, readback (k+1) (capp b (var k)))
+  | Pair_ind ((x,y,_,_) as t, l) -> spine l @@ Pair_ind (name x, name y, readback (k+2) @@ capp2 t (var k) (var (k+1)))
+  | Arr (s, a, ((x,_,_) as b)) -> Arr (s, name x, readback k a, readback (k+1) (capp b (var k)))
   | Tens (a, b) -> Tens (readback k a, readback k b)
   | TensPair (t, u) -> TensPair (readback k t, readback k u)
-  | Tens_ind ((x,y,_,_) as t, l) -> spine l @@ Tens_ind (x, y, readback (k+2) @@ capp2 t (var k) (var (k+1)))
+  | Tens_ind ((x,y,_,_) as t, l) -> spine l @@ Tens_ind (name x, name y, readback (k+2) @@ capp2 t (var k) (var (k+1)))
   | Flat a -> Flat (readback k a)
   | Flatten t -> Flatten (readback k t)
-  | Flat_ind ((x,_,_) as t, l) -> spine l @@ Flat_ind (x, readback (k+1) (capp t (var k)))
+  | Flat_ind ((x,_,_) as t, l) -> spine l @@ Flat_ind (name x, readback (k+1) (capp t (var k)))
   | Eq (a, t, u) -> Eq (readback k a, readback k t, readback k u)
   | Refl t -> Refl (readback k t)
   | J (r, l) -> spine l @@ J (readback k r)
