@@ -1326,12 +1326,16 @@ and check_decls k env ctx (decls:T.decls) =
     decls := List.tl !decls;
     match decl with
     | T.Def (x,q,a,t) ->
+      let postulate = match t with T.Opaque None -> true | _ -> false in
+      let declared_crisp = T.crispness_of_qualifiers q = T.Crisp in
       (* Declarations are always crisp when there are no non-crisp variables, in particular at toplevel. *)
       let c = if snd !ctx = Bunch.Empty then T.Crisp else T.crispness_of_qualifiers q in
       let q = T.qualifiers_of_crispness c @ List.filter (fun (q : T.qualifier) -> q <> T.Crisp) q in
       (* The constants are not applied to the variables of the context, so that they cannot depend on those (see test/fail/record-context-*.batt). *)
-      if k <> 0 && (List.mem T.Abstract q || match t with T.Opaque None -> true | _ -> false) then
+      if k <> 0 && (List.mem T.Abstract q || postulate) then
         error ~t "%s: postulates and abstract definitions are not allowed in records depending on variables" x;
+      if postulate && not declared_crisp then
+        error ~t "%s: only crisp postulates are supported for now, use ∷ instead of :" x;
       let qs =
         q
         |> List.filter (fun (q : T.qualifier) -> q <> T.Crisp)

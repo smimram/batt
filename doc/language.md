@@ -104,7 +104,8 @@ postulate A ∷ U
 ```
 
 A postulate is an opaque constant: it has a type but no definition and does not
-compute.
+compute. Only crisp postulates are supported for now: they have to be declared
+with `∷`, using `:` is an error.
 
 ### Abstract definitions
 

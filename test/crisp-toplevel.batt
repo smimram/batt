@@ -1,5 +1,5 @@
 -- toplevel declarations are crisp, even when they are declared with : instead of ∷
-postulate X : U
+postulate X ∷ U
 postulate x ∷ X
 
 y ∷ ♭ X
@@ -14,15 +14,15 @@ z' = 𝄫z
 -- in particular, they can be used for crisp implicit arguments
 postulate P ∷ X → U
 postulate f ∷ {x ∷ X} → P x → ⊤
-postulate a : X
-postulate p : P a
+postulate a ∷ X
+postulate p ∷ P a
 
 t : ⊤
 t = f p
 
 -- this is also the case for the fields of toplevel records
 r = record
-  postulate b : X
+  postulate b ∷ X
 
   c : ♭ X
   c = 𝄫b
