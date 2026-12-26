@@ -14,6 +14,14 @@ type var = string
 type level = int
 [@@deriving show]
 
+(** Toplevel constants (global definitions and opaque constants), given by their identifier. *)
+module Constant = struct
+  type t = [`Global of int | `Opaque of int]
+  let compare : t -> t -> int = compare
+end
+
+module Constants = Set.Make(Constant)
+
 (** A value. *)
 type t =
   | Type of int (** universe level *)
@@ -53,6 +61,7 @@ and global =
     name : string; (** name, only used for printing *)
     value : t Lazy.t; (** value of the definition *)
     inline : bool; (** whether the definition is always unfolded (used for builtins) *)
+    crispness : crispness; (** crispness of the declaration *)
     origin : origin; (** where the definition was created *)
   }
 
@@ -74,6 +83,7 @@ and meta =
     id : int;
     pos : Pos.t option [@opaque];
     mutable value : t option;
+    hidden : Constants.t [@opaque]; (** constants which cannot be used in the solution: the non-crisp ones which are in scope but not available in the context where the metavariable was created *)
   }
 
 (** A list of arguments: first in the list, last to be applied. *)
@@ -103,8 +113,8 @@ module Meta = struct
   let to_string (m:t) = "?" ^ string_of_int m.id
 
   (** Generate a fresh metavariable. *)
-  let fresh ?pos () =
-    let m : t = { id = Dynarray.length variables; pos; value = None } in
+  let fresh ?pos ?(hidden=Constants.empty) () =
+    let m : t = { id = Dynarray.length variables; pos; value = None; hidden } in
     Dynarray.add_last variables m;
     m
 
@@ -150,9 +160,9 @@ module Global = struct
   let origins : (origin, int) Hashtbl.t = Hashtbl.create 100
 
   (** Register a new global definition. *)
-  let fresh ?(inline=false) name value =
+  let fresh ?(inline=false) ?(crispness=(Crisp:crispness)) name value =
     let origin = Origin.fresh `Global in
-    let g = { id = Meta.Dynarray.length definitions; name; value; inline; origin } in
+    let g = { id = Meta.Dynarray.length definitions; name; value; inline; crispness; origin } in
     Meta.Dynarray.add_last definitions g;
     Hashtbl.add origins origin g.id;
     g
@@ -168,22 +178,25 @@ end
 
 (** Opaque constants (postulates and abstract definitions). *)
 module Opaque = struct
-  (** Origins of the opaque constants, indexed by their identifier. *)
-  let origin = Meta.Dynarray.create ()
+  (** Origins and crispness of the opaque constants, indexed by their identifier. *)
+  let constants : (origin * crispness) Meta.Dynarray.t = Meta.Dynarray.create ()
 
   (** Identifiers of opaque constants given by their origin. *)
   let origins : (origin, int) Hashtbl.t = Hashtbl.create 100
 
   (** Identifier for a new opaque constant. *)
-  let fresh () =
+  let fresh crispness =
     let o = Origin.fresh `Opaque in
-    let n = Meta.Dynarray.length origin in
-    Meta.Dynarray.add_last origin o;
+    let n = Meta.Dynarray.length constants in
+    Meta.Dynarray.add_last constants (o, crispness);
     Hashtbl.add origins o n;
     n
 
   (** Get the origin of the opaque constant with given identifier. *)
-  let origin n = Meta.Dynarray.get origin n
+  let origin n = fst @@ Meta.Dynarray.get constants n
+
+  (** Get the crispness of the declaration of the opaque constant with given identifier. *)
+  let crispness n = snd @@ Meta.Dynarray.get constants n
 
   (** Get the identifier of the opaque constant with given origin. *)
   let of_origin o =
@@ -412,9 +425,19 @@ let is_applied_eliminator = function
   | IndType_ind (_, _, l) | Pair_ind (_, l) | Tens_ind (_, l) | Flat_ind (_, l) | J (_, l) -> l <> []
   | _ -> false
 
-(** Whether two values are the same global definition or opaque constant, or physically equal. *)
+(** The toplevel constant a value consists of, if any. *)
+let constant : t -> Constant.t option = function
+  | Def (g, [], _) -> Some (`Global g.id)
+  | Opaque ((`Postulate n | `Abstract (_, n)), []) -> Some (`Opaque n)
+  | _ -> None
+
+(** Crispness of the declaration of a toplevel constant. *)
+let constant_crispness : Constant.t -> crispness = function
+  | `Global id -> (Global.get id).crispness
+  | `Opaque n -> Opaque.crispness n
+
+(** Whether two values are the same toplevel constant, or physically equal. *)
 let same_head t u =
-  match t, u with
-  | Def (g, [], _), Def (g', [], _) -> g.id = g'.id
-  | Opaque (o, []), Opaque (o', []) -> o = o'
+  match constant t, constant u with
+  | Some c, Some c' -> c = c'
   | _ -> t == u

@@ -1,0 +1,14 @@
+-- the crisp argument cannot be a non-crisp field of an opened record
+postulate A ∷ U
+postulate P ∷ A → U
+postulate f ∷ {x ∷ A} → P x → ⊤
+
+r = record
+  postulate x : A
+  postulate p : P x
+end
+
+open r
+
+t : ⊤
+t = f p
