@@ -1,0 +1,43 @@
+-- Variables bound by catch-all and renamed patterns are crisp when the argument is.
+
+-- the catch-all variable is not crisp when the argument is not
+id-nat ∷ (n : ℕ) → ℕ
+id-nat zero = zero
+id-nat n = n
+
+id-list ∷ {A : U} (l : list A) → list A
+id-list nil = nil
+id-list l = l
+
+-- crisp variables can be used on both sides of a tensor
+diag-nat ∷ (n ∷ ℕ) → ℕ ⨂ ℕ
+diag-nat zero = zero ⊗ zero
+diag-nat n = n ⊗ n
+
+diag-list ∷ {A ∷ U} (l ∷ list A) → list A ⨂ list A
+diag-list nil = nil ⊗ nil
+diag-list l = l ⊗ l
+
+-- and under ♭
+flat-bool ∷ (b ∷ bool) → ♭ bool
+flat-bool true = 𝄫true
+flat-bool b = 𝄫b
+
+flat-nat ∷ (n ∷ ℕ) → ♭ ℕ
+flat-nat zero = 𝄫zero
+flat-nat n = 𝄫n
+
+flat-list ∷ {A ∷ U} (l ∷ list A) → ♭ (list A)
+flat-list nil = 𝄫nil
+flat-list l = 𝄫l
+
+-- the argument of the constructor has different names in the clauses
+flat-pred ∷ (n ∷ ℕ) (b : bool) → ♭ ℕ
+flat-pred zero b = 𝄫zero
+flat-pred (succ n) true = 𝄫n
+flat-pred (succ m) false = 𝄫m
+
+flat-tail ∷ {A ∷ U} (l ∷ list A) (b : bool) → ♭ (list A)
+flat-tail nil b = 𝄫nil
+flat-tail (cons x l) true = 𝄫l
+flat-tail (cons y m) false = 𝄫m
