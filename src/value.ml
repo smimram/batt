@@ -426,7 +426,7 @@ and readback k v : Term.t =
 (** String representation of a value at level [k]: [vars] are the names of the variables at levels [k-1], ..., [0]. *)
 let to_string ?vars k v = Term.to_string ?vars @@ readback k v
 
-(** Whether a value (in weak head normal form) is an eliminator applied to at least one argument. Unapplied eliminators are excluded: those are functions, for which we might have η-rules. *)
+(** Whether a value (in weak head normal form) is an eliminator applied to at least one argument. The type of such a value does not determine the motive of the eliminator, contrarily to the one of an unapplied eliminator. Note that this includes [J] applied to the endpoint only, even though it still expects a path: its motive is only determined at this endpoint (see test/fail/meta-ill-typed-path.batt). *)
 let is_applied_eliminator = function
   | IndType_ind (_, _, l) | Pair_ind (_, l) | Tens_ind (_, l) | Flat_ind (_, l) | J (_, l) -> l <> []
   | _ -> false
