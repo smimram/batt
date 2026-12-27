@@ -1326,6 +1326,9 @@ and check_decls k env ctx (decls:T.decls) =
     decls := List.tl !decls;
     match decl with
     | T.Def (x,q,a,t) ->
+      (* The constants are not applied to the variables of the context, so that they cannot depend on those (see test/fail/record-context-*.batt). *)
+      if k <> 0 && (List.mem T.Abstract q || match t with T.Opaque None -> true | _ -> false) then
+        error ~t "%s: postulates and abstract definitions are not allowed in records depending on variables" x;
       let c = T.crispness_of_qualifiers q in
       let qs =
         q

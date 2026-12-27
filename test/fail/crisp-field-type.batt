@@ -5,7 +5,8 @@ postulate P ∷ A → U
 f ∷ (x : A) → ⊤
 f x =
   let r : ⊤ = (record
-    postulate p ∷ P x
+    p ∷ P x → P x
+    p y = y
     q ∷ ⊤
     q = tt
   end).q in
