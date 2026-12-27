@@ -1,0 +1,42 @@
+-- the argument of P cannot be g, whose definition contains it: otherwise, we would have get d ≡ succ (get d) and could prove ⊥
+P ∷ ℕ → U
+P n = ⊤
+
+d ∷ P _
+d = tt
+
+get ∷ {n ∷ ℕ} → P n → ℕ
+get {n} p = n
+
+g ∷ ℕ
+g = succ (get d)
+
+q ∷ P g → ⊤
+q p = tt
+
+t ∷ ⊤
+t = q d
+
+loop ∷ get d ≡ succ (get d)
+loop = refl
+
+pred ∷ ℕ → ℕ
+pred zero = zero
+pred (succ n) = n
+
+cong-pred ∷ {m n : ℕ} → m ≡ n → pred m ≡ pred n
+cong-pred {m} refl = refl
+
+is-zero ∷ ℕ → U
+is-zero zero = ⊤
+is-zero (succ n) = ⊥
+
+subst-is-zero ∷ {m n : ℕ} → m ≡ n → is-zero m → is-zero n
+subst-is-zero {m} refl x = x
+
+no-loop ∷ (n : ℕ) → n ≡ succ n → ⊥
+no-loop zero p = subst-is-zero p tt
+no-loop (succ n) p = rec (cong-pred p)
+
+bot ∷ ⊥
+bot = no-loop (get d) loop

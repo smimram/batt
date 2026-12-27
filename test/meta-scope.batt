@@ -1,0 +1,27 @@
+-- all the metavariables of a declaration have to be solved by the declaration itself (see fail/meta-scope*.batt)
+postulate A ∷ U
+postulate a ∷ A
+postulate P ∷ A → U
+
+-- in the type, by the body
+p ∷ {x ∷ A} → P x → P x
+p q = q
+
+d ∷ P a → P _
+d q = p {a} q
+
+-- in the definition, by its type
+l : list A
+l = nil
+
+-- in a definition without type
+m = cons a nil
+
+-- in the declarations of a record nested in a definition, provided that the ones of the surrounding term are already solved
+r = let x ∷ A = _ in let e ∷ x ≡ a = refl in record
+  y ∷ A
+  y = x
+  q : y ≡ a
+  q = refl
+  n = cons y nil
+end

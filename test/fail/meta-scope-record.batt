@@ -1,0 +1,7 @@
+-- x cannot be g, whose definition contains it: the metavariable should be solved before the declarations of the record
+r = let x ∷ ℕ = _ in record
+  g ∷ ℕ
+  g = succ x
+  p ∷ x ≡ g
+  p = refl
+end
