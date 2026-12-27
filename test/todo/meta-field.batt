@@ -1,0 +1,39 @@
+-- SHOULD BE ACCEPTED, but is rejected.
+--
+-- A metavariable cannot be solved with a non-crisp postulate which is only accessible as a field of
+-- a record (or of a module) which is not opened.
+--
+-- Below, checking f r.p creates a metavariable ?x : A for the implicit argument of f. Since r.p is
+-- of type P x, where x is the postulate of r, we have to solve ?x = x. This is valid: the argument
+-- of f is not crisp, so that we can use r.x, and f {r.x} r.p is accepted.
+--
+-- It is rejected because non-crisp postulates are handled as variables: a metavariable can only be
+-- solved with the ones it is applied to, which are those of the environment available in the
+-- context where it is created (see fresh_meta). Here, the environment contains r, but not its field
+-- x, so that x is considered as escaping its scope (see rename in solve_meta).
+--
+-- We cannot simply accept the postulates which are not in the environment: x would then also be
+-- accepted when the argument of f is crisp, i.e. f ∷ {x ∷ A} → P x → ⊤, which has to be rejected
+-- (see ../fail/meta-crisp-qualified.batt).
+--
+-- Workarounds:
+-- - give the argument explicitly: f {r.x} r.p
+-- - open the record before: open r
+-- - for a module M, declare an alias before: x : M.A followed by x = M.x (its value is the
+--   postulate, so that metavariables are applied to it)
+--
+-- Possible fix: when a record is defined or a module is imported, add its non-crisp fields to the
+-- context (under names such as r.x), so that fresh_meta can apply metavariables to the ones which
+-- are available. This would also provide the information missing in crisp-field.batt.
+
+postulate A ∷ U
+postulate P ∷ A → U
+postulate f ∷ {x : A} → P x → ⊤
+
+r = record
+  postulate x : A
+  postulate p : P x
+end
+
+t : ⊤
+t = f r.p

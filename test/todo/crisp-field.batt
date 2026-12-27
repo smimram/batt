@@ -1,0 +1,34 @@
+-- SHOULD BE REJECTED, but is accepted.
+--
+-- The crispness of a field is not checked when it is accessed, so that a non-crisp field can be
+-- used in crisp positions.
+--
+-- Below, x is not a crisp field of r, so that it should not be possible to use r.x in order to
+-- define y, which is crisp. As expected, y = x is rejected if we open r before, or if x is declared
+-- at toplevel instead of in a record. The same problem occurs with the fields of a module which is
+-- not opened. No metavariable is involved here.
+--
+-- It is accepted because the crispness of variables is ensured by the context, which only contains
+-- r. This one is crisp (its type is not declared), and thus available in the crisp context used to
+-- check the definition of y. Then, the RecordField case of infer only looks up the type of the field
+-- x in the type of r, without considering its qualifiers, which do record whether it is crisp.
+--
+-- We cannot simply reject all the accesses to non-crisp fields: they are valid in non-crisp
+-- positions, e.g. if y is declared with y : A. The problem is that nothing indicates in which kind
+-- of position we are: a crisp context is a context without non-crisp variables, which cannot be
+-- distinguished from an ordinary context where there happens to be none.
+--
+-- Possible fix: when a record is defined or a module is imported, add its non-crisp fields to the
+-- context (under names such as r.x), and look them up there when they are accessed, as for
+-- variables. This would also fix meta-field.batt.
+--
+-- Once this is fixed, this file should be moved to ../fail.
+
+postulate A ∷ U
+
+r = record
+  postulate x : A
+end
+
+y ∷ A
+y = r.x
