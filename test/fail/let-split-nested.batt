@@ -1,0 +1,3 @@
+-- the variable x cannot be used on both sides of a tensor, even through nested lets
+dup ∷ {A ∷ U} → A → A ⨂ A
+dup {A} x = let y : A = x in let z : A = y in y ⊗ z

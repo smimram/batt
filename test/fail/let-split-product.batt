@@ -1,0 +1,3 @@
+-- x and y are not separated
+t ∷ {A B ∷ U} → A → B → A ⨂ B
+t {A} {B} x y = let z : A = x in z ⊗ y

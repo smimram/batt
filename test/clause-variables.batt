@@ -1,0 +1,36 @@
+-- Variables bound by the patterns of clauses are not captured by the ones of the following arguments.
+
+-- two catch-all variables
+fst-nat ∷ ℕ → ℕ → ℕ
+fst-nat zero zero = zero
+fst-nat x zero = x
+fst-nat x y = x
+
+fst-nat-comp ∷ fst-nat 1 5 ≡ 1
+fst-nat-comp = refl
+
+fst-list ∷ {A ∷ U} → list A → list A → list A
+fst-list nil nil = nil
+fst-list x nil = x
+fst-list x y = x
+
+fst-list-comp ∷ fst-list (cons true nil) (cons false nil) ≡ cons true nil
+fst-list-comp = refl
+
+-- the name used in a clause is also the one of the next argument in another one
+pred-fst ∷ ℕ → ℕ → ℕ
+pred-fst zero n = zero
+pred-fst (succ n) zero = n
+pred-fst (succ m) n = m
+
+pred-fst-comp ∷ pred-fst 7 5 ≡ 6
+pred-fst-comp = refl
+
+-- the type of a catch-all variable is the one of the argument, even when it is empty
+is-cons ∷ {A : U} → list A → bool
+is-cons (cons x l) = true
+is-cons l = false
+
+id-cons ∷ {A : U} (f : {B : U} → list B → ℕ) → list A → ℕ
+id-cons f (cons x l) = zero
+id-cons f l = f l

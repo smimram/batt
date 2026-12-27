@@ -1,0 +1,7 @@
+-- the definition of z uses y in an implicit argument, so that z and y cannot be on different sides
+postulate A ∷ U
+postulate P ∷ A → U
+postulate f ∷ {y : A} → P y → A
+
+t ∷ (y : A) → P y → A ⨂ A
+t y p = let z : A = f p in z ⊗ y

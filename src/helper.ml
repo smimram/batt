@@ -60,6 +60,12 @@ let arrs ~pos s l b =
     ) l b
 
 
+(** Variables bound by a pattern. *)
+let pattern_variables = function
+  | `Var (_, x) | `Flatten x | `Nat (Some x) -> [x]
+  | `Pair (x, y) | `Tens (x, y) | `List (Some (x, y)) -> [x; y]
+  | `Unit | `Refl | `Bool _ | `Nat None | `List None -> []
+
 (** Compile a definition by multiple clauses, each consisting of a list of patterns and a body. *)
 let rec compile_clauses ~pos rows =
   let error fmt = Printf.ksprintf (fun s -> failwith @@ Printf.sprintf "%s: %s" (Pos.to_string pos) s) fmt in
@@ -69,6 +75,19 @@ let rec compile_clauses ~pos rows =
   | _ ->
     let heads = List.map (function (p::_, _) -> p | [], _ -> error "clauses have different numbers of arguments") rows in
     let rows = List.map (fun (l, t) -> List.tl l, t) rows in
+    (* Name for a variable which is not given by the user. The number of remaining arguments ensures that it is not captured when matching on those. *)
+    let hidden x = Printf.sprintf "_%s%d" x (List.length (fst (List.hd rows))) in
+    (* Name for an argument of a constructor, given the names used for it in the clauses: we can only use those when they all agree, otherwise the name of a clause could capture variables of other ones, or be captured by their patterns. *)
+    let common x names =
+      match List.sort_uniq compare names with
+      | [y] when y <> "_" -> y
+      | _ -> hidden x
+    in
+    (* Bind x to (a part of) the matched argument in a clause, unless it is hidden by a variable of the remaining patterns. *)
+    let bind x a v (l, t) =
+      if x = "_" || v = Var x || List.exists (fun p -> List.mem x (pattern_variables p)) l then (l, t)
+      else (l, mk ~pos @@ Let ([Matched], x, a, v, t))
+    in
     if List.exists (function `Bool _ -> true | _ -> false) heads then
       let branch b =
         List.filter_map
@@ -83,23 +102,16 @@ let rec compile_clauses ~pos rows =
       mk ~pos @@ IndType_ind (`Bool, [compile_clauses ~pos (branch false); compile_clauses ~pos (branch true)])
     else if List.exists (function `Nat _ -> true | _ -> false) heads then
       (* Case analysis on natural numbers: in the successor case, the result of the recursive call is bound to rec. *)
-      let n =
-        List.find_map (function `Nat (Some x) when x <> "_" -> Some x | _ -> None) heads
-        |> Option.value ~default:"_n"
-      in
+      let n = common "n" @@ List.filter_map (function `Nat None -> None | `Nat (Some x) -> Some x | _ -> Some "_") heads in
       let branch zero =
         List.filter_map
-          (fun (p, (l, t)) ->
+          (fun (p, row) ->
              match p with
-             | `Nat None -> if zero then Some (l, t) else None
-             | `Nat (Some x) ->
-               if zero then None
-               else if x = n || x = "_" then Some (l, t)
-               else Some (l, mk ~pos @@ Let ([], x, IndType (`Nat, []), Var n, t))
-             | `Var (Explicit, "_") -> Some (l, t)
+             | `Nat None -> if zero then Some row else None
+             | `Nat (Some x) -> if zero then None else Some (bind x (IndType (`Nat, [])) (Var n) row)
              | `Var (Explicit, x) ->
                let v = if zero then IndTerm (`Zero, []) else IndTerm (`Succ, [Var n]) in
-               Some (l, mk ~pos @@ Let ([], x, IndType (`Nat, []), v, t))
+               Some (bind x (IndType (`Nat, [])) v row)
              | _ -> error "unsupported pattern in natural number matching"
           ) (List.combine heads rows)
       in
@@ -108,27 +120,29 @@ let rec compile_clauses ~pos rows =
       mk ~pos @@ IndType_ind (`Nat, [tz; ts])
     else if List.exists (function `List _ -> true | _ -> false) heads then
       (* Case analysis on lists: in the cons case, the result of the recursive call on the tail is bound to rec. *)
-      let name f default =
-        List.find_map (function `List (Some xl) when f xl <> "_" -> Some (f xl) | _ -> None) heads
-        |> Option.value ~default
-      in
-      let x = name fst "_x" in
-      let tl = name snd "_l" in
-      let alias y z t = if y = z || y = "_" then t else mk ~pos @@ Let ([], y, Meta (`Fresh None), Var z, t) in
-      let branch nil =
+      let name f x = common x @@ List.filter_map (function `List None -> None | `List (Some xl) -> Some (f xl) | _ -> Some "_") heads in
+      let x = name fst "x" in
+      let tl = name snd "l" in
+      let nil = hidden "nil" in
+      let list = IndType (`List, [Meta (`Fresh None)]) in
+      let branch is_nil =
         List.filter_map
-          (fun (p, (l, t)) ->
+          (fun (p, row) ->
              match p with
-             | `List None -> if nil then Some (l, t) else None
-             | `List (Some (x', tl')) -> if nil then None else Some (l, alias x' x (alias tl' tl t))
-             | `Var (Explicit, "_") -> Some (l, t)
+             | `List None -> if is_nil then Some row else None
+             | `List (Some (x', tl')) -> if is_nil then None else Some (bind x' (Meta (`Fresh None)) (Var x) (bind tl' list (Var tl) row))
              | `Var (Explicit, y) ->
-               let v = if nil then IndTerm (`Nil, []) else IndTerm (`Cons, [Var x; Var tl]) in
-               Some (l, mk ~pos @@ Let ([], y, IndType (`List, [Meta (`Fresh None)]), v, t))
+               let v = if is_nil then Var nil else IndTerm (`Cons, [Var x; Var tl]) in
+               Some (bind y list v row)
              | _ -> error "unsupported pattern in list matching"
           ) (List.combine heads rows)
       in
       let tn = compile_clauses ~pos (branch true) in
+      (* The empty list does not determine the type of its elements, nor whether it is crisp: we bind it at the beginning of the branch, where both are known when checking. *)
+      let tn =
+        if List.exists (function `Var (_, y) -> y <> "_" | _ -> false) heads then mk ~pos @@ Let ([Matched], nil, list, IndTerm (`Nil, []), tn)
+        else tn
+      in
       let tc = abss ~pos [x; tl; "rec"] (compile_clauses ~pos (branch false)) in
       mk ~pos @@ IndType_ind (`List, [tn; tc])
     else if List.for_all (function `Var _ -> true | _ -> false) heads then

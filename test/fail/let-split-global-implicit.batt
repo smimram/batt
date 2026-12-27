@@ -1,0 +1,9 @@
+-- the declaration x is used on both sides of a tensor, through the implicit argument of f
+postulate A ∷ U
+postulate P ∷ A → U
+postulate f ∷ {x : A} → P x → A
+postulate x : A
+postulate p ∷ (x : A) → P x
+
+t : A ⨂ A
+t = let z : A = f (p x) in z ⊗ z

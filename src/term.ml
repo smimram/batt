@@ -43,6 +43,7 @@ type qualifier =
   | Crisp (** the declaration is crisp *)
   | Private (** the declaration is not exported in the record of the module *)
   | Local (** the declaration is not brought in scope when opening the record of the module (but can still be accessed as a field) *)
+  | Matched (** the declaration is bound to an argument matched by a pattern, and is crisp when this argument is (this is only used in let, when compiling clauses, and does not occur in elaborated terms) *)
 [@@deriving show]
 
 type crispness = Normal | Crisp
@@ -234,6 +235,7 @@ let string_of_qualifier = function
   | Private -> "private"
   | Local -> "local"
   | Crisp -> "crisp"
+  | Matched -> "matched"
 
 module StringSet = Set.Make(String)
 
