@@ -4,7 +4,7 @@ module T = Term
 module V = Value
 
 (** Version of the format of cached files. *)
-let version = "2"
+let version = "1"
 
 (** Cached file for a source file. *)
 let filename fname =
