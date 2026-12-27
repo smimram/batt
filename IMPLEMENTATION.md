@@ -143,31 +143,36 @@ not to be fully satisfied are marked with ⚠.
     [fail/crisp-implicit-tensor](test/fail/crisp-implicit-tensor.batt),
     [meta-pruning](test/meta-pruning.batt), [let-meta](test/let-meta.batt).
 
-- **Solutions of metavariables are not cyclic**.
-  - _Where:_ the occurs check in `solve_meta`.
-  - _Tests:_ none.
-  - ⚠ The occurs check does not look into the body of definitions, assuming that
-    those cannot contain the metavariable. This is wrong when the body contains a
-    metavariable which is not solved yet, and we can prove `⊥` from the following,
-    which is accepted:
-
-    ```
-    n : ℕ
-    n = _
-
-    e : n ≡ succ n
-    e = refl
-    ```
-
-- **All metavariables are solved in the end**. When an elaboration is discarded,
-  `metas` has to be set back to its previous value.
-  - _Where:_ `check_metas`, called by `check_decls_toplevel` and `import_module`.
-  - _Why:_ an unsolved metavariable might have an empty type.
-  - _Tests:_ [fail/unsolved-meta](test/fail/unsolved-meta.batt),
+- **Constants do not contain unsolved metavariables**. All the metavariables and
+  unification problems of a declaration are solved before the corresponding
+  constant is created, and thus cannot be solved by later declarations. In a
+  record nested in a term, this includes the ones of the surrounding term, to
+  which the declarations can refer through the variables bound by a `let`.
+  - _Where:_ `finalize`, called by `check_decls` when `k = 0` (no constant is
+    created otherwise). When an elaboration is discarded, `metas` has to be set
+    back to its previous value; since its type might still be used, `finalize`
+    also looks for metavariables in the term and the type of the declaration.
+  - _Why:_ the occurs check relies on it, see below. Moreover, an unsolved
+    metavariable might have an empty type.
+  - _Tests:_ [meta-scope](test/meta-scope.batt),
+    [fail/meta-scope](test/fail/meta-scope.batt),
+    [fail/meta-scope-later](test/fail/meta-scope-later.batt),
+    [fail/meta-scope-record](test/fail/meta-scope-record.batt),
+    [fail/meta-scope-record-abstract](test/fail/meta-scope-record-abstract.batt),
+    [fail/unsolved-meta](test/fail/unsolved-meta.batt),
     [fail/unsolved-implicit](test/fail/unsolved-implicit.batt),
     [fail/unsolved-type](test/fail/unsolved-type.batt),
     [fail/unsolved-abstract](test/fail/unsolved-abstract.batt),
     [unsolved-discarded](test/unsolved-discarded.batt).
+
+- **Solutions of metavariables are not cyclic**. The occurs check does not look
+  into the body of definitions which are kept folded: by the previous invariant,
+  those cannot contain the metavariable.
+  - _Where:_ the occurs check in `solve_meta`.
+  - _Why:_ we could otherwise have `n ≡ succ n` for some `n`, from which we could
+    prove `⊥`.
+  - _Tests:_ [fail/meta-cyclic](test/fail/meta-cyclic.batt),
+    [fail/meta-scope-cyclic](test/fail/meta-scope-cyclic.batt).
 
 - **Metavariables are only solved through `Unification.set`**, which records them
   in the trail.

@@ -1,0 +1,7 @@
+-- x cannot be g, which is declared after it (compare with meta-scope-record.batt)
+r = let x ∷ ℕ = _ in record
+  abstract g ∷ ℕ
+  g = 5
+  p ∷ x ≡ g
+  p = refl
+end

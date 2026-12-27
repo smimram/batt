@@ -1,0 +1,7 @@
+-- the type of the elements of l cannot be determined by a later declaration
+postulate A ∷ U
+
+l = nil
+
+m : list A
+m = l

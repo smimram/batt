@@ -1,0 +1,9 @@
+-- the argument of P has to be determined by the declaration of d, and in particular cannot be declared afterward
+postulate A ∷ U
+postulate P ∷ A → U
+postulate d ∷ P _
+postulate x ∷ A
+postulate q ∷ P x → ⊤
+
+t ∷ ⊤
+t = q d

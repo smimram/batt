@@ -413,7 +413,7 @@ let unify ~pos k (t:value) (u:value) =
         let spine l (t:term) = T.app_spine t (List.map (rename r) l) in
         match V.force_meta t with
         | Def (g, l, v) ->
-          (* Definitions are closed and thus kept folded, unless their arguments cannot be renamed, in which case we try again with the unfolding. NOTE: we do not perform the occurs check in the body of the definition, which could only contain metavariables created before the definition. *)
+          (* Definitions are closed and thus kept folded, unless their arguments cannot be renamed, in which case we try again with the unfolding. NOTE: we do not perform the occurs check in the body of the definition, which cannot contain unsolved metavariables (see [finalize]). *)
           (
             try spine l @@ Global (g.name, g.id)
             with Unification -> rename r (Lazy.force v)
@@ -696,16 +696,12 @@ let unify ~pos k (t:value) (u:value) =
     unify k t u
   done
 
-(** Solve the deferred unification problems which can be. *)
-let solve_deferred () =
+(** Solve the deferred unification problems and make sure that there are none left. *)
+let finalize_unify () =
   while Unification.has_solvable () do
     let pos, k, t, u = Unification.pop () in
     unify ~pos k t u
-  done
-
-(** Make sure that there are no unification problems left. *)
-let finalize_unify () =
-  solve_deferred ();
+  done;
   if not @@ Unification.is_empty () then
     let pb =
       List.rev (Unification.deferred ())
@@ -723,8 +719,8 @@ let unify k env t a b =
 (** Metavariables created during elaboration, most recent first: those should all be solved in the end. When an elaboration is discarded (some terms are elaborated twice), this should be set back to its previous value, because the metavariables of the discarded elaboration might never be solved. *)
 let metas = ref ([] : V.meta list)
 
-(** Make sure that all the registered metavariables are solved. *)
-let check_metas () =
+(** Make sure that all the registered metavariables are solved, as well as those occurring in the given terms. *)
+let check_metas terms =
   let visited = Hashtbl.create 100 in
   let unsolved = ref [] in
   (* We have to look into solutions, because they might contain metavariables which are not registered: those created by pruning, or those of a discarded elaboration (whose type is used afterward). [pos] is the position of the registered metavariable. *)
@@ -742,7 +738,14 @@ let check_metas () =
     | t -> T.iter (check_term pos) t
   in
   List.iter (check None) (List.rev !metas);
+  List.iter (check_term None) terms;
   if !unsolved <> [] then failwith @@ "unsolved metavariables:\n" ^ String.concat "\n" (List.rev !unsolved)
+
+(** Make sure that there are no unification problems or unsolved metavariables left, neither registered nor in the given terms. This is called for each declaration before creating the corresponding constant, so that constants never contain unsolved metavariables: otherwise, those could be solved with the constant itself, from which we could prove ⊥ (see test/fail/meta-scope*.batt). *)
+let finalize terms =
+  finalize_unify ();
+  check_metas terms;
+  metas := []
 
 (** Generate a fresh metavariable in the context [ctx]: it may only depend on the variables available
     in this context (e.g. only on crisp variables in a crisp context, such as the one of an implicit
@@ -1346,17 +1349,27 @@ and check_decls k env ctx (decls:T.decls) =
         |> String.concat " "
       in
       Common.print "\nDECL %s %s = %s%s\n%!" qs x (T.to_string t) (match a with Some a -> " " ^ T.crispy_colon c ^ " " ^ T.to_string a | None -> "");
-      let t, a =
+      (* We also compute the terms in which metavariables should be looked for. *)
+      let t, a, terms =
         match a with
         | Some a ->
           (* The type of a crisp declaration has to be crisp too (see test/fail/crisp-field-type.batt). *)
           let a, _ = check_type k !env (Context.crisp ~crispness:c !ctx) a in
+          let ta = a in
           let a = V.eval !env a in
           let t = check k !env (Context.crisp ~crispness:c !ctx) t a in
-          t, a
+          t, a, [t; ta]
         | None ->
-          infer k !env (Context.crisp ~crispness:c !ctx) t
+          let t, a = infer k !env (Context.crisp ~crispness:c !ctx) t in
+          (
+            match t with
+            (* Aliases of constants, such as opened fields, have already been checked: reading back their types would be costly. *)
+            | Global _ | Opaque _ | RecordField (Global _, _) -> t, a, []
+            | _ -> t, a, (if k = 0 then [t; V.readback k a] else [])
+          )
       in
+      (* In a record nested in a term, this includes the metavariables of the surrounding term, since the declarations can refer to them through the variables bound by a let (see test/fail/meta-scope-record*.batt). When k <> 0, no constant is created. *)
+      if k = 0 then finalize terms;
       let t =
         if List.mem T.Abstract q then
           (
@@ -1383,6 +1396,7 @@ and check_decls k env ctx (decls:T.decls) =
     | Open t ->
       let t0 = t in
       let t, a = infer k !env !ctx t in
+      if k = 0 then finalize [t];
       let l =
         match V.force a with
         | RecordType l -> l
@@ -1462,22 +1476,18 @@ and import_module ?pos m =
                  (fun () ->
                     let _,tm,ty = check_decls 0 env ctx decls in
                     if List.mem_assoc m tm then failwith @@ Printf.sprintf "%s: module %s contains a field %s, this is expected to cause problems" (Pos.opt_to_string pos) m m;
-                    solve_deferred ();
-                    (* When there are unification problems left, those will be reported by [finalize_unify]. *)
-                    metas := if Unification.is_empty () then (check_metas (); parent_metas) else !metas @ parent_metas;
+                    metas := parent_metas;
                     let record = T.Record (`Recursive, tm) in
                     let global = V.Global.fresh m (lazy (V.eval env record)) in
                     let ty = V.RecordType ty in
                     let dependencies = List.rev !dependencies in
                     if !Common.cache then
                       (
-                        if not (Unification.is_empty ()) then warning "\nNot caching module %s: unsolved unification problems\n" m
-                        else
-                          let h : Cache.header = { source = fname; digest; dependencies = List.map (fun m -> m, (Hashtbl.find modules m).digest) dependencies } in
-                          try Cache.save ~module_type cache h m global ty with
-                          | Cache.Not_cacheable s -> warning "\nNot caching module %s: %s\n" m s
-                          | Sys_error s -> debug "Could not write %s: %s\n" cache s
-                          | e -> warning "\nNot caching module %s: %s\n" m (Printexc.to_string e)
+                        let h : Cache.header = { source = fname; digest; dependencies = List.map (fun m -> m, (Hashtbl.find modules m).digest) dependencies } in
+                        try Cache.save ~module_type cache h m global ty with
+                        | Cache.Not_cacheable s -> warning "\nNot caching module %s: %s\n" m s
+                        | Sys_error s -> debug "Could not write %s: %s\n" cache s
+                        | e -> warning "\nNot caching module %s: %s\n" m (Printexc.to_string e)
                       );
                     Cache.forget m;
                     { global; ty; digest; dependencies }
@@ -1491,15 +1501,13 @@ and import_module ?pos m =
   List.iter (fun m -> if not (List.mem m !dependencies) then dependencies := m :: !dependencies) (md.dependencies @ [m]);
   md
 
-(** Check declarations and make sure that there are no unification problems or unsolved metavariables left. *)
+(** Check declarations. There are no unification problems or unsolved metavariables left afterward (see [finalize]). *)
 let check_decls_toplevel decls =
   let env, ctx = toplevel () in
   (* Forget about what remains of a previous run which failed (this can happen on the webpage). *)
   ignore @@ Unification.suspend ();
   metas := [];
-  ignore @@ check_decls 0 env ctx decls;
-  finalize_unify ();
-  check_metas ()
+  ignore @@ check_decls 0 env ctx decls
 
 (** Display statistics about the run. *)
 let print_stats () =
