@@ -653,7 +653,7 @@ function parseOutput(result, runPath, shownName) {
     } else if ((m = /^POSTULATE (\S+) (.*)$/.exec(line))) {
       // the postulate's name is on the DECL line just before
       model.postulates.push({
-        n: m[1], // the checker's internal name, e.g. postulate2
+        n: m[1], // the name printed by the checker (older ones print an internal name, e.g. postulate2)
         type: m[2],
         name: lastDecl && lastDecl.body.startsWith('postulate') ? lastDecl.name : undefined,
         own: importStack.length === 0
