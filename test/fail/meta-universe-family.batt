@@ -1,4 +1,4 @@
--- U := F x for a family in U
+-- U := F x for a family in U, see #55
 ap ∷ {A : U} {F : A → U} (x : A) → ((x : A) → F x) → F x
 ap x f = f x
 t ∷ (⊤ → U) → U

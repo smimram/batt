@@ -75,7 +75,7 @@ and meta =
     id : int;
     pos : Pos.t option [@opaque];
     mutable value : t option;
-    mutable ty : t; (** type, in the context where the metavariable was created (as for the fields below) *)
+    ty : t; (** type, in the context where the metavariable was created (as for the fields below) *)
     vars : spine; (** the variables the metavariable is applied to *)
     level : level; (** the level of the context *)
     types : (level -> t) [@opaque]; (** the types of the variables of the context *)

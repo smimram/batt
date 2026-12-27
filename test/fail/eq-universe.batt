@@ -1,3 +1,3 @@
--- an equality between types is not in U
+-- an equality between types is not in U, see #55
 f ∷ U → U → U
 f A B = A ≡ B

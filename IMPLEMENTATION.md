@@ -33,11 +33,13 @@ in order to obtain a function `U → TYPE`. In `unify`, universes are only equal
 when their levels are.
 
 **Levels of values.** Because of cumulativity, two types can be unified without
-being in the same universe, so that the level of a solution has to be checked
-when solving a metavariable (`check_level` in `solve_meta`). With
-`id ∷ {X : U} → X → X`, this is what prevents `id A`, for `A : U`, from being
-accepted by taking `U` for `X`. At this point, we only have a value, whose level
-is computed by `level`:
+being in the same universe, so that the levels of the solutions of metavariables
+have to be checked. With `id ∷ {X : U} → X → X`, this is what prevents `id A`, for
+`A : U`, from being accepted by taking `U` for `X`. This is not done by `unify`,
+but at the end of each declaration, once all the metavariables are solved
+(`check_level`, called by `check_metas`). In particular, a level which is too
+large does not make unification backtrack. At this point, we only have a value,
+whose level is computed by `level`:
 
 - for variables, definitions and opaque constants, it is read off their type,
   which is why those are recorded (`meta.types`, `global.ty`, `Opaque.ty`);
@@ -53,15 +55,15 @@ its level is then given by its type.
 **Unknown levels.** A metavariable records the type against which it is checked.
 When there is none (`_` is inferred), this type is itself a metavariable, whose
 universe is not known: it has type `Type unknown`, which accepts solutions at any
-level. If its level is needed before it is solved, `level` sets it to the largest
-one allowed there (`bound`). This choice is only undone by backtracking (it is
-recorded in the trail), so that a problem which has a solution at a smaller level
-might be rejected.
+level.
 
 There are two situations where a type is commonly left implicit:
 
 - in `x ≡ y`, the level of the type is computed after checking `x` and `y`, which
-  usually determine it. It is `0` if the type is still not known then;
+  usually determine it. If it is still not known then, we suppose that the type is
+  in `U`, by unifying it with a metavariable of type `U`: this is checked at the
+  end of the declaration, as for other metavariables. For instance,
+  `let p : _ ≡ _ = q in tt` is rejected when `q` has type `U ≡ U`;
 - a `_` given where a type is expected (e.g. `y ∷ _`) always stands for a type in
   `U`, because `check_type` unifies its type with `Type 0`.
 
@@ -190,18 +192,18 @@ not to be fully satisfied are marked with ⚠.
 
 - **Solutions of metavariables are in the expected universe**. Because of
   cumulativity, `unify` is only called on values of the same type up to universe
-  levels, so that the level of a solution is checked when solving a metavariable.
-  For this, metavariables record their type and the context where they were
+  levels, so that the levels of solutions are checked at the end of each
+  declaration, before creating the corresponding constant. For this, metavariables record their type and the context where they were
   created, and global definitions and opaque constants record their type. A
   metavariable standing for a type in a universe which is not known yet has type
   `Type unknown`.
-  - _Where:_ `check_level` in `solve_meta`, `level` (which fails when the level
-    cannot be determined). When `level` determines the universe of a metavariable,
-    this is recorded in the trail, so that `Unification.restore` can undo it.
+  - _Where:_ `check_metas` (called by `finalize`), which uses `check_level` and
+    `level` (the latter fails when the level cannot be determined).
   - _Why:_ with `id ∷ {A : U} → A → A`, the term `id U` would otherwise be
     accepted although its implicit argument is not in `U`.
   - _Tests:_ [meta-solutions](test/meta-solutions.batt),
     [fail/eq-universe](test/fail/eq-universe.batt),
+    [fail/eq-universe-later](test/fail/eq-universe-later.batt),
     [fail/meta-universe](test/fail/meta-universe.batt),
     [fail/meta-universe-family](test/fail/meta-universe-family.batt),
     [fail/meta-universe-later](test/fail/meta-universe-later.batt),

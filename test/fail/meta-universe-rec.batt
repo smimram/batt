@@ -1,4 +1,4 @@
--- the level of a family defined by recursion is the one of all its cases
+-- the level of a family defined by recursion is the one of all its cases, see #55
 pow ∷ ℕ → TYPE
 pow zero = U
 pow (succ n) = ⊤ × rec

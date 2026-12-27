@@ -1,4 +1,4 @@
--- solutions of metavariables are checked: test various forms of solutions
+-- solutions of metavariables are checked: test various forms of solutions, see #55
 open import Equality
 import Bool
 
@@ -82,3 +82,10 @@ All Q (cons x l) = Q x × rec
 
 all ∷ {A : U} (Q : A → U) (a : A) (l : list A) (x : All Q (cons a l)) → P x → ⊤
 all Q a l x p = use p
+
+-- the type of an equality can be determined after it
+q ∷ tt ≡ tt
+q = refl
+
+eq-later ∷ ⊤
+eq-later = let p : _ ≡ _ = q in tt

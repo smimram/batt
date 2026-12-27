@@ -218,8 +218,8 @@ type context = Context.t
 
 (** Unification problems. *)
 module Unification = struct
-  (** How to undo the changes made to metavariables so far (their value when solving them, or their type when determining its universe, see [level]), most recent first: this is used to undo tentative unifications. *)
-  let trail = ref ([] : (unit -> unit) list)
+  (** Metavariables solved so far, most recent first (used to undo tentative unifications). *)
+  let trail = ref ([] : V.meta list)
 
   (** A unification problem. *)
   type t = Pos.t option * int * value * value
@@ -248,7 +248,7 @@ module Unification = struct
     assert (m.value = None);
     let t = V.eval [] t in
     m.value <- Some t;
-    trail := (fun () -> m.value <- None) :: !trail;
+    trail := m :: !trail;
     (* The problems stuck because of the metavariable might be solvable now. We keep them in [waiting] because the metavariable might be unsolved by [restore]. *)
     match Hashtbl.find_opt waiting m.id with
     | Some w -> state := { !state with candidates = IntSet.union w !state.candidates }
@@ -336,7 +336,7 @@ module Unification = struct
   let restore (tr, s) =
     incr Stats.backtracks;
     while !trail != tr do
-      List.hd !trail ();
+      (List.hd !trail : V.meta).value <- None;
       trail := List.tl !trail
     done;
     (* The problems which were stuck when saving are stuck again since the metavariables solved since then are not anymore. *)
@@ -379,8 +379,8 @@ let unknown = max_int
 (** Extend the types of variables with a variable of level [k] and type [a]. *)
 let ext_types k types a x = if x = k then a else types x
 
-(** Level of the universe of a type (supposed to be well-typed), in a context of level [k], [types] being the types of its variables. The universes which are not known yet are supposed to be of level [bound]. Raises [Unification] when the level cannot be determined. *)
-let rec level ?(bound=0) k types v =
+(** Level of the universe of a type (supposed to be well-typed), in a context of level [k], [types] being the types of its variables. Raises [Unification] when the level cannot be determined. *)
+let rec level k types v =
   let universe a = match V.force a with V.Type n -> n | _ -> raise Unification in
   (* Type of a value of given type applied to a spine. *)
   let app =
@@ -392,34 +392,36 @@ let rec level ?(bound=0) k types v =
          | _ -> raise Unification)
   in
   match V.force_meta v with
-  | Def (g, l, u) -> (try universe (app l (Lazy.force g.ty)) with Unification -> level ~bound k types (Lazy.force u))
+  | Def (g, l, u) -> (try universe (app l (Lazy.force g.ty)) with Unification -> level k types (Lazy.force u))
   | Var (x, l) -> universe (app l (types x))
   | Opaque ((`Postulate (_, n) | `Abstract (_, n)), l) -> universe (app l (V.Opaque.ty n))
   | Type n -> n + 1
   (* The level of a type defined by elimination is the maximum of those of its branches: there, the variable k is the recursive call, and k+1 stands for the other arguments. The latter is deliberately not given a type, so that we fail if the level depends on it. *)
   | IndType_ind (i, t::ts, (_::_ as l)) ->
     let l = List.tl (List.rev l) in
-    let n = level ~bound k types (V.apps t l) in
+    let n = level k types (V.apps t l) in
     let x, r = V.var (k+1), V.var k in
     let args = match i with `Nat -> [x; r] | `List -> [x; x; r] | _ -> [] in
-    List.fold_left (fun m t -> max m (level ~bound (k+2) (ext_types k types (V.Type n)) (V.apps t (args @ l)))) n ts
-  | IndType (_, l) -> List.fold_left (fun n a -> max n (level ~bound k types a)) 0 l
+    List.fold_left (fun m t -> max m (level (k+2) (ext_types k types (V.Type n)) (V.apps t (args @ l)))) n ts
+  | IndType (_, l) -> List.fold_left (fun n a -> max n (level k types a)) 0 l
   | I -> 0
-  | Flat a | Eq (a, _, _) -> level ~bound k types a
-  | Tens (a, b) -> max (level ~bound k types a) (level ~bound k types b)
+  | Flat a | Eq (a, _, _) -> level k types a
+  | Tens (a, b) -> max (level k types a) (level k types b)
   | Pi (_, _, a, b) | Arr (_, a, b) | Sigma (a, b) ->
-    max (level ~bound k types a) (level ~bound (k+1) (ext_types k types a) (V.capp b (V.var k)))
+    max (level k types a) (level (k+1) (ext_types k types a) (V.capp b (V.var k)))
   | Meta (m, _) ->
     let rec codomain a = match V.force a with V.Pi (_, _, _, b) | Arr (_, _, b) -> codomain (V.capp b (V.var 0)) | a -> universe a in
     let n = codomain m.ty in
-    if n <> unknown then n else
-      (
-        m.ty <- Type bound;
-        Unification.trail := (fun () -> m.ty <- Type unknown) :: !Unification.trail;
-        bound
-      )
-  | Hole _ -> bound
+    if n = unknown then raise Unification else n
+  | Hole _ -> 0
   | _ -> raise Unification
+
+(** Check that a value of type [a], up to universe levels, really has this type. *)
+let rec check_level k types a v =
+  match V.force a with
+  | V.Type n when n <> unknown -> if level k types v > n then raise Unification
+  | Pi (_, _, a, b) | Arr (_, a, b) -> check_level (k+1) (ext_types k types a) (V.capp b (V.var k)) (V.app v (V.var k))
+  | _ -> ()
 
 (** Unify two values. *)
 let unify ~pos k (t:value) (u:value) =
@@ -571,17 +573,9 @@ let unify ~pos k (t:value) (u:value) =
       (* TODO: correctly handle side... *)
       T.abss (List.init r.cod (fun i -> "x" ^ string_of_int i)) t
     in
-    (* The solution has the expected type, excepting that its universe might be too large, because we unify types without knowing whether they are in the same universe (see test/fail/meta-universe*.batt). *)
-    let rec check_level k types a v =
-      match V.force a with
-      | V.Type n when n <> unknown -> if level ~bound:n k types v > n then raise Unification
-      | Pi (_, _, a, b) | Arr (_, a, b) -> check_level (k+1) (ext_types k types a) (V.capp b (V.var k)) (V.app v (V.var k))
-      | _ -> ()
-    in
-    check_level m.level m.types m.ty (V.app_spine (V.eval [] t) m.vars);
     Unification.set m t
   in
-  (* We only unify values which have the same type, up to the level of universes, so that the solutions of metavariables are well-typed (see also [solve_meta]). This is not the case for the arguments of stuck eliminators, whose motives might differ: those are compared without solving metavariables ([solve] is false).
+  (* We only unify values which have the same type, up to the level of universes, so that the solutions of metavariables are well-typed, excepting that their universe might be too large: this is checked afterward by [check_metas]. This is not the case for the arguments of stuck eliminators, whose motives might differ: those are compared without solving metavariables ([solve] is false).
 
      Definitions are unfolded lazily. When the same definition occurs on both sides, we try to unify the arguments before unfolding it: this avoids costly unfoldings, and metavariables could often not be solved anymore if the definition unfolds to a stuck eliminator. NOTE: the definition might not be injective, in which case the solution might not be the most general one. *)
   let rec unify ?(solve=true) k t u =
@@ -778,7 +772,7 @@ let unify k env t a b =
 (** Metavariables created during elaboration, most recent first: those should all be solved in the end. When an elaboration is discarded (some terms are elaborated twice), this should be set back to its previous value, because the metavariables of the discarded elaboration might never be solved. *)
 let metas = ref ([] : V.meta list)
 
-(** Make sure that all the registered metavariables are solved, as well as those occurring in the given terms. *)
+(** Make sure that all the registered metavariables are solved, as well as those occurring in the given terms, and that the universes of their solutions are not too large (see test/fail/meta-universe*.batt). *)
 let check_metas terms =
   let visited = Hashtbl.create 100 in
   let unsolved = ref [] in
@@ -789,7 +783,14 @@ let check_metas terms =
         Hashtbl.add visited m.id ();
         let pos = if m.pos <> None then m.pos else pos in
         match m.value with
-        | Some v -> check_term pos (V.readback 0 v)
+        | Some v ->
+          check_term pos (V.readback 0 v);
+          (* The levels can only be computed when everything is solved. *)
+          if !unsolved = [] then
+            (
+              try check_level m.level m.types m.ty (V.app_spine v m.vars)
+              with Unification -> failwith @@ Printf.sprintf "%s: the universe of %s is too large or cannot be determined" (Pos.opt_to_string pos) (V.to_string m.level v)
+            )
         | None -> unsolved := Printf.sprintf "- %s: %s" (Pos.opt_to_string pos) (V.Meta.to_string m) :: !unsolved
       )
   and check_term pos = function
@@ -1288,7 +1289,13 @@ and infer k env ctx (t:term) : term * value =
     let av = V.eval env a in
     let t = check k env ctx t av in
     let u = check k env ctx u av in
-    let l = try level k (types env ctx) av with Unification -> error ~t:t0 "could not determine the universe of %s" (string_of_value k env av) in
+    let l =
+      try level k (types env ctx) av
+      with Unification ->
+        (* The level is not known yet: we suppose that the type is in U, which is checked by [finalize]. *)
+        unify k env t0 (V.eval env @@ fresh_meta ~ctx ?pos:(T.Position.find_opt t0) ~ty:(V.Type 0) env) av;
+        0
+    in
     Eq (a, t, u), Type l
   | App (t, icit, u) ->
     (
