@@ -3,10 +3,16 @@
 BATT="${1:-dune exec batt --}"
 for f in *.batt; do
     echo -n "Testing $f... "
-    if $BATT -I .. $f > /dev/null 2>&1; then
+    if out=$($BATT -I .. -I ../../stdlib $f 2>&1); then
         echo "did not fail but was expected to!"
         exit 1
-    else
-        echo "failed as expected."
     fi
+    case "$out" in
+        *"could not find library file"*)
+            # The test itself was not checked.
+            echo "failed because of a missing import!"
+            exit 1;;
+        *)
+            echo "failed as expected.";;
+    esac
 done
