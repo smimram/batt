@@ -1,3 +1,4 @@
+-- Local fields are not opened, see #37.
 r = record
   local helper : ℕ
   helper = 4

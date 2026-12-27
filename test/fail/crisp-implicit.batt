@@ -1,4 +1,4 @@
--- an implicit crisp argument cannot be instantiated with a non-crisp variable (by unification)
+-- an implicit crisp argument cannot be instantiated with a non-crisp variable (by unification), see #48.
 
 f ∷ {A ∷ U} → A → A
 f x = x

@@ -1,4 +1,4 @@
--- Dependent lax and oplax arrows
+-- Dependent lax and oplax arrows, see #35.
 
 -- dependent (op)lax identity
 idᵣ ∷ (A ∷ U) → (x : A) →ᵣ A

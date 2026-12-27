@@ -1,4 +1,4 @@
--- Lax and oplax functions out of ♭: the variable bound by the pattern is crisp.
+-- Lax and oplax functions out of ♭: the variable bound by the pattern is crisp, see #50.
 
 recᵣ ∷ (A C ∷ U) → (k : (x ∷ A) → C) → ♭ A →ᵣ C
 recᵣ A C k 𝄫x = k x
@@ -31,7 +31,7 @@ recᵣ-comp A C k a = refl
 recₗ-comp ∷ (A C ∷ U) (k ∷ (x ∷ A) → C) (a ∷ A) → recₗ A C k (𝄫a) ≡ k a
 recₗ-comp A C k a = refl
 
--- dependent lax arrows: the type is instantiated at 𝄫x
+-- dependent lax arrows: the type is instantiated at 𝄫x, see #35
 indᵣ ∷ (A ∷ U) (C ∷ ♭ A → U) → (k : (x ∷ A) → C (𝄫x)) → (y : ♭ A) →ᵣ C y
 indᵣ A C k 𝄫x = k x
 

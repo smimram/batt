@@ -1,2 +1,2 @@
--- the type of the elements is not determined
+-- the type of the elements is not determined, see #54.
 l = nil

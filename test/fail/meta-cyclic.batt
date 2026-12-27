@@ -1,4 +1,4 @@
--- n cannot be succ n: the metavariable in the body of n should not be solved with a term containing n, otherwise we could prove ⊥
+-- n cannot be succ n: the metavariable in the body of n should not be solved with a term containing n, otherwise we could prove ⊥, see #66 and #69.
 n ∷ ℕ
 n = _
 

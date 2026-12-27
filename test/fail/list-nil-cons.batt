@@ -1,2 +1,3 @@
+-- The constructors of lists are distinct, see #29.
 nil-cons : nil ≡ cons 0 nil
 nil-cons = refl

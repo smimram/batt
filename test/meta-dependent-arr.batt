@@ -1,4 +1,4 @@
--- Solutions of metavariables containing eliminators whose type is a dependent lax arrow. Here, f is not crisp and thus has to be on the other side of the tensor, so that the eliminators cannot be typed with a Π-type.
+-- Solutions of metavariables containing eliminators whose type is a dependent lax arrow. Here, f is not crisp and thus has to be on the other side of the tensor, so that the eliminators cannot be typed with a Π-type, see #63.
 
 idp ∷ {X : U} {x y : X} → x ≡ y → x ≡ y
 idp p = p

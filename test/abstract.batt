@@ -1,3 +1,4 @@
+-- Abstract definitions, see #24 and #27.
 abstract double : ℕ → ℕ
 double zero = zero
 double (succ n) = succ (succ rec)

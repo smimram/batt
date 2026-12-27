@@ -1,4 +1,4 @@
--- abstract definitions are allowed in records under a let, provided that they are crisp (see also fail/record-let-abstract.batt)
+-- abstract definitions are allowed in records under a let, provided that they are crisp (see also fail/record-let-abstract.batt), see #67.
 postulate A ∷ U
 postulate a ∷ A
 

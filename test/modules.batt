@@ -1,3 +1,4 @@
+-- Modules and records, see #8 and #36.
 import Bool
 
 import Bool

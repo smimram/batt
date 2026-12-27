@@ -1,3 +1,5 @@
+-- Metavariables only see the variables available in their context, see #48.
+
 -- id' is a crisp argument of crisp-app, so that its implicit argument is created in a crisp context
 -- (and only sees A), as the one of crisp-app
 

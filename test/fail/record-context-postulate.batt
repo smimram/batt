@@ -1,4 +1,4 @@
--- same as record-context-abstract.batt with a postulate
+-- same as record-context-abstract.batt with a postulate, see #68.
 f ∷ (x : bool) → ⊤
 f x =
   let r : ⊤ = (record

@@ -1,3 +1,4 @@
+-- Abstract fields are not unfolded, see #37.
 r = record
   abstract two : ℕ
   two = 2

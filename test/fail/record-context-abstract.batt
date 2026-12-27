@@ -1,5 +1,5 @@
 -- abstract definitions and postulates cannot depend on the variables of the context, because the
--- constant would be the same for all their instances: here, we could prove ⊥
+-- constant would be the same for all their instances: here, we could prove ⊥. See #68.
 open import Equality
 import Bool
 

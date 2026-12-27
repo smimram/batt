@@ -1,4 +1,4 @@
--- all the metavariables of a declaration have to be solved by the declaration itself (see fail/meta-scope*.batt)
+-- all the metavariables of a declaration have to be solved by the declaration itself (see fail/meta-scope*.batt), see #66.
 postulate A ∷ U
 postulate a ∷ A
 postulate P ∷ A → U

@@ -1,3 +1,4 @@
+-- Private declarations are not accessible through qualified names, see #37.
 import QualifiersLib
 
 s : ℕ

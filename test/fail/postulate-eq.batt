@@ -1,3 +1,4 @@
+-- Distinct postulates are not equal, see #23.
 postulate I ∷ Type
 postulate i0 ∷ I
 postulate i1 ∷ I

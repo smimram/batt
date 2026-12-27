@@ -1,3 +1,4 @@
+-- The laws of the interval hold judgmentally, see #18.
 sup-0 ∷ (i : 𝕀) → 𝕀0 𝕀∨ i ≡ i
 sup-0 i = refl
 

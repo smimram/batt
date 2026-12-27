@@ -1,4 +1,4 @@
--- the source of the path cannot depend on the matched endpoint: this is axiom K, which contradicts univalence
+-- the source of the path cannot depend on the matched endpoint: this is axiom K, which contradicts univalence, see #52.
 transp ∷ {A B : U} → A ≡ B → A → B
 transp {A} refl a = a
 

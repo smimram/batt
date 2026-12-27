@@ -1,4 +1,4 @@
--- ⊤ ⨂ A is only formed for crisp A, even when A is an implicit argument
+-- ⊤ ⨂ A is only formed for crisp A, even when A is an implicit argument, see #48.
 
 counit ∷ {A ∷ U} → A → ⊤ ⨂ A
 counit a = tt ⊗ a

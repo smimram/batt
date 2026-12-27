@@ -1,4 +1,4 @@
--- the type of w can only be checked once A is determined, which is done when checking w1: otherwise, we could prove ⊥
+-- the type of w can only be checked once A is determined, which is done when checking w1: otherwise, we could prove ⊥, see #63.
 fst ∷ {A B : U} → A × B → A
 fst (x , y) = x
 

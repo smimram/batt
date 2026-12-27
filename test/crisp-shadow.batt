@@ -1,5 +1,5 @@
 -- A crisp variable shadows a non-crisp one with the same name declared before it (see also
--- test/fail/crisp-shadow*.batt).
+-- test/fail/crisp-shadow*.batt). See #46 and #47.
 
 f ∷ (x : bool) (x ∷ ℕ) → ℕ
 f x x = x

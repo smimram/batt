@@ -1,4 +1,4 @@
--- Opening records within records.
+-- Opening records within records, see #38.
 
 A = record
   b : bool

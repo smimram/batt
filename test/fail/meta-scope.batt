@@ -1,4 +1,4 @@
--- the argument of P has to be determined by the declaration of d, and in particular cannot be declared afterward
+-- the argument of P has to be determined by the declaration of d, and in particular cannot be declared afterward, see #66.
 postulate A ∷ U
 postulate P ∷ A → U
 postulate d ∷ P _

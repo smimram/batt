@@ -1,3 +1,4 @@
+-- Abstract definitions are not unfolded, see #24 and #27.
 abstract two : ℕ
 two = 2
 

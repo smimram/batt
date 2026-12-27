@@ -1,2 +1,3 @@
+-- Metavariables have to be solved, see #54.
 b : bool
 b = _

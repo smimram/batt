@@ -1,4 +1,4 @@
--- x cannot be g, whose definition contains it: the metavariable should be solved before the declarations of the record
+-- x cannot be g, whose definition contains it: the metavariable should be solved before the declarations of the record, see #66.
 r = let x ∷ ℕ = _ in record
   g ∷ ℕ
   g = succ x

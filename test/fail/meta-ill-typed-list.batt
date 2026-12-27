@@ -1,4 +1,4 @@
--- as meta-ill-typed, for lists
+-- as meta-ill-typed, for lists, see #63.
 isnil ∷ {A : U} → list A → bool
 isnil nil = true
 isnil (cons x l) = false

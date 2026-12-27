@@ -1,3 +1,4 @@
+-- Same as eta-stuck-eliminator.batt, for Σ-types, see #20.
 f ∷ {A ∷ U} → A × ⊤ → A
 f (a , x) = a
 

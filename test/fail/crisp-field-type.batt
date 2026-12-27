@@ -1,4 +1,4 @@
--- the type of a crisp field cannot depend on a non-crisp variable
+-- the type of a crisp field cannot depend on a non-crisp variable, see #53.
 postulate A ∷ U
 postulate P ∷ A → U
 
