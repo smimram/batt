@@ -42,7 +42,7 @@ large does not make unification backtrack. At this point, we only have a value,
 whose level is computed by `level`:
 
 - for variables, definitions and opaque constants, it is read off their type,
-  which is why those are recorded (`meta.types`, `global.ty`, `Opaque.ty`);
+  which is why those are recorded (`Type_env`, `global.ty`, `Opaque.ty`);
 - for type formers, it is computed as above;
 - for a type defined by induction, it is the maximum of those of the branches.
 
@@ -194,12 +194,17 @@ not to be fully satisfied are marked with ⚠.
   cumulativity, `unify` is only called on values of the same type up to universe
   levels, so that the levels of solutions are checked at the end of each
   declaration, before creating the corresponding constant. For this,
-  metavariables record their type and the context where they were created, and
-  global definitions and opaque constants record their type. A metavariable
-  standing for a type in a universe which is not known yet has type
-  `Type unknown_level`.
-  - _Where:_ `check_metas` (called by `finalize`), which uses `check_level` and
-    `level` (the latter fails when the level cannot be determined).
+  metavariables, global definitions and opaque constants record their type. A
+  metavariable standing for a type in a universe which is not known yet has type
+  `Type unknown_level`. The context of a metavariable is not recorded in it, but
+  in the function checking its solution, which is registered in `metas`. All the
+  metavariables occurring in elaborated terms thus have to be registered, i.e.
+  created with `fresh_meta`. Other ones (created by pruning, or for path
+  induction) only occur in values, and are checked as part of the solutions
+  containing them.
+  - _Where:_ `fresh_meta` registers the check, which is performed by
+    `check_metas` (called by `finalize`). It uses `check_level` and `level` (the
+    latter fails when the level cannot be determined).
   - _Why:_ with `id ∷ {A : U} → A → A`, the term `id U` would otherwise be
     accepted although its implicit argument is not in `U`.
   - _Tests:_ [meta-solutions](test/meta-solutions.batt),

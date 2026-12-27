@@ -507,10 +507,7 @@ let unify ~pos k (t:value) (u:value) =
               in
               if List.for_all Fun.id keep then raise Unification;
               let n = List.length l in
-              let m'' =
-                let vars = List.filteri (fun i _ -> List.nth keep i) m'.vars in
-                V.Meta.fresh ?pos:m'.pos ~level:m'.level ~types:m'.types ~vars m'.ty
-              in
+              let m'' = V.Meta.fresh ?pos:m'.pos m'.ty in
               let args = List.rev @@ List.filter_map Fun.id @@ List.mapi (fun p b -> if b then Some (T.Var' p) else None) keep in
               let body = T.apps (T.Meta (`Generated m''.id)) args in
               if !Common.show_debug then debug "PRUNE %s\n" (V.Meta.to_string m');
@@ -784,8 +781,8 @@ let unify k env t a b =
   try unify ~pos:(T.Position.find_opt t) k a b
   with Unification -> error ~t "term has type %s but %s expected" (string_of_value k env a) (string_of_value k env b)
 
-(** Metavariables created during elaboration, most recent first: those should all be solved in the end. When an elaboration is discarded (some terms are elaborated twice), this should be set back to its previous value, because the metavariables of the discarded elaboration might never be solved. *)
-let metas = ref ([] : V.meta list)
+(** Metavariables created during elaboration, most recent first, along with a function checking the universe levels of their solution (which raises [Unification] when those are too large): those should all be solved in the end. When an elaboration is discarded (some terms are elaborated twice), this should be set back to its previous value, because the metavariables of the discarded elaboration might never be solved. *)
+let metas = ref ([] : (V.meta * (value -> unit)) list)
 
 (** Make sure that all the registered metavariables are solved, as well as those occurring in the given terms, and that the universes of their solutions are not too large (see test/fail/meta-universe*.batt). *)
 let check_metas terms =
@@ -798,23 +795,24 @@ let check_metas terms =
         Hashtbl.add visited m.id ();
         let pos = if m.pos <> None then m.pos else pos in
         match m.value with
-        | Some v ->
-          check_term pos (V.readback 0 v);
-          (* The levels can only be computed when everything is solved. *)
-          if !unsolved = [] then
-            (
-              try check_level m.level m.types m.ty (V.app_spine v m.vars)
-              with Unification -> failwith @@ Printf.sprintf "%s: the universe of %s is too large or cannot be determined" (Pos.opt_to_string pos) (V.to_string m.level v)
-            )
+        | Some v -> check_term pos (V.readback 0 v)
         | None -> unsolved := Printf.sprintf "- %s: %s" (Pos.opt_to_string pos) (V.Meta.to_string m) :: !unsolved
       )
   and check_term pos = function
     | T.Meta (`Generated id) -> check pos (V.Meta.get id)
     | t -> T.iter (check_term pos) t
   in
-  List.iter (check None) (List.rev !metas);
+  let metas = List.rev !metas in
+  List.iter (fun (m, _) -> check None m) metas;
   List.iter (check_term None) terms;
-  if !unsolved <> [] then failwith @@ "unsolved metavariables:\n" ^ String.concat "\n" (List.rev !unsolved)
+  if !unsolved <> [] then failwith @@ "unsolved metavariables:\n" ^ String.concat "\n" (List.rev !unsolved);
+  (* The levels can only be computed when everything is solved. We do not have to consider the metavariables which are not registered: those created by pruning are part of the solutions of other ones, and those of discarded elaborations do not occur in terms. *)
+  List.iter
+    (fun ((m:V.meta), check_level) ->
+       let v = Option.get m.value in
+       try check_level v
+       with Unification -> failwith @@ Printf.sprintf "%s: the universe of %s is too large or cannot be determined" (Pos.opt_to_string m.pos) (V.to_string 0 v)
+    ) metas
 
 (** Make sure that there are no unification problems or unsolved metavariables left, neither registered nor in the given terms. This is called for each declaration before creating the corresponding constant, so that constants never contain unsolved metavariables: otherwise, those could be solved with the constant itself, from which we could prove ⊥ (see test/fail/meta-scope*.batt). *)
 let finalize terms =
@@ -843,9 +841,10 @@ let fresh_meta ~ctx ?pos ?(ty=V.Type unknown_level) env =
       | _ -> aux seen (i+1) l
   in
   let vars = aux [] 0 env in
+  let m = V.Meta.fresh ?pos ty in
   (* The level only has to be larger than the one of all the variables in env, which are at most as many as its entries. *)
-  let m = V.Meta.fresh ?pos ~level:(List.length env) ~types:(Type_env.of_context env ctx) ~vars:(List.rev_map (V.eval env) vars) ty in
-  metas := m :: !metas;
+  let check_level v = check_level (List.length env) (Type_env.of_context env ctx) ty (V.apps v (List.map (V.eval env) vars)) in
+  metas := (m, check_level) :: !metas;
   T.apps (T.Meta (`Generated m.id)) vars
 
 (** Toplevel environment and context, which contain the builtins. *)
@@ -1146,10 +1145,7 @@ let rec check k env ctx (t:term) (a:value) : term =
         if cy = Crisp && cp = Normal then error ~t:t0 "the path has to be crisp in order to match on it, since its endpoint is crisp";
         unify_base ~pos k' a a';
         (* Make sure that x does not depend on y, by unifying it with a metavariable applied to the other variables only (otherwise, we could prove axiom K, see test/fail/path-induction-loop.batt). *)
-        let x0 =
-          let vars = List.init k (fun i -> V.var (k-1-i)) in
-          V.Meta (V.Meta.fresh ~level:k ~types:(Type_env.of_context env ctx) ~vars a, vars)
-        in
+        let x0 = V.Meta (V.Meta.fresh a, List.init k (fun i -> V.var (k-1-i))) in
         (try unify_base ~pos k' x0 x
          with Unification -> error ~t:t0 "cannot match on a path whose two endpoints depend on the matched variable");
         x0

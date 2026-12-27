@@ -75,10 +75,7 @@ and meta =
     id : int;
     pos : Pos.t option [@opaque];
     mutable value : t option;
-    ty : t; (** type, in the context where the metavariable was created (as for the fields below) *)
-    vars : spine; (** the variables the metavariable is applied to *)
-    level : level; (** the level of the context *)
-    types : (level -> t) [@opaque]; (** the types of the variables of the context *)
+    ty : t; (** type, in the context where the metavariable was created *)
   }
 
 (** A list of arguments: first in the list, last to be applied. *)
@@ -108,8 +105,8 @@ module Meta = struct
   let to_string (m:t) = "?" ^ string_of_int m.id
 
   (** Generate a fresh metavariable. *)
-  let fresh ?pos ~level ~types ~vars ty =
-    let m : t = { id = Dynarray.length variables; pos; value = None; ty; vars; level; types } in
+  let fresh ?pos ty =
+    let m : t = { id = Dynarray.length variables; pos; value = None; ty } in
     Dynarray.add_last variables m;
     m
 
