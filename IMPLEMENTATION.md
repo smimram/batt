@@ -101,12 +101,13 @@ not to be fully satisfied are marked with ⚠.
     take arguments in the usual order).
   - _Tests:_ none specifically.
 
-- **Global definitions are closed when cached**: they mostly refer to the other
-  ones through `Global` and `Opaque`, but can also refer through the environment
-  to variables bound by a `let`, or to fields which are not global definitions.
-  Those are replaced by their value, which is closed because global definitions
-  are only created at level `k = 0`.
-  - _Where:_ `check_decls`, the `Var` case of `infer`, `Cache.definition`.
+- **The values of global definitions are closed**, but not always their elaborated
+  terms: those mostly refer to the other definitions through `Global` and
+  `Opaque`, but can also refer through the environment to variables bound by a
+  `let`, or to fields which are not global definitions. This is why cached modules
+  contain the readback of the values.
+  - _Where:_ `check_decls` (global definitions are only created when `k = 0`),
+    `Cache.save`.
   - _Why:_ definitions are evaluated in the empty environment when a module is
     loaded from its cache (`Cache.load`).
   - _Tests:_ [cache/let-record](test/cache/let-record.batt).
