@@ -1,0 +1,21 @@
+-- abstract definitions are allowed in records under a let, provided that they are crisp (see also fail/record-let-abstract.batt)
+postulate A ∷ U
+postulate a ∷ A
+
+-- there are no non-crisp variables, so that b is crisp
+t = let y ∷ A = a in (record
+    abstract b : A
+    b = y
+
+    c : ♭ A
+    c = 𝄫b
+  end).c
+
+-- there is one, but b does not depend on it
+u = let y : A = a in (record
+    abstract b ∷ A
+    b = a
+
+    c : ♭ A
+    c = 𝄫b
+  end).c

@@ -178,7 +178,9 @@ allowed before a type signature, in modules as well as in `record … end` (wher
 
 Postulates and abstract definitions are not allowed in records in the scope of
 variables (e.g. in the body of a function), because they are constants and would
-thus be the same for all the values of those variables.
+thus be the same for all the values of those variables. They are allowed under a
+toplevel `let`, but abstract definitions then have to be declared with `∷` if the
+`let` is not crisp.
 
 ## Terms
 

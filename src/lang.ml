@@ -1336,6 +1336,9 @@ and check_decls k env ctx (decls:T.decls) =
         error ~t "%s: postulates and abstract definitions are not allowed in records depending on variables" x;
       if postulate && not declared_crisp then
         error ~t "%s: only crisp postulates are supported for now, use ∷ instead of :" x;
+      (* Variables bound by a let are not counted in k, so that there can still be non-crisp ones here. Metavariables are not applied to constants: those have to be crisp, otherwise they could be used to solve crisp metavariables (see test/fail/record-let-abstract.batt). *)
+      if List.mem T.Abstract q && c <> T.Crisp then
+        error ~t "%s: abstract definitions have to be crisp in the scope of non-crisp variables, use ∷ instead of :" x;
       let qs =
         q
         |> List.filter (fun (q : T.qualifier) -> q <> T.Crisp)

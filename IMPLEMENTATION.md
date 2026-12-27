@@ -1,0 +1,199 @@
+# Implementation notes
+
+Notes for people working on the code of BATT. The language itself is described in
+[doc/language.md](doc/language.md).
+
+## Invariants
+
+Properties which the code relies on, and has to preserve. For each one, we give
+the place where it is enforced, the reason why it is needed, and the tests which
+should break when it does not hold (files in `test/` have to be accepted, those
+in `test/fail/` have to be rejected). Places are given by function names, in
+`src/lang.ml` unless specified otherwise.
+
+When adding an invariant, please also add a test for it. The ones which are known
+not to be fully satisfied are marked with ⚠.
+
+### Declarations and crispness
+
+- **Toplevel declarations are crisp**, whether they are declared with `:` or `∷`.
+  More generally, a declaration is crisp when the context contains no non-crisp
+  variable.
+  - _Where:_ `check_decls`.
+  - _Why:_ metavariables are not applied to constants, so that nothing would
+    prevent a crisp metavariable from being solved with a non-crisp constant.
+  - _Tests:_ [crisp-toplevel](test/crisp-toplevel.batt).
+
+- **Constants are crisp**: postulates have to be declared with `∷`, and so do
+  abstract definitions when there are non-crisp variables (which can only be
+  bound by a `let`, see below).
+  - _Where:_ `check_decls`.
+  - _Why:_ same as above. For postulates, this is an error even at toplevel
+    because silently making them crisp would assume more than what was written.
+  - _Tests:_ [record-let-abstract](test/record-let-abstract.batt),
+    [fail/postulate-normal](test/fail/postulate-normal.batt),
+    [fail/record-let-abstract](test/fail/record-let-abstract.batt).
+
+- **Constants do not depend on variables**: postulates and abstract definitions
+  are rejected in records depending on variables.
+  - _Where:_ `check_decls` (the test on `k`, which does not count the variables
+    bound by a `let`: those have a fixed value).
+  - _Why:_ the constant is the same for all the instances of the variables, from
+    which we could prove `⊥`.
+  - _Tests:_ [fail/record-context-abstract](test/fail/record-context-abstract.batt),
+    [fail/record-context-postulate](test/fail/record-context-postulate.batt).
+
+- **The type of a crisp declaration is crisp**.
+  - _Where:_ `check_decls` and the `Let` cases of `check` and `infer`, which check
+    the type in the same context as the body.
+  - _Tests:_ [fail/crisp-field-type](test/fail/crisp-field-type.batt).
+
+### Variables and contexts
+
+- **Scoping is decided by the environment only**. Contexts record variables by
+  their _entry_ (their position in `env`, counted from the oldest one) and never
+  by name. The functions `Context.ext*` expect an environment which is already
+  extended with the new variable.
+  - _Where:_ `Env`, `Context`, the `Var` case of `infer`.
+  - _Why:_ a variable could otherwise get the type of another one with the same
+    name.
+  - _Tests:_ [crisp-shadow](test/crisp-shadow.batt),
+    [lax-shadow](test/lax-shadow.batt), [let-shadow](test/let-shadow.batt),
+    [fail/crisp-shadow](test/fail/crisp-shadow.batt),
+    [fail/crisp-shadow-app](test/fail/crisp-shadow-app.batt),
+    [fail/crisp-shadow-bunch](test/fail/crisp-shadow-bunch.batt),
+    [fail/crisp-shadow-flat](test/fail/crisp-shadow-flat.batt),
+    [fail/lax-shadow](test/fail/lax-shadow.batt),
+    [fail/lax-shadow-tens](test/fail/lax-shadow-tens.batt).
+
+- **There are three ways of numbering variables**, which should not be mixed:
+  values use de Bruijn _levels_ (`V.Var`), elaborated terms use de Bruijn
+  _indices_ in `env` (`T.Var'`), and contexts use _entries_. The level `k` only
+  counts the variables, whereas indices and entries also count the definitions
+  of `env` (declarations, `let`s and builtins).
+  - _Where:_ `Env.entry_of_index` and `Env.index_of_entry` convert between indices
+    and entries, `V.readback` converts levels to indices.
+  - _Tests:_ none specifically.
+
+### Terms and values
+
+- **Elaborated terms contain no preterm constructions**: `Import`, `RecordDecls`,
+  ``Meta (`Fresh _)`` and `Opaque None` only occur in the input of `check` and
+  `infer`.
+  - _Where:_ `check`, `infer`; asserted by `V.eval` and `Cache.save`.
+  - _Tests:_ none specifically.
+
+- **Constructors of inductive types are fully applied** (`IndTerm`): the functions
+  `succ` and `cons` are η-expanded builtins.
+  - _Where:_ `toplevel`.
+  - _Tests:_ none specifically.
+
+- **Spines are reversed**: the first element of the list is the last argument.
+  - _Where:_ `V.app`, `V.app_spine`, `T.app_spine` (whereas `V.apps` and `T.apps`
+    take arguments in the usual order).
+  - _Tests:_ none specifically.
+
+- **Global definitions are closed**: they refer to the other ones through `Global`
+  and `Opaque`, and not through the environment.
+  - _Where:_ `check_decls`, the `Var` case of `infer`.
+  - _Why:_ definitions are evaluated in the empty environment when a module is
+    loaded from its cache (`Cache.load`).
+  - _Tests:_ none.
+  - ⚠ This does not hold for the fields of a record under a toplevel `let`, which
+    can refer to the variable of the `let`. For instance, if a module contains
+    the following, using `r.c` fails with `Error: nth` once the module is cached:
+
+    ```
+    r = let y ∷ bool = true in record
+        c : bool × bool
+        c = (y , y)
+      end
+    ```
+
+### Metavariables and unification
+
+- **`unify` is only called on values of the same type**. In particular, the
+  arguments of stuck eliminators, whose motives might differ, are compared
+  without solving metavariables (`~solve:false`).
+  - _Where:_ `unify`; any new rule has to preserve this.
+  - _Why:_ unification does not take types into account, so that metavariables
+    could otherwise be given ill-typed solutions, from which we could prove `⊥`.
+  - _Tests:_ [fail/meta-ill-typed](test/fail/meta-ill-typed.batt),
+    [fail/meta-ill-typed-list](test/fail/meta-ill-typed-list.batt),
+    [fail/meta-ill-typed-path](test/fail/meta-ill-typed-path.batt),
+    [fail/meta-blocked](test/fail/meta-blocked.batt),
+    [fail/meta-import](test/fail/meta-import.batt).
+  - ⚠ Universe levels are not checked: with `id ∷ {A : U} → A → A`, the term
+    `id U` is accepted although its implicit argument is not in `U`.
+
+- **Metavariables are only applied to the variables available in their context**,
+  each one occurring once. Since solutions can only use those, a crisp
+  metavariable cannot be solved with a non-crisp variable.
+  - _Where:_ `fresh_meta`; `solve_meta` prunes the metavariables of solutions
+    accordingly.
+  - _Tests:_ [fail/crisp-implicit](test/fail/crisp-implicit.batt),
+    [fail/crisp-implicit-tensor](test/fail/crisp-implicit-tensor.batt),
+    [meta-pruning](test/meta-pruning.batt), [let-meta](test/let-meta.batt).
+
+- **Solutions of metavariables are not cyclic**.
+  - _Where:_ the occurs check in `solve_meta`.
+  - _Tests:_ none.
+  - ⚠ The occurs check does not look into the body of definitions, assuming that
+    those cannot contain the metavariable. This is wrong when the body contains a
+    metavariable which is not solved yet, and we can prove `⊥` from the following,
+    which is accepted:
+
+    ```
+    n : ℕ
+    n = _
+
+    e : n ≡ succ n
+    e = refl
+    ```
+
+- **All metavariables are solved in the end**. When an elaboration is discarded,
+  `metas` has to be set back to its previous value.
+  - _Where:_ `check_metas`, called by `check_decls_toplevel` and `import_module`.
+  - _Why:_ an unsolved metavariable might have an empty type.
+  - _Tests:_ [fail/unsolved-meta](test/fail/unsolved-meta.batt),
+    [fail/unsolved-implicit](test/fail/unsolved-implicit.batt),
+    [fail/unsolved-type](test/fail/unsolved-type.batt),
+    [fail/unsolved-abstract](test/fail/unsolved-abstract.batt),
+    [unsolved-discarded](test/unsolved-discarded.batt).
+
+- **Metavariables are only solved through `Unification.set`**, which records them
+  in the trail.
+  - _Where:_ `Unification`.
+  - _Why:_ `Unification.restore` could otherwise not undo tentative unifications.
+  - _Tests:_ none specifically.
+
+- **Stuck eliminators are not η-expanded**: the η-rules only apply to eliminators
+  with an empty spine.
+  - _Where:_ `unify_whnf`.
+  - _Why:_ unification would loop.
+  - _Tests:_ [fail/eta-stuck-eliminator](test/fail/eta-stuck-eliminator.batt),
+    [fail/eta-stuck-eliminator-hole](test/fail/eta-stuck-eliminator-hole.batt),
+    [fail/eta-stuck-eliminator-sigma](test/fail/eta-stuck-eliminator-sigma.batt).
+
+### Records and modules
+
+- **Private fields are in the value of a record but not in its type**, since later
+  fields might refer to them.
+  - _Where:_ `check_decls`.
+  - _Tests:_ [qualifiers](test/qualifiers.batt),
+    [record-qualifiers](test/record-qualifiers.batt),
+    [fail/private](test/fail/private.batt),
+    [fail/private-open](test/fail/private-open.batt),
+    [fail/record-private](test/fail/record-private.batt).
+
+- **`open` does not create constants**: the opened fields are aliases, and the
+  ones already bound to the same value are not declared again.
+  - _Where:_ the `Open` case of `check_decls`, `V.same_head`.
+  - _Why:_ the number of declarations would otherwise blow up along imports.
+  - _Tests:_ [open-opaque](test/open-opaque.batt) (which has to be checked by
+    hand, see the instructions there).
+
+- **Options which change what is accepted are recorded in cached modules**.
+  - _Where:_ `Cache.options`, to be updated when adding such an option.
+  - _Why:_ a module checked with other options could otherwise be reused.
+  - _Tests:_ none.
