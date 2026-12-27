@@ -152,6 +152,8 @@ not to be fully satisfied are marked with ⚠.
     created otherwise). When an elaboration is discarded, `metas` has to be set
     back to its previous value; since its type might still be used, `finalize`
     also looks for metavariables in the term and the type of the declaration.
+    This is skipped for aliases of constants (such as opened fields), whose types
+    have already been checked and are costly to read back.
   - _Why:_ the occurs check relies on it, see below. Moreover, an unsolved
     metavariable might have an empty type.
   - _Tests:_ [meta-scope](test/meta-scope.batt),
