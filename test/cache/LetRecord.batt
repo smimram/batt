@@ -1,0 +1,5 @@
+-- The field c refers to the variable of the let, see let-record.batt.
+r = let y ∷ bool = true in record
+    c : bool × bool
+    c = (y , y)
+  end

@@ -1,0 +1,5 @@
+-- The fields of a record can refer to the variables of the surrounding lets, including when the module is loaded from its cache.
+import LetRecord
+
+t ∷ LetRecord.r.c ≡ (true , true)
+t = refl
