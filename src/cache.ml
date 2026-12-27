@@ -132,7 +132,7 @@ let save ~module_type fname h m (g:V.global) ty =
       (function
         | Global (x, id) -> Some (Global (x, reference `Global (V.Global.get id).origin))
         | Opaque (Some (`Abstract (x, n))) -> Some (Opaque (Some (`Abstract (x, opaque n))))
-        | Opaque (Some (`Postulate n)) -> Some (Opaque (Some (`Postulate (opaque n))))
+        | Opaque (Some (`Postulate (x, n))) -> Some (Opaque (Some (`Postulate (x, opaque n))))
         | Meta (`Generated id) ->
           (
             match (V.Meta.get id).value with
@@ -208,7 +208,7 @@ let load ~module_type m (p:payload) =
       (function
         | Global (x, n) -> Some (Global (x, V.Global.of_origin (snd p.references.(n))))
         | Opaque (Some (`Abstract (x, n))) -> Some (Opaque (Some (`Abstract (x, opaque n))))
-        | Opaque (Some (`Postulate n)) -> Some (Opaque (Some (`Postulate (opaque n))))
+        | Opaque (Some (`Postulate (x, n))) -> Some (Opaque (Some (`Postulate (x, opaque n))))
         | _ -> None
       ) t
   in

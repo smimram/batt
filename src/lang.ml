@@ -1076,9 +1076,8 @@ let rec check k env ctx (t:term) (a:value) : term =
     let c = V.capp (let _, _, p = unpi ~icit:Explicit k @@ V.capp b x in p) (Refl x) in
     let r = check k env ctx r c in
     J r
-  | Opaque o, a ->
+  | Opaque (Some o), a ->
     (* This is before implicit abstraction insertion so that the postulate gets its full type. *)
-    let o = match o with Some o -> o | None -> `Postulate (V.Opaque.fresh ()) in
     important "\nPOSTULATE %s %s\n%!" (T.string_of_opaque o) (string_of_value k env a);
     Opaque (Some o)
   | _, Pi (Implicit, _, _, (x, _, _)) ->
@@ -1352,6 +1351,8 @@ and check_decls k env ctx (decls:T.decls) =
           (* The type of a crisp declaration has to be crisp too (see test/fail/crisp-field-type.batt). *)
           let a, _ = check_type k !env (Context.crisp ~crispness:c !ctx) a in
           let a = V.eval !env a in
+          (* Postulates are named after their declaration. *)
+          let t = if postulate then T.Opaque (Some (`Postulate (x, V.Opaque.fresh ()))) else t in
           let t = check k !env (Context.crisp ~crispness:c !ctx) t a in
           t, a
         | None ->

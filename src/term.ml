@@ -30,12 +30,11 @@ type icit = Explicit | Implicit
 [@@deriving show]
 
 (** Opaque constants, which do not reduce: postulates and abstract definitions (the name is only used for printing, the integer is a unique identifier). *)
-type abstract = [`Postulate of int | `Abstract of string * int]
+type abstract = [`Postulate of string * int | `Abstract of string * int]
 [@@deriving show]
 
 let string_of_opaque = function
-  | `Postulate n -> "postulate" ^ string_of_int n
-  | `Abstract (x, _) -> x
+  | `Postulate (x, _) | `Abstract (x, _) -> x
 
 (** Qualifiers of a declaration. *)
 type qualifier =
@@ -73,7 +72,7 @@ type t =
   | Var of var
   | Var' of int (** a variable given de Bruijn index *) (* TODO: it would be much better to have preterms (strings) and terms (de Bruijn) *)
   | Let of qualifier list * string * t * t * t (** local definition, with the qualifiers of the declaration *)
-  | Opaque of abstract option (** an opaque constant ([None] for a fresh postulate) *)
+  | Opaque of abstract option (** an opaque constant ([None] for a postulate which has not been checked yet) *)
   | Global of string * int (** a global definition, unfolded on demand, with its name (only used for printing) and its identifier *)
   | Hole of Pos.t
   | Meta of [`Fresh of Pos.t option | `Generated of int] (** metavariable with given internal identifier *)
