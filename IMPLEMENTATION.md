@@ -3,6 +3,14 @@
 Notes for people working on the code of BATT. The language itself is described in
 [doc/language.md](doc/language.md).
 
+## Type theory
+
+### Crisp variables
+
+### Metavariables
+
+### Universes
+
 ## Invariants
 
 Properties which the code relies on, and has to preserve. For each one, we give
