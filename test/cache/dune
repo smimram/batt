@@ -1,0 +1,9 @@
+; Files are checked twice, so that the modules they import are loaded from their cache the second time.
+(rule
+ (alias runtest)
+ (deps (:tests (glob_files *.batt)))
+ (action
+  (progn
+   (run batt -I . %{tests})
+   (run batt -I . %{tests})))
+)

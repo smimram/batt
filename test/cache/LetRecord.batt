@@ -1,0 +1,30 @@
+-- The field c refers to the variable of the let, see let-record.batt and #70.
+r = let y ∷ bool = true in record
+    c : bool × bool
+    c = (y , y)
+  end
+
+snd ∷ bool × bool → bool
+snd = λ (a , b) → b
+
+-- Same, under binders and with nested lets.
+s = let y ∷ bool = true in let z ∷ bool × bool = (y , false) in record
+    f : bool → bool × (bool × bool)
+    f = λ x → let w : bool = x in (w , (y , snd z))
+
+    g : (bool × bool) → bool × bool
+    g = λ (a , b) → (b , y)
+
+    -- a field which is not a global definition
+    b : bool
+    b = y
+
+    c : bool × bool
+    c = (b , snd z)
+  end
+
+-- The variable d is not bound by a let, but is not a global definition either.
+d = s.b
+
+e : bool × bool
+e = (d , d)
