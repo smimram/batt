@@ -1,0 +1,14 @@
+-- abstract definitions have to be crisp, including under a non-crisp let: otherwise, b could be used for the crisp argument of f
+postulate A ∷ U
+postulate a ∷ A
+postulate P ∷ A → U
+postulate f ∷ {x ∷ A} → P x → ⊤
+postulate q ∷ (x : A) → P x
+
+t = let y : A = a in (record
+    abstract b : A
+    b = y
+
+    r : ⊤
+    r = f (q b)
+  end).r

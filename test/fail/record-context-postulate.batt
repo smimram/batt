@@ -2,7 +2,7 @@
 f ∷ (x : bool) → ⊤
 f x =
   let r : ⊤ = (record
-    postulate p : x ≡ x
+    postulate p ∷ x ≡ x
     q : ⊤
     q = tt
   end).q in

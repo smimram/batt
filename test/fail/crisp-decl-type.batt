@@ -1,3 +1,0 @@
--- the type of a crisp declaration cannot depend on a non-crisp one
-postulate X : U
-postulate x ∷ X

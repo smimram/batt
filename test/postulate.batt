@@ -1,2 +1,2 @@
 postulate
-  incoherent : ⊥
+  incoherent ∷ ⊥
