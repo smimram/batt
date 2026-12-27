@@ -376,11 +376,26 @@ let error ?t fmt =
 (** The level of a universe which is not known yet. *)
 let unknown_level = max_int
 
-(** Extend the types of variables with a variable of level [k] and type [a]. *)
-let ext_types k types a x = if x = k then a else types x
+(** Typing environments: the types of variables, given by their level. *)
+module Type_env = struct
+  type t = V.level -> value
 
-(** Level of the universe of a type (supposed to be well-typed), in a context of level [k], [types] being the types of its variables. Raises [Unification] when the level cannot be determined. *)
-let rec level k types v =
+  (** Type of a variable. Raises [Unification] when it is not known. *)
+  let find (tenv : t) x = tenv x
+
+  (** Extend a typing environment with a variable of level [k] and type [a]. *)
+  let extend (tenv : t) k a : t = fun x -> if x = k then a else tenv x
+
+  (** Types of the variables available in a context. *)
+  let of_context env ctx : t = fun x ->
+    let ty i (_, v) = if V.force v = V.var x then Context.assoc_opt (Env.entry_of_index env i) ctx else None in
+    match Seq.find_map Fun.id (Seq.mapi ty (List.to_seq env)) with
+    | Some a -> a
+    | None -> raise Unification
+end
+
+(** Level of the universe of a type (supposed to be well-typed), in a context of level [k], [tenv] being the types of its variables. Raises [Unification] when the level cannot be determined. *)
+let rec level k tenv v =
   let universe a = match V.force a with V.Type n -> n | _ -> raise Unification in
   (* Type of a value of given type applied to a spine. *)
   let app =
@@ -392,23 +407,23 @@ let rec level k types v =
          | _ -> raise Unification)
   in
   match V.force_meta v with
-  | Def (g, l, u) -> (try universe (app l (Lazy.force g.ty)) with Unification -> level k types (Lazy.force u))
-  | Var (x, l) -> universe (app l (types x))
+  | Def (g, l, u) -> (try universe (app l (Lazy.force g.ty)) with Unification -> level k tenv (Lazy.force u))
+  | Var (x, l) -> universe (app l (Type_env.find tenv x))
   | Opaque ((`Postulate (_, n) | `Abstract (_, n)), l) -> universe (app l (V.Opaque.ty n))
   | Type n -> n + 1
   (* The level of a type defined by elimination is the maximum of those of its branches: there, the variable k is the recursive call, and k+1 stands for the other arguments. The latter is deliberately not given a type, so that we fail if the level depends on it. *)
   | IndType_ind (i, t::ts, (_::_ as l)) ->
     let l = List.tl (List.rev l) in
-    let n = level k types (V.apps t l) in
+    let n = level k tenv (V.apps t l) in
     let x, r = V.var (k+1), V.var k in
     let args = match i with `Nat -> [x; r] | `List -> [x; x; r] | _ -> [] in
-    List.fold_left (fun m t -> max m (level (k+2) (ext_types k types (V.Type n)) (V.apps t (args @ l)))) n ts
-  | IndType (_, l) -> List.fold_left (fun n a -> max n (level k types a)) 0 l
+    List.fold_left (fun m t -> max m (level (k+2) (Type_env.extend tenv k (V.Type n)) (V.apps t (args @ l)))) n ts
+  | IndType (_, l) -> List.fold_left (fun n a -> max n (level k tenv a)) 0 l
   | I -> 0
-  | Flat a | Eq (a, _, _) -> level k types a
-  | Tens (a, b) -> max (level k types a) (level k types b)
+  | Flat a | Eq (a, _, _) -> level k tenv a
+  | Tens (a, b) -> max (level k tenv a) (level k tenv b)
   | Pi (_, _, a, b) | Arr (_, a, b) | Sigma (a, b) ->
-    max (level k types a) (level (k+1) (ext_types k types a) (V.capp b (V.var k)))
+    max (level k tenv a) (level (k+1) (Type_env.extend tenv k a) (V.capp b (V.var k)))
   | Meta (m, _) ->
     let rec codomain a = match V.force a with V.Pi (_, _, _, b) | Arr (_, _, b) -> codomain (V.capp b (V.var 0)) | a -> universe a in
     let n = codomain m.ty in
@@ -417,10 +432,10 @@ let rec level k types v =
   | _ -> raise Unification
 
 (** Check that a value of type [a], up to universe levels, really has this type. *)
-let rec check_level k types a v =
+let rec check_level k tenv a v =
   match V.force a with
-  | V.Type n when n <> unknown_level -> if level k types v > n then raise Unification
-  | Pi (_, _, a, b) | Arr (_, a, b) -> check_level (k+1) (ext_types k types a) (V.capp b (V.var k)) (V.app v (V.var k))
+  | V.Type n when n <> unknown_level -> if level k tenv v > n then raise Unification
+  | Pi (_, _, a, b) | Arr (_, a, b) -> check_level (k+1) (Type_env.extend tenv k a) (V.capp b (V.var k)) (V.app v (V.var k))
   | _ -> ()
 
 (** Unify two values. *)
@@ -807,13 +822,6 @@ let finalize terms =
   check_metas terms;
   metas := []
 
-(** Type of the variable of level [x]. *)
-let types env ctx x =
-  let ty i (_, v) = if V.force v = V.var x then Context.assoc_opt (Env.entry_of_index env i) ctx else None in
-  match Seq.find_map Fun.id (Seq.mapi ty (List.to_seq env)) with
-  | Some a -> a
-  | None -> raise Unification
-
 (** Generate a fresh metavariable in the context [ctx]: it may only depend on the variables available
     in this context (e.g. only on crisp variables in a crisp context, such as the one of an implicit
     crisp argument {A ∷ U}, see test/fail/crisp-implicit.batt). By default, it is a type in an unknown universe. *)
@@ -836,7 +844,7 @@ let fresh_meta ~ctx ?pos ?(ty=V.Type unknown_level) env =
   in
   let vars = aux [] 0 env in
   (* The level only has to be larger than the one of all the variables in env, which are at most as many as its entries. *)
-  let m = V.Meta.fresh ?pos ~level:(List.length env) ~types:(types env ctx) ~vars:(List.rev_map (V.eval env) vars) ty in
+  let m = V.Meta.fresh ?pos ~level:(List.length env) ~types:(Type_env.of_context env ctx) ~vars:(List.rev_map (V.eval env) vars) ty in
   metas := m :: !metas;
   T.apps (T.Meta (`Generated m.id)) vars
 
@@ -1140,7 +1148,7 @@ let rec check k env ctx (t:term) (a:value) : term =
         (* Make sure that x does not depend on y, by unifying it with a metavariable applied to the other variables only (otherwise, we could prove axiom K, see test/fail/path-induction-loop.batt). *)
         let x0 =
           let vars = List.init k (fun i -> V.var (k-1-i)) in
-          V.Meta (V.Meta.fresh ~level:k ~types:(types env ctx) ~vars a, vars)
+          V.Meta (V.Meta.fresh ~level:k ~types:(Type_env.of_context env ctx) ~vars a, vars)
         in
         (try unify_base ~pos k' x0 x
          with Unification -> error ~t:t0 "cannot match on a path whose two endpoints depend on the matched variable");
@@ -1290,7 +1298,7 @@ and infer k env ctx (t:term) : term * value =
     let t = check k env ctx t av in
     let u = check k env ctx u av in
     let l =
-      try level k (types env ctx) av
+      try level k (Type_env.of_context env ctx) av
       with Unification ->
         (* The level is not known yet: we suppose that the type is in U, which is checked by [finalize]. *)
         unify k env t0 (V.eval env @@ fresh_meta ~ctx ?pos:(T.Position.find_opt t0) ~ty:(V.Type 0) env) av;
