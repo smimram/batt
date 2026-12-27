@@ -381,10 +381,10 @@ module Type_env = struct
   type t = V.level -> value
 
   (** Type of a variable. Raises [Unification] when it is not known. *)
-  let find (tenv : t) x = tenv x
+  let find x (tenv : t) = tenv x
 
-  (** Extend a typing environment with a variable of level [k] and type [a]. *)
-  let extend (tenv : t) k a : t = fun x -> if x = k then a else tenv x
+  (** Add a variable of level [k] and type [a]. *)
+  let add k a (tenv : t) : t = fun x -> if x = k then a else tenv x
 
   (** Types of the variables available in a context. *)
   let of_context env ctx : t = fun x ->
@@ -408,7 +408,7 @@ let rec level k tenv v =
   in
   match V.force_meta v with
   | Def (g, l, u) -> (try universe (app l (Lazy.force g.ty)) with Unification -> level k tenv (Lazy.force u))
-  | Var (x, l) -> universe (app l (Type_env.find tenv x))
+  | Var (x, l) -> universe (app l (Type_env.find x tenv))
   | Opaque ((`Postulate (_, n) | `Abstract (_, n)), l) -> universe (app l (V.Opaque.ty n))
   | Type n -> n + 1
   (* The level of a type defined by elimination is the maximum of those of its branches: there, the variable k is the recursive call, and k+1 stands for the other arguments. The latter is deliberately not given a type, so that we fail if the level depends on it. *)
@@ -417,13 +417,13 @@ let rec level k tenv v =
     let n = level k tenv (V.apps t l) in
     let x, r = V.var (k+1), V.var k in
     let args = match i with `Nat -> [x; r] | `List -> [x; x; r] | _ -> [] in
-    List.fold_left (fun m t -> max m (level (k+2) (Type_env.extend tenv k (V.Type n)) (V.apps t (args @ l)))) n ts
+    List.fold_left (fun m t -> max m (level (k+2) (Type_env.add k (V.Type n) tenv) (V.apps t (args @ l)))) n ts
   | IndType (_, l) -> List.fold_left (fun n a -> max n (level k tenv a)) 0 l
   | I -> 0
   | Flat a | Eq (a, _, _) -> level k tenv a
   | Tens (a, b) -> max (level k tenv a) (level k tenv b)
   | Pi (_, _, a, b) | Arr (_, a, b) | Sigma (a, b) ->
-    max (level k tenv a) (level (k+1) (Type_env.extend tenv k a) (V.capp b (V.var k)))
+    max (level k tenv a) (level (k+1) (Type_env.add k a tenv) (V.capp b (V.var k)))
   | Meta (m, _) ->
     let rec codomain a = match V.force a with V.Pi (_, _, _, b) | Arr (_, _, b) -> codomain (V.capp b (V.var 0)) | a -> universe a in
     let n = codomain m.ty in
@@ -435,7 +435,7 @@ let rec level k tenv v =
 let rec check_level k tenv a v =
   match V.force a with
   | V.Type n when n <> unknown_level -> if level k tenv v > n then raise Unification
-  | Pi (_, _, a, b) | Arr (_, a, b) -> check_level (k+1) (Type_env.extend tenv k a) (V.capp b (V.var k)) (V.app v (V.var k))
+  | Pi (_, _, a, b) | Arr (_, a, b) -> check_level (k+1) (Type_env.add k a tenv) (V.capp b (V.var k)) (V.app v (V.var k))
   | _ -> ()
 
 (** Unify two values. *)
