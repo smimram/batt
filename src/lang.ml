@@ -374,7 +374,7 @@ let error ?t fmt =
   Printf.ksprintf (fun s -> failwith (pos ^ s)) fmt
 
 (** The level of a universe which is not known yet. *)
-let unknown = max_int
+let unknown_level = max_int
 
 (** Extend the types of variables with a variable of level [k] and type [a]. *)
 let ext_types k types a x = if x = k then a else types x
@@ -412,14 +412,14 @@ let rec level k types v =
   | Meta (m, _) ->
     let rec codomain a = match V.force a with V.Pi (_, _, _, b) | Arr (_, _, b) -> codomain (V.capp b (V.var 0)) | a -> universe a in
     let n = codomain m.ty in
-    if n = unknown then raise Unification else n
+    if n = unknown_level then raise Unification else n
   | Hole _ -> 0
   | _ -> raise Unification
 
 (** Check that a value of type [a], up to universe levels, really has this type. *)
 let rec check_level k types a v =
   match V.force a with
-  | V.Type n when n <> unknown -> if level k types v > n then raise Unification
+  | V.Type n when n <> unknown_level -> if level k types v > n then raise Unification
   | Pi (_, _, a, b) | Arr (_, a, b) -> check_level (k+1) (ext_types k types a) (V.capp b (V.var k)) (V.app v (V.var k))
   | _ -> ()
 
@@ -817,7 +817,7 @@ let types env ctx x =
 (** Generate a fresh metavariable in the context [ctx]: it may only depend on the variables available
     in this context (e.g. only on crisp variables in a crisp context, such as the one of an implicit
     crisp argument {A ∷ U}, see test/fail/crisp-implicit.batt). By default, it is a type in an unknown universe. *)
-let fresh_meta ~ctx ?pos ?(ty=V.Type unknown) env =
+let fresh_meta ~ctx ?pos ?(ty=V.Type unknown_level) env =
   (* Variables are looked up by entry, so that a variable is not mistaken for another one with the
      same name. *)
   let available i = Context.assoc_opt (Env.entry_of_index env i) ctx <> None in

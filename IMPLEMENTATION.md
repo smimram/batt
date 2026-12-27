@@ -54,8 +54,8 @@ its level is then given by its type.
 
 **Unknown levels.** A metavariable records the type against which it is checked.
 When there is none (`_` is inferred), this type is itself a metavariable, whose
-universe is not known: it has type `Type unknown`, which accepts solutions at any
-level.
+universe is not known: it has type `Type unknown_level`, which accepts solutions
+at any level.
 
 There are two situations where a type is commonly left implicit:
 
@@ -193,10 +193,11 @@ not to be fully satisfied are marked with ⚠.
 - **Solutions of metavariables are in the expected universe**. Because of
   cumulativity, `unify` is only called on values of the same type up to universe
   levels, so that the levels of solutions are checked at the end of each
-  declaration, before creating the corresponding constant. For this, metavariables record their type and the context where they were
-  created, and global definitions and opaque constants record their type. A
-  metavariable standing for a type in a universe which is not known yet has type
-  `Type unknown`.
+  declaration, before creating the corresponding constant. For this,
+  metavariables record their type and the context where they were created, and
+  global definitions and opaque constants record their type. A metavariable
+  standing for a type in a universe which is not known yet has type
+  `Type unknown_level`.
   - _Where:_ `check_metas` (called by `finalize`), which uses `check_level` and
     `level` (the latter fails when the level cannot be determined).
   - _Why:_ with `id ∷ {A : U} → A → A`, the term `id U` would otherwise be
