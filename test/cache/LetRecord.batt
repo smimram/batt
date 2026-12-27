@@ -1,4 +1,4 @@
--- The field c refers to the variable of the let, see let-record.batt.
+-- The field c refers to the variable of the let, see let-record.batt and #70.
 r = let y ∷ bool = true in record
     c : bool × bool
     c = (y , y)

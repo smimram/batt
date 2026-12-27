@@ -1,4 +1,4 @@
--- The definitions of a module can refer to the variables of the surrounding lets, including when the module is loaded from its cache.
+-- The definitions of a module can refer to the variables of the surrounding lets, including when the module is loaded from its cache, see #70.
 import LetRecord
 
 t ∷ LetRecord.r.c ≡ (true , true)
