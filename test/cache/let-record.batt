@@ -1,5 +1,17 @@
--- The fields of a record can refer to the variables of the surrounding lets, including when the module is loaded from its cache.
+-- The definitions of a module can refer to the variables of the surrounding lets, including when the module is loaded from its cache.
 import LetRecord
 
 t ∷ LetRecord.r.c ≡ (true , true)
 t = refl
+
+f ∷ LetRecord.s.f false ≡ (false , (true , false))
+f = refl
+
+g ∷ LetRecord.s.g (true , false) ≡ (false , true)
+g = refl
+
+c ∷ LetRecord.s.c ≡ (true , false)
+c = refl
+
+e ∷ LetRecord.e ≡ (true , true)
+e = refl

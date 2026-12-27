@@ -38,12 +38,17 @@ type payload =
     ty : (string * T.qualifier list * [`Type of T.t | `Module of string]) list; (** type of the module: fields which are modules are given by name since their types are large *)
   }
 
-(** Elaborated term of global definitions of modules. Those are closed since they refer to toplevel definitions through [Global] or [Opaque]. *)
-let definitions : (int, T.t) Hashtbl.t = Hashtbl.create 100
+(** Elaborated term of global definitions of modules, along with their environment. *)
+let definitions : (int, V.environment * T.t) Hashtbl.t = Hashtbl.create 100
 
-(** Register the elaborated term of a global definition. *)
-let register (g:V.global) t =
-  if !Common.cache && !V.Origin.current <> "" then Hashtbl.replace definitions g.id t
+(** Register the elaborated term of a global definition, in a given environment. *)
+let register (g:V.global) env t =
+  if !Common.cache && !V.Origin.current <> "" then Hashtbl.replace definitions g.id (env, t)
+
+(** Elaborated term of a global definition, which is closed. Definitions mostly refer to other ones through [Global] or [Opaque], but they can also refer through the environment to variables bound by a [let] or to fields which are not global definitions (see test/cache/LetRecord.batt). Those have a closed value, because global definitions are only created at level 0. *)
+let definition (g:V.global) =
+  let env, t = Hashtbl.find definitions g.id in
+  T.close (fun n -> V.readback 0 @@ snd @@ List.nth env n) t
 
 (** Forget the elaborated terms of the global definitions of a module (they are only needed to save it). *)
 let forget m =
@@ -148,7 +153,7 @@ let save ~module_type fname h m (g:V.global) ty =
   let globals =
     V.Meta.Dynarray.to_list V.Global.definitions
     |> List.filter (fun (g':V.global) -> fst g'.origin = m && g'.id <> g.id)
-    |> List.map (fun (g:V.global) -> g.name, rename (Hashtbl.find definitions g.id))
+    |> List.map (fun (g:V.global) -> g.name, rename (definition g))
   in
   (* The fields of the module are global definitions or opaque constants, so that its readback is small. *)
   let record = rename @@ V.readback 0 (Lazy.force g.value) in

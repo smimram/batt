@@ -181,6 +181,29 @@ let iter f t =
   (* The function is not defined on [t] itself, so that we go exactly one level down. *)
   ignore @@ map (fun u -> if u == t then None else (f u; Some u)) t
 
+(** Replace the free variables of an elaborated term: the one of index [n] (in the context of the whole term) is replaced by [f n], which should be closed. *)
+let close f t =
+  (* [d] is the number of binders we went through. *)
+  let rec aux d t =
+    let bind ?(n=1) t = aux (d+n) t in
+    map
+      (function
+        | Var' n -> Some (if n < d then Var' n else f (n-d))
+        | Pi (i, c, x, a, b) -> Some (Pi (i, c, x, aux d a, bind b))
+        | Abs (i, x, t) -> Some (Abs (i, x, bind t))
+        | Sigma (x, a, b) -> Some (Sigma (x, aux d a, bind b))
+        | Pair_ind (x, y, t) -> Some (Pair_ind (x, y, bind ~n:2 t))
+        | Arr (s, x, a, b) -> Some (Arr (s, x, aux d a, bind b))
+        | Tens_ind (x, y, t) -> Some (Tens_ind (x, y, bind ~n:2 t))
+        | Flat_ind (x, t) -> Some (Flat_ind (x, bind t))
+        | Let (q, x, a, t, u) -> Some (Let (q, x, aux d a, aux d t, bind u))
+        (* Each field can refer to the previous ones. *)
+        | Record (`Recursive, l) -> Some (Record (`Recursive, List.mapi (fun n (x, t) -> x, bind ~n t) l))
+        | _ -> None
+      ) t
+  in
+  aux 0 t
+
 module FV = struct
   include Set.Make(String)
 
