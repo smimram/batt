@@ -1,0 +1,9 @@
+-- the crisp argument cannot be a non-crisp declaration which comes after it
+postulate A ∷ U
+postulate P ∷ A → U
+postulate d ∷ P _
+postulate x : A
+postulate q : P x → ⊤
+
+t : ⊤
+t = q d

@@ -386,14 +386,14 @@ let unify ~pos k (t:value) (u:value) =
         | t::s ->
           let cod, r = aux s in
           (
-            match V.force t with
-            | Var (x, []) ->
+            match V.variable (V.force t) with
+            | Some x ->
               if IntMap.mem x r then
                 (* NOTE: in case we have mutiple times the same variable, we simply associate None so that we refuse to disambiguate *)
                 cod+1, IntMap.add x None r
               else
                 cod+1, IntMap.add x (Some cod) r
-            | _ ->
+            | None ->
               raise Unification
               (* warning "\nignoring non-variable in meta spine\n"; *)
               (* cod+1, r *)
@@ -407,17 +407,16 @@ let unify ~pos k (t:value) (u:value) =
     let lift r = { dom = r.dom+1; cod = r.cod+1; ren = IntMap.add r.dom (Some r.cod) r.ren } in
     (* Apply a partial renaming to a value. Along the way, we also make sure that the metavariable does not occur in the term (occurs check). The result uses de Bruijn indices, so that binders can keep their original names. *)
     let rename (m:V.meta) (r:partial_renaming) (t:value) : term =
-      (* Make sure that a toplevel constant is available for m (see test/fail/meta-crisp*.batt). *)
-      let check_available c = if V.Constants.mem c m.hidden then raise Unification in
       let rec rename r t =
         (* The variable at level y in the codomain. *)
         let var y = T.Var' (r.cod - y - 1) in
         let spine l (t:term) = T.app_spine t (List.map (rename r) l) in
         match V.force_meta t with
         | Def (g, l, v) ->
-          (* Definitions are closed and thus kept folded, unless they are not available or their arguments cannot be renamed, in which case we try again with the unfolding. NOTE: we do not perform the occurs check in the body of the definition, which could only contain metavariables created before the definition. *)
+          (* Crisp definitions are closed and thus kept folded, unless their arguments cannot be renamed, in which case we try again with the unfolding. Non-crisp ones are always unfolded, since they might depend on non-crisp opaque constants, which have to be renamed. NOTE: we do not perform the occurs check in the body of crisp definitions, which could only contain metavariables created before the definition. *)
+          if g.crispness = Normal then rename r (Lazy.force v) else
           (
-            try check_available (`Global g.id); spine l @@ Global (g.name, g.id)
+            try spine l @@ Global (g.name, g.id)
             with Unification -> rename r (Lazy.force v)
           )
         | t ->
@@ -425,29 +424,26 @@ let unify ~pos k (t:value) (u:value) =
         match t with
         | Meta (m',l) ->
           if m'.id = m.id then (debug "OCCURS\n"; raise Unification); (* Occurs-check. *)
-          (* Whether the solution of m' can only use constants which are available for m. *)
-          let constants_available = V.Constants.subset m.hidden m'.hidden in
           (
-            try if not constants_available then raise Unification; spine l @@ Meta (`Generated m'.id)
+            try spine l @@ Meta (`Generated m'.id)
             with Unification ->
               (* Pruning: m' is applied to variables some of which cannot be renamed, because m' was
                  created in a context where more variables are available than for m (e.g. a
                  non-crisp one when m is crisp, see fresh_meta). A solution of m' cannot depend on
                  them, so we solve m' with a fresh metavariable applied to the other variables only.
-                 Similarly, the constants which are not available for m are hidden to the fresh one.
                  The p-th element of the spine l is the p-th argument from the last one, which is
                  bound by the p-th innermost abstraction of the solution (de Bruijn index p). *)
               let keep =
                 List.map
                   (fun v ->
-                     match V.force v with
-                     | Var (x, []) -> (match IntMap.find_opt x r.ren with Some (Some _) -> true | _ -> false)
-                     | _ -> raise Unification)
+                     match V.variable (V.force v) with
+                     | Some x -> (match IntMap.find_opt x r.ren with Some (Some _) -> true | _ -> false)
+                     | None -> raise Unification)
                   l
               in
-              if List.for_all Fun.id keep && constants_available then raise Unification;
+              if List.for_all Fun.id keep then raise Unification;
               let n = List.length l in
-              let m'' = V.Meta.fresh ?pos:m'.pos ~hidden:(V.Constants.union m.hidden m'.hidden) () in
+              let m'' = V.Meta.fresh ?pos:m'.pos () in
               let args = List.rev @@ List.filter_map Fun.id @@ List.mapi (fun p b -> if b then Some (T.Var' p) else None) keep in
               let body = T.apps (T.Meta (`Generated m''.id)) args in
               if !Common.show_debug then debug "PRUNE %s\n" (V.Meta.to_string m');
@@ -496,22 +492,21 @@ let unify ~pos k (t:value) (u:value) =
           let t = rename (lift r) t in
           spine l @@ Flat_ind (x, t)
         | Hole (pos, l) -> spine l @@ Hole pos
-        | Var (x, l) ->
-          (* x is a level in the domain and y a level in the codomain. *)
+        | Opaque (o, l) when V.head_variable t = None ->
+          spine l @@ Opaque (Some o)
+        | Var (_, l) | Opaque (_, l) ->
+          (* x is a variable in the domain and y a level in the codomain. Non-crisp opaque constants are renamed as variables, so that they can only be used when they are available for m (see test/fail/meta-crisp*.batt). *)
           spine l @@
           (
-            match IntMap.find_opt x r.ren with
+            match IntMap.find_opt (Option.get @@ V.head_variable t) r.ren with
             | Some (Some y) -> var y
             | Some None ->
-              if !Common.show_debug then debug "DUPLICATE %s\n" (V.to_string k (V.var x));
+              if !Common.show_debug then debug "DUPLICATE %s\n" (V.to_string r.dom t);
               raise Unification
             | None ->
-              if !Common.show_debug then debug "ESCAPED %s\n" (V.to_string k (V.var x));
+              if !Common.show_debug then debug "ESCAPED %s\n" (V.to_string r.dom t);
               raise Unification
           )
-        | Opaque ((`Postulate n | `Abstract (_, n)) as o, l) ->
-          check_available (`Opaque n);
-          spine l @@ Opaque (Some o)
         | I -> I
         | I0 -> I0
         | I1 -> I1
@@ -754,35 +749,29 @@ let check_metas () =
     in this context (e.g. only on crisp variables in a crisp context, such as the one of an implicit
     crisp argument {A ∷ U}, see test/fail/crisp-implicit.batt). *)
 let fresh_meta ~ctx ?pos env =
-  (* Variables are looked up by entry, so that a variable is not mistaken for another one with the
-     same name. Here, i is a de Bruijn index in env. *)
-  let last = Env.last env in
-  let available i = Context.assoc_opt (last - i) ctx <> None in
-  (* The metavariable is not applied to toplevel constants, so that we have to record the ones which
-     are not available. Crisp constants always are, even through a non-crisp alias (see
-     test/meta-crisp-alias.batt). *)
-  let hidden =
-    let hide (i, hidden) (_x,v) =
-      i+1,
-      match V.constant v with
-      | Some c when V.constant_crispness c = Normal && not (available i) -> V.Constants.add c hidden
-      | _ -> hidden
-    in
-    snd @@ List.fold_left hide (0, V.Constants.empty) env
-  in
-  let m = V.Meta.fresh ?pos ~hidden () in
+  let m = V.Meta.fresh ?pos () in
   metas := m :: !metas;
+  (* Variables are looked up by entry, so that a variable is not mistaken for another one with the
+     same name. *)
+  let available i = Context.assoc_opt (Env.entry_of_index env i) ctx <> None in
   (* We only keep variables, each one once, so that the metavariable is applied to a pattern: the
      values of let-bound names which are not variables (e.g. applications f x) are expressed in
      terms of the variables, and let-bound aliases of variables would repeat them. Variables which
      are not available in the context are not kept either, so that the metavariable cannot be solved
      with a term using them (pattern unification fails to rename them, see the pruning in
-     solve_meta). *)
+     solve_meta). Non-crisp postulates and abstract definitions are handled as variables, whereas
+     crisp ones are available everywhere. Only the ones of the environment are considered: those
+     which are only accessible as fields of a module or a record which is not opened (such as r.x)
+     cannot be used in the solution. Here, i is a de Bruijn index in env. *)
   let rec aux seen i = function
     | [] -> []
     | (_x,v)::l ->
-      match V.force v with
-      | Var (n, []) when not (List.mem n seen) && available i -> (T.Var' i)::(aux (n::seen) (i+1) l)
+      let v = V.force v in
+      match V.variable v with
+      | Some n when not (List.mem n seen) && available i ->
+        (* Constants are referred to directly, as in infer, so that toplevel definitions are closed. *)
+        let t = match v with Opaque (o, _) -> T.Opaque (Some o) | _ -> T.Var' i in
+        t::(aux (n::seen) (i+1) l)
       | _ -> aux seen (i+1) l
   in
   let vars = aux [] 0 env in

@@ -14,14 +14,6 @@ type var = string
 type level = int
 [@@deriving show]
 
-(** Toplevel constants (global definitions and opaque constants), given by their identifier. *)
-module Constant = struct
-  type t = [`Global of int | `Opaque of int]
-  let compare : t -> t -> int = compare
-end
-
-module Constants = Set.Make(Constant)
-
 (** A value. *)
 type t =
   | Type of int (** universe level *)
@@ -83,7 +75,6 @@ and meta =
     id : int;
     pos : Pos.t option [@opaque];
     mutable value : t option;
-    hidden : Constants.t [@opaque]; (** constants which cannot be used in the solution: the non-crisp ones which are in scope but not available in the context where the metavariable was created *)
   }
 
 (** A list of arguments: first in the list, last to be applied. *)
@@ -113,8 +104,8 @@ module Meta = struct
   let to_string (m:t) = "?" ^ string_of_int m.id
 
   (** Generate a fresh metavariable. *)
-  let fresh ?pos ?(hidden=Constants.empty) () =
-    let m : t = { id = Dynarray.length variables; pos; value = None; hidden } in
+  let fresh ?pos () =
+    let m : t = { id = Dynarray.length variables; pos; value = None } in
     Dynarray.add_last variables m;
     m
 
@@ -425,19 +416,20 @@ let is_applied_eliminator = function
   | IndType_ind (_, _, l) | Pair_ind (_, l) | Tens_ind (_, l) | Flat_ind (_, l) | J (_, l) -> l <> []
   | _ -> false
 
-(** The toplevel constant a value consists of, if any. *)
-let constant : t -> Constant.t option = function
-  | Def (g, [], _) -> Some (`Global g.id)
-  | Opaque ((`Postulate n | `Abstract (_, n)), []) -> Some (`Opaque n)
+(** The variable at the head of a value, if any, given by a unique number. Non-crisp opaque constants are considered as variables, because they are not available everywhere: they are given by negative numbers, in order not to be mistaken for de Bruijn levels. *)
+let head_variable = function
+  | Var (x, _) -> Some x
+  | Opaque ((`Postulate n | `Abstract (_, n)), _) when Opaque.crispness n = Normal -> Some (-n-1)
   | _ -> None
 
-(** Crispness of the declaration of a toplevel constant. *)
-let constant_crispness : Constant.t -> crispness = function
-  | `Global id -> (Global.get id).crispness
-  | `Opaque n -> Opaque.crispness n
+(** The variable a value consists of, if any (see [head_variable]). *)
+let variable = function
+  | (Var (_, []) | Opaque (_, [])) as t -> head_variable t
+  | _ -> None
 
-(** Whether two values are the same toplevel constant, or physically equal. *)
+(** Whether two values are the same global definition or opaque constant, or physically equal. *)
 let same_head t u =
-  match constant t, constant u with
-  | Some c, Some c' -> c = c'
+  match t, u with
+  | Def (g, [], _), Def (g', [], _) -> g.id = g'.id
+  | Opaque (o, []), Opaque (o', []) -> o = o'
   | _ -> t == u

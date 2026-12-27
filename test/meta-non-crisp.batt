@@ -1,0 +1,44 @@
+-- metavariables can be solved with the non-crisp declarations which are available
+postulate A ∷ U
+postulate P ∷ A → U
+postulate f ∷ {x : A} → P x → ⊤
+postulate g ∷ (A → A) → A → A
+postulate x : A
+postulate p : P x
+
+t : ⊤
+t = f p
+
+-- definitions depending on non-crisp declarations
+y : A
+y = g (λ z . z) x
+postulate q : P y
+
+u : ⊤
+u = f q
+
+-- abstract definitions
+abstract a : A
+a = x
+postulate r : P a
+
+v : ⊤
+v = f r
+
+-- solutions mixing local variables and declarations
+postulate Q ∷ A → A → U
+postulate h ∷ {x y : A} → Q x y → ⊤
+
+w : (z : A) → Q z x → ⊤
+w z s = h s
+
+-- fields of an opened record
+R = record
+  postulate c : A
+  postulate s : P c
+end
+
+open R
+
+k : ⊤
+k = f s
