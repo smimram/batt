@@ -11,6 +11,62 @@ Notes for people working on the code of BATT. The language itself is described i
 
 ### Universes
 
+There is a hierarchy of universes `Type n`, with `Type n : Type (n+1)`. In the
+syntax, `U` and `Type` are `Type 0`, and `TYPE` is a builtin which unfolds to
+`Type 1`. Levels are plain integers: there are no level variables or
+constraints, and thus no universe polymorphism. A definition needed at two levels
+has to be duplicated (e.g. `Bool.rec` and `Bool.REC`).
+
+**Level of a type.** `check_type` elaborates a type and returns its level. The
+level of Π, Σ, lax arrows and tensors is the maximum of those of their components
+(there is no impredicativity), `♭A`, `list A` and `x ≡{A} y` have the level of
+`A`, and the other inductive types and the interval are in `U`. For instance,
+`A ≡ B` with `A` and `B` in `U` is an equality in `U`, and is thus in `TYPE`.
+Records do not have a universe. Note that the builtin `list` has type `U → U`, so
+that `list U` is rejected.
+
+**Cumulativity.** A type in `Type n` is accepted where one in `Type m` is
+expected when `n ≤ m`. This is not a subtyping relation: it is only handled by
+`check`, when the inferred and expected types are both universes. It does not go
+under type formers: given `F ∷ U → U`, we have to write `λ A . F A` and not `F`
+in order to obtain a function `U → TYPE`. In `unify`, universes are only equal
+when their levels are.
+
+**Levels of values.** Because of cumulativity, two types can be unified without
+being in the same universe, so that the level of a solution has to be checked
+when solving a metavariable (`check_level` in `solve_meta`). With
+`id ∷ {X : U} → X → X`, this is what prevents `id A`, for `A : U`, from being
+accepted by taking `U` for `X`. At this point, we only have a value, whose level
+is computed by `level`:
+
+- for variables, definitions and opaque constants, it is read off their type,
+  which is why those are recorded (`meta.types`, `global.ty`, `Opaque.ty`);
+- for type formers, it is computed as above;
+- for a type defined by induction, it is the maximum of those of the branches.
+
+Motives are not recorded in values, so that the level of the other stuck
+eliminators is not known, in which case `level` fails and the solution is
+rejected. This is the case for a type obtained by a local projection
+`λ (X , x) . X`. The workaround is to define the projection at toplevel, since
+its level is then given by its type.
+
+**Unknown levels.** A metavariable records the type against which it is checked.
+When there is none (`_` is inferred), this type is itself a metavariable, whose
+universe is not known: it has type `Type unknown`, which accepts solutions at any
+level. If its level is needed before it is solved, `level` sets it to the largest
+one allowed there (`bound`). This choice is only undone by backtracking (it is
+recorded in the trail), so that a problem which has a solution at a smaller level
+might be rejected.
+
+There are two situations where a type is commonly left implicit:
+
+- in `x ≡ y`, the level of the type is computed after checking `x` and `y`, which
+  usually determine it. It is `0` if the type is still not known then;
+- a `_` given where a type is expected (e.g. `y ∷ _`) always stands for a type in
+  `U`, because `check_type` unifies its type with `Type 0`.
+
+See also the [corresponding invariant](#metavariables-and-unification).
+
 ## Invariants
 
 Properties which the code relies on, and has to preserve. For each one, we give
