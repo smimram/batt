@@ -1,0 +1,3 @@
+-- As meta-binder-crisp, with the diagonal λ x . x ⊗ x, see #77.
+ex ∷ {A ∷ U} → Σ (F : A → A ⨂ A) . ((x ∷ A) → F x ≡ x ⊗ x)
+ex = (_ , λ x . refl)
