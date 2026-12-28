@@ -56,7 +56,11 @@ its level is then given by its type.
 When there is none (`_` is inferred), this type is itself a metavariable, whose
 universe is not known: it has type `Type Level.unknown`, which accepts solutions
 at any level. This level cannot be written by the user (`Level.of_int` rejects it,
-see [fail/universe-overflow](test/fail/universe-overflow.batt)).
+see [fail/universe-overflow](test/fail/universe-overflow.batt)), nor reached from
+below: `Level.succ` fails instead (see
+[fail/universe-succ](test/fail/universe-succ.batt) and
+[fail/universe-succ-eq](test/fail/universe-succ-eq.batt)). Otherwise, the universe
+above the largest one would contain itself.
 
 There are two situations where a type is commonly left implicit:
 
