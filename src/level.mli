@@ -14,7 +14,7 @@ val zero : t
 (** The level of a universe which is not known yet. This is the largest one. *)
 val unknown : t
 
-(** The level of the universe of given level. *)
+(** The level of the universe of given level. Fails when it is too large: it is never [unknown] unless the given level is (see test/fail/universe-succ*.batt). *)
 val succ : t -> t
 
 (** Maximum of two levels. *)

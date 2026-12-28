@@ -1,0 +1,3 @@
+-- Here, the unknown level would only be reached by the universe of the equality, see #76.
+p ∷ Type 4611686018427387901 ≡ Type 4611686018427387901
+p = refl

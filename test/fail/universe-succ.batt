@@ -1,0 +1,2 @@
+-- The successor of this level is the integer we use for unknown levels, see #76.
+W = Type 4611686018427387902

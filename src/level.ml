@@ -10,7 +10,10 @@ let zero = 0
 
 let unknown = max_int
 
-let succ n = if n = unknown then unknown else n + 1
+let succ n =
+  if n = unknown then unknown
+  else if n + 1 = unknown then failwith "universe level too large"
+  else n + 1
 
 let max (m : t) n = max m n
 
