@@ -376,7 +376,7 @@ let error ?t fmt =
 (** The level of a universe which is not known yet. *)
 let unknown_level = max_int
 
-(** Typing environments: the types of variables, given by their level. *)
+(** Typing environments: the types of variables, given by their level. We use those instead of contexts in order to compute with values: variables are given by their level in values, whereas contexts record types by entry (the two differ because declarations and [let]s extend the environment without incrementing the level), and the bunched structure of contexts is irrelevant here. *)
 module Type_env = struct
   type t = V.level -> value
 
