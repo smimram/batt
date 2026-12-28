@@ -20,6 +20,14 @@ pow (succ n) = A × rec
 pow-elim ∷ (n : ℕ) (x : pow n) → P x → ⊤
 pow-elim n x p = use p
 
+-- the recursive call takes an argument: the level is given by the type of vec
+vec ∷ ℕ → U → U
+vec zero X = ⊤
+vec (succ n) X = X × rec X
+
+vec-elim ∷ (n : ℕ) (X : U) (x : vec n X) → P x → ⊤
+vec-elim n X x p = use p
+
 tens ∷ (z : A ⨂ A) (f : (A ⨂ A) → A) → P (f z) → ⊤
 tens z f p = use p
 

@@ -44,7 +44,10 @@ whose level is computed by `level`:
 - for variables, definitions and opaque constants, it is read off their type,
   which is why those are recorded (`Type_env`, `global.ty`, `Opaque.ty`);
 - for type formers, it is computed as above;
-- for a type defined by induction, it is the maximum of those of the branches.
+- for a type defined by induction, it is the maximum of those of the branches. It
+  is not determined when a branch applies the recursive call to other arguments,
+  since its level might depend on those: with `G zero X = X` and
+  `G (succ n) X = rec U`, the type `G 1 ⊤` is `U` although `G 0 ⊤` is `⊤`.
 
 Motives are not recorded in values, so that the level of the other stuck
 eliminators is not known, in which case `level` fails and the solution is
@@ -209,7 +212,8 @@ not to be fully satisfied are marked with ⚠.
     [fail/meta-universe-family](test/fail/meta-universe-family.batt),
     [fail/meta-universe-later](test/fail/meta-universe-later.batt),
     [fail/meta-universe-pair](test/fail/meta-universe-pair.batt),
-    [fail/meta-universe-rec](test/fail/meta-universe-rec.batt).
+    [fail/meta-universe-rec](test/fail/meta-universe-rec.batt),
+    [fail/meta-universe-rec-app](test/fail/meta-universe-rec-app.batt).
 
 - **Metavariables are only applied to the variables available in their context**,
   each one occurring once. Since solutions can only use those, a crisp
