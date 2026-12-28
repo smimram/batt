@@ -1,3 +1,5 @@
+-- Eliminations of crisp arguments which should be accepted, see #52.
+
 -- path induction when both the endpoint and the path are crisp
 crispJ ∷ {A ∷ U} (x ∷ A) (P : (y ∷ A) (p ∷ x ≡ y) → U) → P x refl → (y ∷ A) (p ∷ x ≡ y) → P y p
 crispJ x P r refl = r

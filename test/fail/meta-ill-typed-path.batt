@@ -1,4 +1,4 @@
--- as meta-ill-typed, for paths: path induction applied to the endpoint only (and not to the path) does not determine its motive either
+-- as meta-ill-typed, for paths: path induction applied to the endpoint only (and not to the path) does not determine its motive either, see #63.
 T ∷ U → bool → U
 T A true = A
 T A false = ⊤

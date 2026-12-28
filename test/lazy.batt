@@ -1,5 +1,5 @@
 -- Definitions are unfolded lazily: these check the cases where unification
--- has to unfold them.
+-- has to unfold them. See #32.
 
 const ∷ {A B : U} → A → B → A
 const x y = x

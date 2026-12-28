@@ -1,4 +1,4 @@
--- the type of the elements of l cannot be determined by a later declaration
+-- the type of the elements of l cannot be determined by a later declaration, see #66.
 postulate A ∷ U
 
 l = nil

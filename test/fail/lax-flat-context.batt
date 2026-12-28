@@ -1,3 +1,3 @@
--- Matching on 𝄫x in a lax function does not make the variables of the context crisp.
+-- Matching on 𝄫x in a lax function does not make the variables of the context crisp, see #50.
 f ∷ (A C ∷ U) → (c : C) → ♭ A →ᵣ ♭ C
 f A C c 𝄫x = 𝄫c

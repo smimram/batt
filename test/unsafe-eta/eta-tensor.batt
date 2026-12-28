@@ -1,4 +1,4 @@
--- With --unsafe-eta, functions out of a tensor are judgmentally equal to eliminators.
+-- With --unsafe-eta, functions out of a tensor are judgmentally equal to eliminators, see #43.
 
 eta ∷ {A B C ∷ U} → ((A ⨂ B) → C) → ((A ⨂ B) → C)
 eta f (a ⊗ b) = f (a ⊗ b)

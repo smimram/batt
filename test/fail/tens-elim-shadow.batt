@@ -1,7 +1,7 @@
 -- A component of a tensor cannot be eliminated by generalizing over it with a cartesian binder: in
 -- the motive λ b . F (b ⊗ a) ≡ b ⊗ a, the cartesian b is not separated from a by a tensor. This used
 -- to be accepted because the b of the motive was confused with the tensor component b, which has the
--- same name. See test/tens-elim-curry.batt for how to prove this by currying.
+-- same name. See test/tens-elim-curry.batt for how to prove this by currying. See #47.
 
 not ∷ bool → bool
 not false = true

@@ -1,4 +1,4 @@
--- Qualified fields in records (see also qualifiers.batt for modules).
+-- Qualified fields in records (see also qualifiers.batt for modules), see #37.
 
 r = record
   private secret : ℕ

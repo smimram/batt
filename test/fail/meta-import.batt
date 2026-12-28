@@ -1,4 +1,4 @@
--- solutions of metavariables found before an import should be checked too, even when they contain metavariables which are only solved after it: otherwise, we could prove ⊥
+-- solutions of metavariables found before an import should be checked too, even when they contain metavariables which are only solved after it: otherwise, we could prove ⊥, see #63.
 fst ∷ {A B : U} → A × B → A
 fst (x , y) = x
 

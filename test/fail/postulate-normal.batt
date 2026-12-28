@@ -1,2 +1,2 @@
--- only crisp postulates are supported for now: ∷ has to be used instead of :
+-- only crisp postulates are supported for now: ∷ has to be used instead of :, see #67.
 postulate X : U

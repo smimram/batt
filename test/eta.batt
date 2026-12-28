@@ -1,4 +1,4 @@
--- test η-conversion
+-- test η-conversion, see #10.
 
 f : bool → bool
 f = ?

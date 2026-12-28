@@ -1,4 +1,4 @@
--- solutions of metavariables should have the expected type: otherwise, we could prove ⊥
+-- solutions of metavariables should have the expected type: otherwise, we could prove ⊥, see #63.
 fst ∷ {A B : U} → A × B → A
 fst (x , y) = x
 

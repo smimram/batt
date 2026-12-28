@@ -1,3 +1,4 @@
+-- Implicit arguments, see #2.
 id : {A : U} → A → A
 id {A} x = x
 

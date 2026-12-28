@@ -160,22 +160,16 @@ not to be fully satisfied are marked with ⚠.
     take arguments in the usual order).
   - _Tests:_ none specifically.
 
-- **Global definitions are closed**: they refer to the other ones through `Global`
-  and `Opaque`, and not through the environment.
-  - _Where:_ `check_decls`, the `Var` case of `infer`.
+- **The values of global definitions are closed**, but not always their elaborated
+  terms: those mostly refer to the other definitions through `Global` and
+  `Opaque`, but can also refer through the environment to variables bound by a
+  `let`, or to fields which are not global definitions. This is why cached modules
+  contain the readback of the values.
+  - _Where:_ `check_decls` (global definitions are only created when `k = 0`),
+    `Cache.save`.
   - _Why:_ definitions are evaluated in the empty environment when a module is
     loaded from its cache (`Cache.load`).
-  - _Tests:_ none.
-  - ⚠ This does not hold for the fields of a record under a toplevel `let`, which
-    can refer to the variable of the `let`. For instance, if a module contains
-    the following, using `r.c` fails with `Error: nth` once the module is cached:
-
-    ```
-    r = let y ∷ bool = true in record
-        c : bool × bool
-        c = (y , y)
-      end
-    ```
+  - _Tests:_ [cache/let-record](test/cache/let-record.batt).
 
 ### Metavariables and unification
 

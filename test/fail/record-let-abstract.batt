@@ -1,4 +1,4 @@
--- abstract definitions have to be crisp, including under a non-crisp let: otherwise, b could be used for the crisp argument of f
+-- abstract definitions have to be crisp, including under a non-crisp let: otherwise, b could be used for the crisp argument of f, see #67.
 postulate A ∷ U
 postulate a ∷ A
 postulate P ∷ A → U

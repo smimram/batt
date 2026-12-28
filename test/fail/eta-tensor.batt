@@ -1,5 +1,5 @@
 -- Functions out of a tensor have no η-rule (as in the paper): f is not judgmentally equal to the
--- eliminator λ(a ⊗ b).f (a ⊗ b). It holds with --unsafe-eta (see test/unsafe-eta/eta-tensor.batt).
+-- eliminator λ(a ⊗ b).f (a ⊗ b). It holds with --unsafe-eta (see test/unsafe-eta/eta-tensor.batt). See #43.
 
 eta ∷ {A B C ∷ U} → ((A ⨂ B) → C) → ((A ⨂ B) → C)
 eta f (a ⊗ b) = f (a ⊗ b)

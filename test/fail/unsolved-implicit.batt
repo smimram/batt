@@ -1,4 +1,4 @@
--- implicit arguments have to be determined: otherwise, we could prove ⊥
+-- implicit arguments have to be determined: otherwise, we could prove ⊥, see #54.
 f ∷ {x : ⊥} → ⊤ → ⊥
 f {x} y = x
 

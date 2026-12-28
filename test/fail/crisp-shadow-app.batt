@@ -1,4 +1,4 @@
--- Same as crisp-shadow.batt, for the argument of a crisp function.
+-- Same as crisp-shadow.batt, for the argument of a crisp function, see #46 and #47.
 
 g ∷ bool
 g = true

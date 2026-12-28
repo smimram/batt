@@ -1,4 +1,4 @@
--- Lists.
+-- Lists, see #29.
 
 open import Equality
 

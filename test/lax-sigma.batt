@@ -1,4 +1,4 @@
--- Lax and oplax functions out of Σ-types (rules Σ-Elim/Comp/η^lax and ^oplax).
+-- Lax and oplax functions out of Σ-types (rules Σ-Elim/Comp/η^lax and ^oplax), see #44.
 
 -- oplax: the body is checked in Γ ⊗ (x : A, y : B x)
 fstᵣ ∷ (A ∷ U) (B ∷ A → U) (C ∷ U) → (k : A →ᵣ C) → (Σ (x : A) . B x) →ᵣ C

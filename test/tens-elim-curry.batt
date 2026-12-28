@@ -1,5 +1,5 @@
 -- A component of a tensor can be eliminated by generalizing over the other one with a dependent
--- directed arrow (see test/fail/tens-elim-shadow.batt for the naive proof, which is ill-formed).
+-- directed arrow (see test/fail/tens-elim-shadow.batt for the naive proof, which is ill-formed). See #47.
 
 open import Stdlib
 open Tensor

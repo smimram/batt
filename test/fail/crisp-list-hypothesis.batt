@@ -1,4 +1,4 @@
--- the induction hypothesis is not crisp when there are non-crisp variables, even if the argument is: otherwise, every type would be discrete
+-- the induction hypothesis is not crisp when there are non-crisp variables, even if the argument is: otherwise, every type would be discrete, see #52.
 D ∷ (A ∷ U) → list ⊤ → U
 D A nil = A
 D A (cons x n) = ♭ A

@@ -1,4 +1,4 @@
--- Module used by qualifiers.batt (and failing tests) to test private and local declarations.
+-- Module used by qualifiers.batt (and failing tests) to test private and local declarations, see #37.
 
 private secret : ℕ
 secret = 3

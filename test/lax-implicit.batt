@@ -1,4 +1,4 @@
--- Implicit arguments are inserted when applying lax functions.
+-- Implicit arguments are inserted when applying lax functions, see #61.
 idᵣ ∷ {A ∷ U} → A →ᵣ A
 idᵣ a = a
 

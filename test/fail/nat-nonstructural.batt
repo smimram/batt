@@ -1,3 +1,4 @@
+-- Recursive calls have to be structural (this used to fail for the wrong reason, see #71).
 open import Nat
 bad : ℕ → ℕ
 bad zero = zero

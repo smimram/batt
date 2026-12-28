@@ -1,4 +1,4 @@
--- Local fields are not brought in scope when opening a record within a record.
+-- Local fields are not brought in scope when opening a record within a record, see #38.
 
 A = record
   local l : bool

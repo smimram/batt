@@ -1,2 +1,2 @@
--- Two mutually recursive imports
+-- Two mutually recursive imports, see #28.
 open import rec2

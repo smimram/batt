@@ -1,7 +1,7 @@
 postulate A ∷ U
 postulate a ∷ A
 
--- functions applied with lax arrows are elaborated twice: the metavariables of the discarded elaboration are not errors
+-- functions applied with lax arrows are elaborated twice: the metavariables of the discarded elaboration are not errors, see #54 and #66
 const ∷ {X Y ∷ U} → X → Y →ᵣ X
 const x y = x
 

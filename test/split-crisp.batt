@@ -2,6 +2,6 @@
 crisp-diag ∷ (A ∷ U) (a ∷ A) → A ⨂ A
 crisp-diag A a = a ⊗ a
 
--- splitting a tensor which is in a product, for a term using crisp variables
+-- splitting a tensor which is in a product, for a term using crisp variables, see #60
 swap-args ∷ {A B C D ∷ U} (f ∷ A → C) → (A ⨂ B) → D → (C ⨂ B)
 swap-args f (x ⊗ y) z = f x ⊗ y

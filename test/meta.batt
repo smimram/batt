@@ -1,3 +1,4 @@
+-- Metavariables, see #1.
 id : (A : U) -> A -> A
 id A x = x
 

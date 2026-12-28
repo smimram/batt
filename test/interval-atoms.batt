@@ -1,3 +1,4 @@
+-- The laws of the interval are handled during conversion, see #62.
 postulate f ∷ (𝕀 → 𝕀) → 𝕀
 
 -- atoms are compared up to renaming of bound variables

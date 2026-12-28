@@ -1,4 +1,4 @@
--- the argument of P cannot be g, whose definition contains it: otherwise, we would have get d ≡ succ (get d) and could prove ⊥
+-- the argument of P cannot be g, whose definition contains it: otherwise, we would have get d ≡ succ (get d) and could prove ⊥, see #66.
 P ∷ ℕ → U
 P n = ⊤
 

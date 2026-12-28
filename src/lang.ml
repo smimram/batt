@@ -1464,7 +1464,6 @@ and check_decls k env ctx (decls:T.decls) =
             (* Toplevel definitions are elaborated to global definitions, which are only unfolded when needed. *)
             let env = !env in
             let g = V.Global.fresh x (Lazy.from_val a) (lazy (V.eval env t)) in
-            Cache.register g t;
             T.Global (x, g.id)
       in
       tm := (x,t) :: !tm;
@@ -1569,7 +1568,6 @@ and import_module ?pos m =
                         | Sys_error s -> debug "Could not write %s: %s\n" cache s
                         | e -> warning "\nNot caching module %s: %s\n" m (Printexc.to_string e)
                       );
-                    Cache.forget m;
                     { global; ty; digest; dependencies }
                  )
           )

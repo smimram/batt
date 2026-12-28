@@ -1,4 +1,4 @@
--- toplevel declarations are crisp, even when they are declared with : instead of ∷
+-- toplevel declarations are crisp, even when they are declared with : instead of ∷, see #67.
 postulate X ∷ U
 postulate x ∷ X
 

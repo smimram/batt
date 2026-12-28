@@ -1,4 +1,4 @@
--- the bodies of abstract definitions should not contain unsolved metavariables either
+-- the bodies of abstract definitions should not contain unsolved metavariables either, see #54.
 f ∷ {x : ⊥} → ⊤ → ⊥
 f {x} y = x
 

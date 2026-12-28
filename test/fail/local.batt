@@ -1,3 +1,4 @@
+-- Local declarations are not opened, see #37.
 open import QualifiersLib
 
 h : ℕ
