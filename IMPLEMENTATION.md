@@ -13,7 +13,7 @@ Notes for people working on the code of BATT. The language itself is described i
 
 There is a hierarchy of universes `Type n`, with `Type n : Type (n+1)`. In the
 syntax, `U` and `Type` are `Type 0`, and `TYPE` is a builtin which unfolds to
-`Type 1`. Levels are plain integers: there are no level variables or
+`Type 1`. Levels are integers (see `src/level.mli`): there are no level variables or
 constraints, and thus no universe polymorphism. A definition needed at two levels
 has to be duplicated (e.g. `Bool.rec` and `Bool.REC`).
 
@@ -54,8 +54,9 @@ its level is then given by its type.
 
 **Unknown levels.** A metavariable records the type against which it is checked.
 When there is none (`_` is inferred), this type is itself a metavariable, whose
-universe is not known: it has type `Type unknown_level`, which accepts solutions
-at any level.
+universe is not known: it has type `Type Level.unknown`, which accepts solutions
+at any level. This level cannot be written by the user (`Level.of_int` rejects it,
+see [fail/universe-overflow](test/fail/universe-overflow.batt)).
 
 There are two situations where a type is commonly left implicit:
 
@@ -196,7 +197,7 @@ not to be fully satisfied are marked with ⚠.
   declaration, before creating the corresponding constant. For this,
   metavariables, global definitions and opaque constants record their type. A
   metavariable standing for a type in a universe which is not known yet has type
-  `Type unknown_level`. The context of a metavariable is not recorded in it, but
+  `Type Level.unknown`. The context of a metavariable is not recorded in it, but
   in the function checking its solution, which is registered in `metas`. All the
   metavariables occurring in elaborated terms thus have to be registered, i.e.
   created with `fresh_meta`. Other ones (created by pruning, or for path

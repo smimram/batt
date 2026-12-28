@@ -16,7 +16,7 @@ type level = int
 
 (** A value. *)
 type t =
-  | Type of int (** universe level *)
+  | Type of Level.t
   | IndType of inductive_type * t list
   | IndTerm of inductive_term * t list
   | IndType_ind of inductive_type * t list * spine
