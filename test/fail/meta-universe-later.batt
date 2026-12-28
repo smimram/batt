@@ -1,0 +1,9 @@
+-- the type of the elements of l is determined after it is used by len, see #55
+len ∷ {X : U} → list X → ⊤
+len l = tt
+postulate two ∷ {X : TYPE} → X → X → U
+n ∷ U
+n =
+  let l : list _ = nil in
+  let t : ⊤ = len l in
+  two l (cons U nil)

@@ -11,6 +11,65 @@ Notes for people working on the code of BATT. The language itself is described i
 
 ### Universes
 
+There is a hierarchy of universes `Type n`, with `Type n : Type (n+1)`. In the
+syntax, `U` and `Type` are `Type 0`, and `TYPE` is a builtin which unfolds to
+`Type 1`. Levels are integers (see `src/level.mli`): there are no level variables or
+constraints, and thus no universe polymorphism. A definition needed at two levels
+has to be duplicated (e.g. `Bool.rec` and `Bool.REC`).
+
+**Level of a type.** `check_type` elaborates a type and returns its level. The
+level of Π, Σ, lax arrows and tensors is the maximum of those of their components
+(there is no impredicativity), `♭A`, `list A` and `x ≡{A} y` have the level of
+`A`, and the other inductive types and the interval are in `U`. For instance,
+`A ≡ B` with `A` and `B` in `U` is an equality in `U`, and is thus in `TYPE`.
+Records do not have a universe. Note that the builtin `list` has type `U → U`, so
+that `list U` is rejected.
+
+**Cumulativity.** A type in `Type n` is accepted where one in `Type m` is
+expected when `n ≤ m`. This is not a subtyping relation: it is only handled by
+`check`, when the inferred and expected types are both universes. It does not go
+under type formers: given `F ∷ U → U`, we have to write `λ A . F A` and not `F`
+in order to obtain a function `U → TYPE`. In `unify`, universes are only equal
+when their levels are.
+
+**Levels of values.** Because of cumulativity, two types can be unified without
+being in the same universe, so that the levels of the solutions of metavariables
+have to be checked. With `id ∷ {X : U} → X → X`, this is what prevents `id A`, for
+`A : U`, from being accepted by taking `U` for `X`. This is not done by `unify`,
+but at the end of each declaration, once all the metavariables are solved
+(`check_level`, called by `check_metas`). In particular, a level which is too
+large does not make unification backtrack. At this point, we only have a value,
+whose level is computed by `level`:
+
+- for variables, definitions and opaque constants, it is read off their type,
+  which is why those are recorded (`Type_env`, `global.ty`, `Opaque.ty`);
+- for type formers, it is computed as above;
+- for a type defined by induction, it is the maximum of those of the branches.
+
+Motives are not recorded in values, so that the level of the other stuck
+eliminators is not known, in which case `level` fails and the solution is
+rejected. This is the case for a type obtained by a local projection
+`λ (X , x) . X`. The workaround is to define the projection at toplevel, since
+its level is then given by its type.
+
+**Unknown levels.** A metavariable records the type against which it is checked.
+When there is none (`_` is inferred), this type is itself a metavariable, whose
+universe is not known: it has type `Type Level.unknown`, which accepts solutions
+at any level. This level cannot be written by the user (`Level.of_int` rejects it,
+see [fail/universe-overflow](test/fail/universe-overflow.batt)).
+
+There are two situations where a type is commonly left implicit:
+
+- in `x ≡ y`, the level of the type is computed after checking `x` and `y`, which
+  usually determine it. If it is still not known then, we suppose that the type is
+  in `U`, by unifying it with a metavariable of type `U`: this is checked at the
+  end of the declaration, as for other metavariables. For instance,
+  `let p : _ ≡ _ = q in tt` is rejected when `q` has type `U ≡ U`;
+- a `_` given where a type is expected (e.g. `y ∷ _`) always stands for a type in
+  `U`, because `check_type` unifies its type with `Type 0`.
+
+See also the [corresponding invariant](#metavariables-and-unification).
+
 ## Invariants
 
 Properties which the code relies on, and has to preserve. For each one, we give
@@ -125,8 +184,32 @@ not to be fully satisfied are marked with ⚠.
     [fail/meta-ill-typed-path](test/fail/meta-ill-typed-path.batt),
     [fail/meta-blocked](test/fail/meta-blocked.batt),
     [fail/meta-import](test/fail/meta-import.batt).
-  - ⚠ Universe levels are not checked: with `id ∷ {A : U} → A → A`, the term
-    `id U` is accepted although its implicit argument is not in `U`.
+
+- **Solutions of metavariables are in the expected universe**. Because of
+  cumulativity, `unify` is only called on values of the same type up to universe
+  levels, so that the levels of solutions are checked at the end of each
+  declaration, before creating the corresponding constant. For this,
+  metavariables, global definitions and opaque constants record their type. A
+  metavariable standing for a type in a universe which is not known yet has type
+  `Type Level.unknown`. The context of a metavariable is not recorded in it, but
+  in the function checking its solution, which is registered in `metas`. All the
+  metavariables occurring in elaborated terms thus have to be registered, i.e.
+  created with `fresh_meta`. Other ones (created by pruning, or for path
+  induction) only occur in values, and are checked as part of the solutions
+  containing them.
+  - _Where:_ `fresh_meta` registers the check, which is performed by
+    `check_metas` (called by `finalize`). It uses `check_level` and `level` (the
+    latter fails when the level cannot be determined).
+  - _Why:_ with `id ∷ {A : U} → A → A`, the term `id U` would otherwise be
+    accepted although its implicit argument is not in `U`.
+  - _Tests:_ [meta-solutions](test/meta-solutions.batt),
+    [fail/eq-universe](test/fail/eq-universe.batt),
+    [fail/eq-universe-later](test/fail/eq-universe-later.batt),
+    [fail/meta-universe](test/fail/meta-universe.batt),
+    [fail/meta-universe-family](test/fail/meta-universe-family.batt),
+    [fail/meta-universe-later](test/fail/meta-universe-later.batt),
+    [fail/meta-universe-pair](test/fail/meta-universe-pair.batt),
+    [fail/meta-universe-rec](test/fail/meta-universe-rec.batt).
 
 - **Metavariables are only applied to the variables available in their context**,
   each one occurring once. Since solutions can only use those, a crisp

@@ -49,7 +49,7 @@ type crispness = Normal | Crisp
 
 (** A term. *)
 type t =
-  | Type of int (** universe level *)
+  | Type of Level.t
   | IndType of inductive_type * t list (** inductive type with its parameters *)
   | IndType_ind of inductive_type * t list
   | IndTerm of inductive_term * t list (* Constructors are always applied to arguments (use an eta-expansion if needed) *)
@@ -258,8 +258,8 @@ let rec to_string ?(vars=[]) ?(ren=[]) t =
   (* The domain of a non-dependent arrow. *)
   let domain a = match a with Pi _ | Arr _ -> "(" ^ to_string a ^ ")" | _ -> to_string a in
   match t with
-  | Type 0 -> "Type"
-  | Type n -> Printf.sprintf "Type %d" n
+  | Type n when n = Level.zero -> "Type"
+  | Type n -> Printf.sprintf "Type %s" (Level.to_string n)
   | IndType (ind, []) -> string_of_inductive_type ind
   | IndType (ind, args) -> Printf.sprintf "(%s %s)" (string_of_inductive_type ind) (String.concat " " @@ List.map to_string args)
   | IndType_ind (ind, args) -> Printf.sprintf "%s_ind(%s)" (string_of_inductive_type ind) (String.concat "," @@ List.map to_string args)
