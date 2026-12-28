@@ -220,20 +220,61 @@ other value would do. We do not come back on this choice if it makes a later
 problem fail, or if the unification of the arguments was deferred and fails
 afterward.
 
-**Types.** Unification does not take types into account, and the motives of
-eliminators are not recorded in values. From `fst z = fst ?0`, we thus cannot
-deduce that `?0` is `z`, because their types might differ: the arguments of stuck
-eliminators are only compared, without solving metavariables (`~solve:false`), and
-the problem is deferred if it is blocked by a metavariable. The arguments of
-definitions being unified before unfolding, this does not apply if `fst` is a
-definition whose implicit arguments can be unified. The universe of solutions is
-checked separately, see [below](#universes).
+**Types.** Unification is directed by types: `unify` takes as argument the common type
+of the two values, and computes the ones of their components while going through
+them. This is what allows for the η-rule of the unit type, and gives the way
+variables are bound (see below). For the arguments of a variable or a constant, we use
+the type of the latter. For those of a stuck eliminator, we need to know its motive:
+when elaborating an eliminator, `check` annotates it with its type (`T.Ann`, see
+`annotate`), which is kept in values (the argument of type `V.ty`) and in cached
+modules. The types are computed lazily, because they are most often not needed.
+
+The type is sometimes not known (it is `None`), e.g. for the arguments of a
+metavariable or a hole, or when the annotation of an eliminator was dropped because it
+uses variables which are not available in the solution of a metavariable. We are then
+pessimistic: the η-rule for the unit type is not applied, and the variables which are
+bound cannot be used in solutions.
+
+The types of two stuck eliminators might differ, even when they are applied to the
+same arguments. We first compare them without solving metavariables
+(`~solve:false`). If this fails, the problem is deferred when it is blocked by a
+metavariable (`fst z = fst ?0` does not imply that `?0` is `z`). Otherwise, we
+unify their types, and then their arguments.
+
+**Bound variables.** In order to solve `?F x = t` with `λ x . t`, the variable `x`
+has to be bound in the type of `?F` as it is in the equation: `x` might be crisp in
+the latter and not in the former (which would give a function `A → ♭A`), be on
+another side of a tensor, or have a type in a smaller universe. For this, `unify`
+maintains a _scope_ (`Scope`), which records for each variable its type, whether it is
+crisp, and its relation with older variables: `Cartesian` for `z , x`, `Tensor` for
+`z ⊗ x` or `x ⊗ z`, and `Unrelated` when they are not in a same context. As opposed to
+contexts, variables are never removed from scopes. The scope of the context where a
+metavariable was created is recorded in `Arguments.metas`, and `Arguments.check`
+compares it, along with the type of the metavariable, with the scope of the equation:
+
+- a crisp variable has to be crisp in the metavariable;
+- when the type of a variable is a universe, it cannot be smaller in the equation
+  than in the metavariable (`Arguments.check` supposes that the types are otherwise
+  equal, since both sides of the equation are well-typed);
+- two non-crisp variables have to be in the same relation, unless they are in a
+  product in the equation (which is the most restrictive one).
+
+Only the variables which are used in the solution are considered. This also applies
+to the variables of the context of the metavariable, since those can be replaced: with
+`F = λ x . ?0 x`, the problem `F y = t` amounts to `?0 y = t`. When the type of
+the metavariable is itself blocked by a metavariable, the problem is deferred until
+the latter is solved (`Blocked`).
 
 **Conversion.** `unify` is also what decides whether two types are equal, there is
 no separate function for this. In addition to computation, it handles the η-rules
-for functions and for functions out of Σ (as well as those out of tensors with
-`--unsafe-eta`), and the laws of the interval, which is a distributive lattice
-(`interval_le`).
+for functions, for functions out of Σ (as well as those out of tensors with
+`--unsafe-eta`) and for the unit type, and the laws of the interval, which is a
+distributive lattice (`interval_le`). By the η-rule of the unit type, two values of
+type `⊤` are always equal, as well as two functions with values in `⊤`: this is only
+tried after comparing the values, because the type has to be computed. For the same
+reason, the eliminator of `⊤` computes on any argument (see `V.app`), and not only on
+`tt`. There is no η-rule for pairs, so that two variables of type `A × ⊤` are not
+equal when their first projections are.
 
 **Debugging.** The `--debug` option shows each unification (`UNIFY`) and solution
 (`META`), as well as the reasons for failures (`CLASH`, `OCCURS`, `ESCAPED`,
@@ -274,19 +315,14 @@ but at the end of each declaration, once all the metavariables are solved
 large does not make unification backtrack. At this point, we only have a value,
 whose level is computed by `level`:
 
-- for variables, definitions and opaque constants, it is read off their type,
-  which is why those are recorded (`Type_env`, `global.ty`, `Opaque.ty`);
-- for type formers, it is computed as above;
-- for a type defined by induction, it is the maximum of those of the branches. It
-  is not determined when a branch applies the recursive call to other arguments,
-  since its level might depend on those: with `G zero X = X` and
-  `G (succ n) X = rec U`, the type `G 1 ⊤` is `U` although `G 0 ⊤` is `⊤`.
+- for variables, definitions, opaque constants and stuck eliminators, it is read off
+  their type, which is why those are recorded (`Scope`, `global.ty`, `Opaque.ty` and
+  the annotations of eliminators);
+- for type formers, it is computed as above.
 
-Motives are not recorded in values, so that the level of the other stuck
-eliminators is not known, in which case `level` fails and the solution is
-rejected. This is the case for a type obtained by a local projection
-`λ (X , x) . X`. The workaround is to define the projection at toplevel, since
-its level is then given by its type.
+For instance, the level of a type defined by induction is the one of its motive,
+whatever the branches are. When the type of an eliminator is not known (see
+[above](#metavariables-and-unification)), `level` fails and the solution is rejected.
 
 **Unknown levels.** A metavariable records the type against which it is checked.
 When there is none (`_` is inferred), this type is itself a metavariable, whose
@@ -413,17 +449,51 @@ not to be fully satisfied are marked with ⚠.
 
 ## Metavariables and unification
 
-- **`unify` is only called on values of the same type**. In particular, the
-  arguments of stuck eliminators, whose motives might differ, are compared
-  without solving metavariables (`~solve:false`).
-  - _Where:_ `unify`; any new rule has to preserve this.
-  - _Why:_ unification does not take types into account, so that metavariables
-    could otherwise be given ill-typed solutions, from which we could prove `⊥`.
-  - _Tests:_ [fail/meta-ill-typed](test/fail/meta-ill-typed.batt),
+- **`unify` is only called on values of the same type**, which is the one given as
+  argument (or `None` if it is not known). The arguments of stuck eliminators are
+  compared without solving metavariables (`~solve:false`), unless the types of the
+  eliminators were unified before.
+  - _Where:_ `unify`, `eliminators`; any new rule has to preserve this.
+  - _Why:_ metavariables could otherwise be given ill-typed solutions, from which we
+    could prove `⊥`. The η-rule for the unit type would also identify any two values
+    if they were given with the wrong type.
+  - _Tests:_ [meta-stuck](test/meta-stuck.batt),
+    [eta-unit](test/eta-unit.batt),
+    [fail/eta-unit-list](test/fail/eta-unit-list.batt),
+    [fail/eta-unit-fun](test/fail/eta-unit-fun.batt),
+    [fail/meta-ill-typed](test/fail/meta-ill-typed.batt),
     [fail/meta-ill-typed-list](test/fail/meta-ill-typed-list.batt),
     [fail/meta-ill-typed-path](test/fail/meta-ill-typed-path.batt),
     [fail/meta-blocked](test/fail/meta-blocked.batt),
     [fail/meta-import](test/fail/meta-import.batt).
+
+- **Variables used in solutions are bound in the same way in the metavariable and in
+  the equation**, or in a more permissive way in the metavariable. Every rule of
+  `unify` going under a binder thus has to extend the scope accordingly, and every
+  metavariable has to be registered along with its scope.
+  - _Where:_ `Arguments.check`, called by `solve_meta`; `Scope`, which is maintained by
+    `Context` and `unify` (`binder`, `binder2`); `Arguments.register`, called by
+    `fresh_meta` and for path induction, and `Arguments.register_pruned`. `solve_meta` fails with an
+    assertion if a metavariable is not registered.
+  - _Why:_ we could otherwise define `A → ♭A`, `A → A ⨂ A`, or embed `U` into a type in
+    `U` (from which we can prove `⊥` by Hurkens' paradox).
+  - _Tests:_ [meta-solutions](test/meta-solutions.batt),
+    [fail/meta-binder-universe](test/fail/meta-binder-universe.batt),
+    [fail/meta-binder-hurkens](test/fail/meta-binder-hurkens.batt),
+    [fail/meta-binder-crisp](test/fail/meta-binder-crisp.batt),
+    [fail/meta-binder-tensor](test/fail/meta-binder-tensor.batt),
+    [fail/meta-binder-lax](test/fail/meta-binder-lax.batt),
+    [fail/meta-binder-side](test/fail/meta-binder-side.batt),
+    [fail/meta-context-crisp](test/fail/meta-context-crisp.batt),
+    [fail/meta-context-universe](test/fail/meta-context-universe.batt).
+
+- **Elaborated eliminators are annotated with their type**.
+  - _Where:_ `annotate`, called by `check`; `V.eval`, `V.reify` and `solve_meta`
+    preserve annotations.
+  - _Why:_ the arguments of stuck eliminators could otherwise not be unified, and
+    their level would not be known.
+  - _Tests:_ [meta-stuck](test/meta-stuck.batt),
+    [meta-solutions](test/meta-solutions.batt).
 
 - **Solutions of metavariables are in the expected universe**. Because of
   cumulativity, `unify` is only called on values of the same type up to universe

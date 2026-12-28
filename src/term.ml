@@ -69,6 +69,7 @@ type t =
   | Eq of t * t * t
   | Refl of t
   | J of t
+  | Ann of t * t (** an elaborated eliminator along with its type, which gives its motive *)
   | Var of var
   | Var' of int (** a variable given de Bruijn index *) (* TODO: it would be much better to have preterms (strings) and terms (de Bruijn) *)
   | Let of qualifier list * string * t * t * t (** local definition, with the qualifiers of the declaration *)
@@ -168,6 +169,7 @@ let rec map f t =
     | Eq (a, t, u) -> Eq (map a, map t, map u)
     | Refl t -> Refl (map t)
     | J r -> J (map r)
+    | Ann (t, a) -> Ann (map t, map a)
     | Let (q, x, a, t, u) -> Let (q, x, map a, map t, map u)
     | RecordType l -> RecordType (List.map (fun (x, q, a) -> x, q, map a) l)
     | Record (r, l) -> Record (r, List.map (fun (x, t) -> x, map t) l)
@@ -209,6 +211,7 @@ module FV = struct
     | Eq (a, t, u) -> union (term a) @@ union (term t) (term u)
     | Refl t -> term t
     | J r -> term r
+    | Ann (t, a) -> union (term t) (term a)
     | Var x -> singleton x
     | Var' _ -> assert false
     | Let (_c, x, a, t, u) -> union (term a) @@ union (term t) (remove x (term u))
@@ -223,6 +226,24 @@ module FV = struct
     | I | I0 | I1 -> empty
     | Iv (i, j) | Iw (i, j) -> union (term i) (term j)
 end
+
+module Indices = Set.Make(Int)
+
+(** Free variables of an elaborated term, which are de Bruijn indices ([FV.term] is the counterpart for preterms). The annotations of eliminators are taken into account. *)
+let indices t =
+  let free = ref Indices.empty in
+  (* [k] is the number of variables bound so far. *)
+  let rec aux k = function
+    | Var' n -> if n >= k then free := Indices.add (n-k) !free
+    | Pi (_, _, _, a, b) | Sigma (_, a, b) | Arr (_, _, a, b) -> aux k a; aux (k+1) b
+    | Abs (_, _, t) | Flat_ind (_, t) -> aux (k+1) t
+    | Pair_ind (_, _, t) | Tens_ind (_, _, t) -> aux (k+2) t
+    | Let (_, _, a, t, u) -> aux k a; aux k t; aux (k+1) u
+    | Record (`Recursive, l) -> List.iteri (fun i (_, t) -> aux (k+i) t) l
+    | t -> iter (aux k) t
+  in
+  aux 0 t;
+  !free
 
 let crispy_colon = function
   | Normal -> ":"
@@ -316,6 +337,7 @@ let rec to_string ?(vars=[]) ?(ren=[]) t =
   | Eq (_,t,u) -> Printf.sprintf "%s ≡ %s" (to_string t) (to_string u)
   | Refl t -> Printf.sprintf "refl(%s)" (to_string t)
   | J r -> Printf.sprintf "J(%s)" (to_string r)
+  | Ann (t, _) -> to_string t
   | Var x -> Option.value ~default:x @@ List.assoc_opt x ren
   | Var' n when 0 <= n && n < List.length vars && not !Common.de_bruijn -> List.nth vars n
   | Var' n -> Printf.sprintf "x-%d" n

@@ -97,3 +97,45 @@ q = refl
 
 eq-later ∷ ⊤
 eq-later = let p : _ ≡ _ = q in tt
+
+-- the universe of a type defined by a stuck eliminator is given by its motive, see #79
+local-proj ∷ (z : Σ (X : U) . ⊤) → (let p : (Σ (X : U) . ⊤) → U = λ (X , x) . X in (x : p z) → P x → ⊤)
+local-proj z x p = use p
+
+local-vec ∷ Σ (F : ℕ → U → U) . ((n : ℕ) (X : U) → F n X ≡ (record
+  vec : ℕ → U → U
+  vec zero X = ⊤
+  vec (succ n) X = X × rec X
+ end).vec n X)
+local-vec = (_ , λ n X . refl)
+
+-- the induction hypothesis of f is crisp, although there is a non-crisp variable when f is used
+postulate cnat ∷ (n ∷ ℕ) → ℕ
+
+crisp-hyp ∷ (y : ℕ) → P {(n ∷ ℕ) → ℕ} ((record
+  f ∷ (n ∷ ℕ) → ℕ
+  f zero = 0
+  f (succ n) = cnat rec
+ end).f) → ⊤
+crisp-hyp y p = use p
+
+crisp-hyp-app ∷ (m ∷ ℕ) (y : ℕ) → P ((record
+  f ∷ (n ∷ ℕ) → ℕ
+  f zero = 0
+  f (succ n) = cnat rec
+ end).f m) → ⊤
+crisp-hyp-app m y p = use p
+
+-- a crisp variable remains crisp when it has a non-crisp alias
+crisp-alias ∷ (x ∷ A) → P (𝄫x) → ⊤
+crisp-alias x p = let y : A = x in use p
+
+-- the solution is a function which is applied to variables bound in the equation
+binder ∷ Σ (F : A → A × A) . ((x : A) → F x ≡ (x , x))
+binder = (_ , λ x . refl)
+
+binder-crisp ∷ Σ (F : (x ∷ A) → ♭A) . ((x ∷ A) → F x ≡ 𝄫x)
+binder-crisp = (_ , λ x . refl)
+
+binder-lax ∷ (f : A →ᵣ A) → Σ (F : A →ᵣ A) . ((x : A) →ᵣ F x ≡ f x)
+binder-lax f = (_ , λ x . refl)

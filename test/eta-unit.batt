@@ -1,0 +1,43 @@
+-- The η-rule for the unit type: all its elements are convertible.
+
+eta ∷ (x y : ⊤) → x ≡ y
+eta x y = refl
+
+tt-eta ∷ (x : ⊤) → tt ≡ x
+tt-eta x = refl
+
+funs ∷ {A : U} (f g : A → ⊤) → f ≡ g
+funs f g = refl
+
+arg ∷ {A : U} (f : ⊤ → A) (x y : ⊤) → f x ≡ f y
+arg f x y = refl
+
+dep ∷ (P : ⊤ → U) (x y : ⊤) → P x → P y
+dep P x y p = p
+
+laxf ∷ {A ∷ U} (f g : A →ₗ ⊤) → f ≡ g
+laxf f g = refl
+
+cst ∷ ⊤ → ℕ
+cst tt = 3
+
+elim ∷ (x : ⊤) → cst x ≡ 3
+elim x = refl
+
+pair ∷ {A : U} (P : (A × ⊤) → U) (a : A) (x y : ⊤) → P (a , x) → P (a , y)
+pair P a x y p = p
+
+lst ∷ (P : list ⊤ → U) (x y : ⊤) → P (cons x nil) → P (cons y nil)
+lst P x y p = p
+
+tens ∷ {A ∷ U} (P ∷ (A ⨂ ⊤) → U) (a ∷ A) (x y ∷ ⊤) → P (a ⊗ x) → P (a ⊗ y)
+tens P a x y p = p
+
+flat ∷ (P : ♭⊤ → U) (x y ∷ ⊤) → P (𝄫x) → P (𝄫y)
+flat P x y p = p
+
+blocked ∷ (b : bool) (P : ⊤ → bool → U) (x y : ⊤) → P x b → P y b
+blocked b P x y p = p
+
+curried ∷ {A B : U} (f g : A → B → ⊤) → f ≡ g
+curried f g = refl

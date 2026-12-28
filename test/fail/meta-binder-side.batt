@@ -1,0 +1,3 @@
+-- As meta-binder-tensor, with the variables on the wrong side of the tensor.
+ex ∷ {A B ∷ U} → Σ (F : A →ᵣ B →ᵣ B ⨂ A) . ((a ∷ A) (b ∷ B) → F a b ≡ b ⊗ a)
+ex = (_ , λ a b . refl)

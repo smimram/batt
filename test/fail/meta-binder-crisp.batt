@@ -1,0 +1,6 @@
+-- The solution λ x . 𝄫x of F is not well-typed: its argument is not crisp, whereas x is in the equation. Otherwise, every type would be discrete, see #77.
+use ∷ {A ∷ U} {F : A → ♭A} → ((x ∷ A) → F x ≡ 𝄫x) → A → ♭A
+use {A} {F} p = F
+
+discrete ∷ {A ∷ U} → A → ♭A
+discrete {A} = use {A} (λ x . refl)
