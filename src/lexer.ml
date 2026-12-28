@@ -55,6 +55,7 @@ let rec token lexbuf =
   | Utf8 "∘" | "\\circ" -> INFIX1 "circ"
   | Utf8 "·" | "\\cdot" -> INFIX1 "comp"
   | Utf8 "∨" -> INFIX1 "or"
+  | Utf8 "⊔" | "\\sqcup" -> INFIX1 "lmax"
   | Utf8 "¬" -> IDENT "not"
   | Utf8 "ℕ" -> NAT
   | "zero" -> ZERO

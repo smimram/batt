@@ -54,7 +54,7 @@ wedge-glue {W} γ = cong {W} {⊤ → W} (λ w . λ _ . w) γ
 
 -- evaluation at tt
 private
-is-equiv-ev-tt ∷ (Z : U) → is-equiv {⊤ → Z} {Z} (λ h . h tt)
+is-equiv-ev-tt ∷ (Z : U) → is-equiv {_} {_} {⊤ → Z} {Z} (λ h . h tt)
 is-equiv-ev-tt Z =
   (((λ z . λ _ . z) , (λ z . refl)) , ((λ z . λ _ . z) , (λ h . funext-htpy {⊤} {λ _ . Z} (λ _ . h tt) h (λ tt . refl))))
 
@@ -156,7 +156,7 @@ wedge→coconeᵣ {W} {A} {B} inl inr a b γ X φ =
 
 -- the same for oplax maps
 private
-is-equiv-ev-ttᵣ ∷ (Z : U) → is-equiv {⊤ →ᵣ Z} {Z} (λ h . h tt)
+is-equiv-ev-ttᵣ ∷ (Z : U) → is-equiv {_} {_} {⊤ →ᵣ Z} {Z} (λ h . h tt)
 is-equiv-ev-ttᵣ Z =
   (((λ z . λ _ . z) , (λ z . refl)) , ((λ z . λ _ . z) , (λ h . funextᵣ {⊤} {Z} {λ _ . h tt} {h} (λ tt . refl))))
 
@@ -231,7 +231,7 @@ wedge→coconeₗ {W} {A} {B} inl inr a b γ X φ =
 
 -- the same for lax maps
 private
-is-equiv-ev-ttₗ ∷ (Z : U) → is-equiv {⊤ →ₗ Z} {Z} (λ h . h tt)
+is-equiv-ev-ttₗ ∷ (Z : U) → is-equiv {_} {_} {⊤ →ₗ Z} {Z} (λ h . h tt)
 is-equiv-ev-ttₗ Z =
   (((λ z . λ _ . z) , (λ z . refl)) , ((λ z . λ _ . z) , (λ h . funextₗ {⊤} {Z} {λ _ . h tt} {h} (λ tt . refl))))
 

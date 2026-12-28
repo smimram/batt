@@ -1,0 +1,4 @@
+-- see test/levels.batt
+i ∷ (l : Level) → Type l → Type l
+i l A = A
+e = cons i nil

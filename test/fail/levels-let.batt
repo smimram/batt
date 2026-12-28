@@ -1,0 +1,3 @@
+-- see test/levels.batt
+f ∷ (l : Level) → Type l → U
+f l A = let g : (m : Level) → Type m → Type m = (λ m B . B) in g _ A

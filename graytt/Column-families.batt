@@ -42,7 +42,7 @@ sq-bottom {A} y = bdry-bottom (fst _ y)
 private
 sq→bot ∷ {A : U} (y : Σ (β : boundary A) . squares β) → bot-squares' (sq-bottom y)
 sq→bot {A} y =
-  bdry-ind {A} (λ β . squares β → bot-squares' (bdry-bottom β))
+  bdry-ind {_} {A} (λ β . squares β → bot-squares' (bdry-bottom β))
     (λ a b c d f1 f2 g h σ . ((d , f2) , (c , (f1 , (h , σ))))) (fst _ y) (snd _ y)
 
 private
@@ -58,14 +58,14 @@ bot→sq {A} w =
   ((Homs.src T , Homs.tgt T , x , e , m , n , Homs.to-hom T , h) , snd _ (snd _ (snd _ (snd _ q))))
 
 private
-is-equiv-sq→bot-tot ∷ {A : U} → is-equiv {Σ (β : boundary A) . squares β} {Σ (T : Homs.total A) . bot-squares' T}
+is-equiv-sq→bot-tot ∷ {A : U} → is-equiv {_} {_} {Σ (β : boundary A) . squares β} {Σ (T : Homs.total A) . bot-squares' T}
   (λ y . (sq-bottom y , sq→bot y))
 is-equiv-sq→bot-tot {A} =
   let Sq : U = Σ (β : boundary A) . squares β in
   let Bt : U = Σ (T : Homs.total A) . bot-squares' T in
   let f : Sq → Bt = λ y . (sq-bottom y , sq→bot y) in
   let retr : (y : Sq) → bot→sq (f y) ≡ y = fun (β , σ) →
-    bdry-ind {A} (λ β . (σ : squares β) → bot→sq (f (β , σ)) ≡{Sq} (β , σ)) (λ a b c d f1 f2 g h σ . refl) β σ in
+    bdry-ind {_} {A} (λ β . (σ : squares β) → bot→sq (f (β , σ)) ≡{Sq} (β , σ)) (λ a b c d f1 f2 g h σ . refl) β σ in
   let sec : (w : Bt) → f (bot→sq w) ≡ w = fun (T , q) →
     let k1 : (T : Homs.total A) (q : bot-squares' T) → f (bot→sq (T , q)) ≡{Bt} (T , q) = fun (c , T') → λ q .
       let k2 : (T' : Σ (d : A) . hom c d) (q : bot-squares' (c , T')) → f (bot→sq ((c , T') , q)) ≡{Bt} ((c , T') , q) = fun (d , t) → fun (en , q1) →

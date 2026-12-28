@@ -1,0 +1,3 @@
+-- see test/levels.batt
+f ∷ TYPE
+f = (l : Level) → Type l

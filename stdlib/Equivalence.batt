@@ -15,20 +15,20 @@ open import Prop
 --- sections and retractions
 ---
 
-is-section ∷ {A B : U} → (A → B) → (B → A) → U
-is-section {A} {B} f s = (y : B) → f (s y) ≡ y
+is-section ∷ {l l' : Level} {A : Type l} {B : Type l'} → (A → B) → (B → A) → Type l'
+is-section {l} {l'} {A} {B} f s = (y : B) → f (s y) ≡ y
 
-section ∷ {A B : U} → (A → B) → U
-section {A} {B} f = Σ (s : B → A) . is-section f s
+section ∷ {l l' : Level} {A : Type l} {B : Type l'} → (A → B) → Type (l ⊔ l')
+section {l} {l'} {A} {B} f = Σ (s : B → A) . is-section f s
 
 section-map ∷ {A B : U} (f : A → B) → section f → B → A
 section-map f s' = fst _ s'
 
-is-retraction ∷ {A B : U} → (A → B) → (B → A) → U
-is-retraction {A} {B} f r = (x : A) → r (f x) ≡ x
+is-retraction ∷ {l l' : Level} {A : Type l} {B : Type l'} → (A → B) → (B → A) → Type l
+is-retraction {l} {l'} {A} {B} f r = (x : A) → r (f x) ≡ x
 
-retraction ∷ {A B : U} → (A → B) → U
-retraction {A} {B} f = Σ (r : B → A) . is-retraction f r
+retraction ∷ {l l' : Level} {A : Type l} {B : Type l'} → (A → B) → Type (l ⊔ l')
+retraction {l} {l'} {A} {B} f = Σ (r : B → A) . is-retraction f r
 
 retraction-map ∷ {A B : U} (f : A → B) → retraction f → B → A
 retraction-map f r' = fst _ r'
@@ -43,8 +43,8 @@ retraction-inj f (r , rr) {x} {y} p = trans (sym (rr x)) (trans (cong r p) (rr y
 
 -- proof of equivalence
 
-is-equiv ∷ {A B : U} → (A → B) → U
-is-equiv {A} {B} f = section f × retraction f
+is-equiv ∷ {l l' : Level} {A : Type l} {B : Type l'} → (A → B) → Type (l ⊔ l')
+is-equiv {l} {l'} {A} {B} f = section f × retraction f
 
 -- sections and retraction obtained from a proof of equivalence
 
@@ -236,7 +236,7 @@ fund-id {X} P x0 p0 c x =
   let inv : (x : X) → P x → x0 ≡ x = fun x y → cong (fst P) (is-contr-eq c (x0 , p0) (x , y)) in
   -- section: by induction on the path in the total space
   let sec : (w : Σ (x : X) . P x) (q : (x0 , p0) ≡{Σ (x : X) . P x} w) → subst P (cong (fst P) q) p0 ≡ snd P w =
-    fun w q → J {Σ (x : X) . P x} (x0 , p0) (fun w q → subst P (cong (fst P) q) p0 ≡ snd P w) refl q in
+    fun w q → J {_} {_} {Σ (x : X) . P x} (x0 , p0) (fun w q → subst P (cong (fst P) q) p0 ≡ snd P w) refl q in
   -- retraction: by induction on the path in the base
   let ret : (x : X) (p : x0 ≡ x) → inv x (subst P p p0) ≡ p =
     fun x p → J x0 (fun x p → inv x (subst P p p0) ≡ p)
@@ -372,7 +372,7 @@ tot-fib→fib ∷ {A : U} {P Q : A → U} (f : (a : A) → P a → Q a) (z : Σ 
   fib (tot {A} {P} {Q} f) z → fib (f (fst Q z)) (snd Q z)
 tot-fib→fib {A} {P} {Q} f z (x , e) =
   let h : (x : Σ (a : A) . P a) (e : tot {A} {P} {Q} f x ≡ z) → fib (f (fst Q z)) (snd Q z) = fun (a' , p') e →
-    J {Σ (a : A) . Q a} (a' , f a' p') (λ z' e' . fib (f (fst Q z')) (snd Q z')) (p' , refl) e in
+    J {_} {_} {Σ (a : A) . Q a} (a' , f a' p') (λ z' e' . fib (f (fst Q z')) (snd Q z')) (p' , refl) e in
   h x e
 
 private
@@ -384,7 +384,7 @@ private
 fib→tot-fib-retr ∷ {A : U} {P Q : A → U} (f : (a : A) → P a → Q a) (a : A) (q : Q a) (w : fib (f a) q) →
   tot-fib→fib {A} {P} {Q} f (a , q) (fib→tot-fib {A} {P} {Q} f a q w) ≡ w
 fib→tot-fib-retr {A} {P} {Q} f a q (p , e) =
-  J {Q a} (f a p)
+  J {_} {_} {Q a} (f a p)
     (λ q' e' . tot-fib→fib {A} {P} {Q} f (a , q') (fib→tot-fib {A} {P} {Q} f a q' (p , e')) ≡{fib (f a) q'} (p , e'))
     refl e
 
@@ -487,7 +487,7 @@ is-equiv-prop {P} {Q} pP pQ f g = ((g , λ q . prop-path pQ (f (g q)) q) , (g , 
 
 -- pre- and post-composition with fixed paths is an equivalence
 is-equiv-trans-trans ∷ {T : U} {x y : T} (p : x ≡ y) {z w : T} (r : z ≡ w) →
-  is-equiv {y ≡ z} {x ≡ w} (λ f . trans p (trans f r))
+  is-equiv {_} {_} {y ≡ z} {x ≡ w} (λ f . trans p (trans f r))
 is-equiv-trans-trans {T} {x} refl {z} refl =
   is-equiv-htpy {x ≡ z} {x ≡ z} {id} {λ f . trans refl (trans f refl)} (λ f . sym (trans-refl-l f)) (is-equiv-id (x ≡ z))
 
@@ -514,7 +514,7 @@ is-equiv-fib-total {P} {B} π =
   ((inv , sec) , (inv , λ x . refl))
 
 is-equiv-fib-over-map ∷ {P B : U} {Q : B → U} (π : P → B) (G : (x : P) → Q (π x)) →
-  is-equiv {P} {Σ (b : B) . Q b} (λ x . (π x , G x)) → (b : B) → is-equiv (fib-over-map {P} {B} {Q} π G b)
+  is-equiv {_} {_} {P} {Σ (b : B) . Q b} (λ x . (π x , G x)) → (b : B) → is-equiv (fib-over-map {P} {B} {Q} π G b)
 is-equiv-fib-over-map {P} {B} {Q} π G e b =
   let T : (Σ (b : B) . fib π b) → Σ (b : B) . Q b = tot {B} {fib π} {Q} (fib-over-map {P} {B} {Q} π G) in
   is-equiv-tot-fibrewise {B} {fib π} {Q} (fib-over-map {P} {B} {Q} π G)

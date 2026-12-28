@@ -6,6 +6,12 @@ let abs ~pos ?(icit=Explicit) x t = mk ~pos @@ Abs(icit, x, t)
 
 let app ~pos ?(icit=Explicit) t u = mk ~pos @@ App(t, icit, u)
 
+(** Application of a term, or a universe to its level. *)
+let app_or_type ~pos t u =
+  match t with
+  | Type LZero -> mk ~pos @@ Type u
+  | _ -> app ~pos t u
+
 (** A natural number numeral, as iterated successors of zero. *)
 let rec nat ~pos n =
   assert (n >= 0);

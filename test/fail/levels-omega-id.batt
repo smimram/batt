@@ -1,0 +1,6 @@
+-- see test/levels.batt
+id ∷ {l : Level} {A : Type l} → A → A
+id x = x
+poly ∷ (l : Level) → Type l → Type l
+poly l A = A
+f = id poly

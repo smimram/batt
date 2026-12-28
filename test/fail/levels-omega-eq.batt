@@ -1,0 +1,6 @@
+-- see test/levels.batt
+i ∷ (l : Level) → Type l → Type l
+i l A = A
+e = i ≡ i
+j ∷ TYPE
+j = e

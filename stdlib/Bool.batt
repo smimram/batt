@@ -6,16 +6,13 @@
 
 t = bool
 
-ind ∷ (A : bool → U) → A false → A true → (b : bool) → A b
+ind ∷ {l : Level} (A : bool → Type l) → A false → A true → (b : bool) → A b
 ind A f t false = f
 ind A f t true  = t
 
-rec ∷ {A : U} → A → A → bool → A
+rec ∷ {l : Level} {A : Type l} → A → A → bool → A
 rec = ind (λ _ . A)
 
-REC ∷ {A : TYPE} → A → A → bool → A
-REC f t false = f
-REC f t true  = t
 
 not ∷ bool → bool
 not false = true

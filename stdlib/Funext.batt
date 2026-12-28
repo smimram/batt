@@ -249,7 +249,7 @@ happly-funext-htpy {A} {B} f g =
 --- precomposition with a crisp equivalence is an equivalence, for oplax and lax maps
 ---
 
-preᵣ-equiv ∷ (A B ∷ U) (f ∷ A → B) (e ∷ is-equiv f) (X : U) → is-equiv {B →ᵣ X} {A →ᵣ X} (λ φ . preᵣ {A} {B} {X} φ f)
+preᵣ-equiv ∷ (A B ∷ U) (f ∷ A → B) (e ∷ is-equiv f) (X : U) → is-equiv {_} {_} {B →ᵣ X} {A →ᵣ X} (λ φ . preᵣ {A} {B} {X} φ f)
 preᵣ-equiv A B f e X =
   let s ∷ B → A = section-map f (is-equiv-sec f e) in
   let r ∷ B → A = retraction-map f (is-equiv-ret f e) in
@@ -260,7 +260,7 @@ preᵣ-equiv A B f e X =
   (((λ ψ . preᵣ {B} {A} {X} ψ r) , (λ ψ . preᵣ-path A {A} {X} {λ a . r (f a)} {λ a . a} rf ψ)) ,
    ((λ ψ . preᵣ {B} {A} {X} ψ s) , (λ φ . preᵣ-path B {B} {X} {λ b . f (s b)} {λ b . b} fs φ)))
 
-preₗ-equiv ∷ (A B ∷ U) (f ∷ A → B) (e ∷ is-equiv f) (X : U) → is-equiv {B →ₗ X} {A →ₗ X} (λ φ . preₗ {A} {B} {X} φ f)
+preₗ-equiv ∷ (A B ∷ U) (f ∷ A → B) (e ∷ is-equiv f) (X : U) → is-equiv {_} {_} {B →ₗ X} {A →ₗ X} (λ φ . preₗ {A} {B} {X} φ f)
 preₗ-equiv A B f e X =
   let s ∷ B → A = section-map f (is-equiv-sec f e) in
   let r ∷ B → A = retraction-map f (is-equiv-ret f e) in
@@ -290,7 +290,7 @@ is-contr-is-equiv-eq {A} refl = is-contr-prod (is-contr-htpy-id A) (is-contr-htp
 
 is-contr-is-equiv ∷ {A B : U} (f : A → B) → is-equiv f → is-contr (is-equiv f)
 is-contr-is-equiv {A} {B} f e =
-  let k : SECTION (equiv-eq {A} {B}) → is-contr (is-equiv f) = fun (ua , uae) →
+  let k : section (equiv-eq {A} {B}) → is-contr (is-equiv f) = fun (ua , uae) →
     subst {A → B} (fun g → is-contr (is-equiv g)) (cong map-equiv (uae (f , e))) (is-contr-is-equiv-eq (ua (f , e)))
   in
   k (univalence-sec A B)

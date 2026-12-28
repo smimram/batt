@@ -15,7 +15,7 @@ open import Arrow
 eq ∷ {A : Type} (x y : A) → Type
 eq x y = x ≡ y
 
-J ∷ {A : Type} (x : A) (P : (y : A) → x ≡ y → Type) → P x refl → {y : A} (p : x ≡ y) → P y p
+J ∷ {l l' : Level} {A : Type l} (x : A) (P : (y : A) → x ≡ y → Type l') → P x refl → {y : A} (p : x ≡ y) → P y p
 J x P r refl = r
 
 J' ∷ {A : Type} (P : (x y : A) → x ≡ y → Type) → ((x : A) → P x x refl) → {x y : A} (p : x ≡ y) → P x y p
@@ -26,10 +26,6 @@ J' P r {x} refl = r x
   -- let D : (x y : A) → x ≡ y → Type 1 = fun x y p → (P : (y : A) → x ≡ y → Type) → P x refl → P y p in
   -- let R : (x : A) → D x x refl = fun x P r → r in
   -- J' D R p P r
-
--- Path induction with a motive in TYPE
-J-TYPE ∷ {X : Type} (x : X) (P : (y : X) → x ≡ y → TYPE) → P x refl → {y : X} (p : x ≡ y) → P y p
-J-TYPE x P r refl = r
 
 sym ∷ {A : Type} {x y : A} → x ≡ y → y ≡ x
 sym {A} {x} refl = refl

@@ -1,5 +1,0 @@
--- the equality is supposed to be in U before knowing that it is one between types, see #55
-q ∷ U ≡ U
-q = refl
-f ∷ ⊤
-f = let p : _ ≡ _ = q in tt

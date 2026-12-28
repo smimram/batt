@@ -10,7 +10,7 @@ postulate use ∷ {X : U} {x : X} → P x → ⊤
 swapped ∷ (z : A × A) → (let f : A × A → A × A = λ (x , y) . (y , x) in P (f z)) → ⊤
 swapped z p = use p
 
-if-type ∷ (b : bool) (x : Bool.REC A ⊤ b) → P x → ⊤
+if-type ∷ (b : bool) (x : Bool.rec A ⊤ b) → P x → ⊤
 if-type b x p = use p
 
 pow ∷ ℕ → U

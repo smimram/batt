@@ -1,0 +1,99 @@
+-- universe levels: explicit quantification, without cumulativity
+
+test-id = record
+  id ∷ {l : Level} {A : Type l} → A → A
+  id x = x
+  a ∷ U → U
+  a A = id A
+  b ∷ bool → bool
+  b x = id x
+  c ∷ TYPE → TYPE
+  c A = id {lsuc (lsuc lzero)} A
+  twice ∷ {l : Level} {A : Type l} → A → A
+  twice {l} {A} x = id {l} {A → A} id x
+end
+
+test-max = record
+  prod ∷ {l l' : Level} → Type l → Type l' → Type (l ⊔ l')
+  prod A B = A × B
+  swap ∷ {l l' : Level} (A : Type l) (B : Type l') → prod A B → prod B A
+  swap A B (x , y) = (y , x)
+  comm ∷ (l l' : Level) (A : Type (l ⊔ l')) → Type (l' ⊔ l)
+  comm l l' A = A
+  idem ∷ (l : Level) (A : Type (l ⊔ l)) → Type (l ⊔ lzero)
+  idem l A = A
+  acu ∷ (l m n : Level) → (Type (l ⊔ (m ⊔ n))) → (Type ((n ⊔ lzero) ⊔ (l ⊔ (m ⊔ n))))
+  acu l m n A = A
+end
+
+test-eq = record
+  f ∷ {l : Level} {A : Type l} (x y : A) → Type l
+  f x y = x ≡ y
+  sym ∷ {l : Level} {A : Type l} {x y : A} → x ≡ y → y ≡ x
+  sym {l} {A} {x} refl = refl
+  g ∷ U ≡ U → U ≡ U
+  g p = sym p
+  IS-CONTR ∷ {l : Level} → Type l → Type l
+  IS-CONTR A = Σ (x : A) . (y : A) → x ≡ y
+  h ∷ TYPE → TYPE
+  h A = IS-CONTR A
+  sm ∷ Type 2
+  sm = IS-CONTR TYPE
+end
+
+test-list = record
+  map ∷ {l l' : Level} {A : Type l} {B : Type l'} → (A → B) → list A → list B
+  map f nil = nil
+  map f (cons x l) = cons (f x) (rec)
+  u ∷ list U
+  u = cons bool (cons ⊤ nil)
+  y ∷ _
+  y = U
+end
+
+test-rec = record
+  pow ∷ {l : Level} → Type l → ℕ → Type l
+  pow A zero = A
+  pow A (succ n) = A × rec
+  id ∷ {l : Level} {A : Type l} → A → A
+  id x = x
+  t ∷ (n : ℕ) → pow U (succ n) → pow U (succ n)
+  t n x = id x
+end
+
+test-omega = record
+  T ∷ ((l : Level) → Type l → Type l) → ⊤
+  T f = tt
+end
+
+test-natlevel = record
+  f ∷ ℕ → Level
+  f zero = lzero
+  f (succ n) = lsuc rec
+  g ∷ (n : ℕ) (X : Type (f (succ n))) → Type (lsuc (f n))
+  g n X = X
+  h ∷ Type (f 1)
+  h = U
+end
+
+test-crisp = record
+  d ∷ (l ∷ Level) (A ∷ Type l) → Type l
+  d l A = ♭ A
+  pₗ ∷ {l l' ∷ Level} (A ∷ Type l) (B ∷ Type l') → Type (l ⊔ l')
+  pₗ A B = (A →ₗ B) × (A ⨂ B)
+end
+
+test-record = record
+  grp ∷ (l : Level) → Type (lsuc l)
+  grp l = Σ (A : Type l) . A × (A → A → A)
+  g ∷ grp lzero
+  g = (⊤ , (tt , λ x y . tt))
+  gg ∷ grp (lsuc lzero)
+  gg = (U , (⊤ , λ x y . x))
+end
+
+test-let = record
+  f ∷ (l : Level) → Type l → Type l
+  f l A = let g : (m : Level) → Type m → Type m = (λ m B . B) in g _ A
+end
+

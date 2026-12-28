@@ -117,10 +117,10 @@ side-t ∷ {A : U} (β : boundary A) → hom (tl β) (tr β)
 side-t β = Product.snd (Product.snd (Product.snd (snd _ (snd _ (snd _ (snd _ β))))))
 
 -- induction on boundaries: it is enough to consider boundaries given by their components
-bdry-ind ∷ {A : U} (P : boundary A → TYPE) →
+bdry-ind ∷ {l : Level} {A : U} (P : boundary A → Type l) →
   ((a b c d : A) (f1 : hom a c) (f2 : hom b d) (g : hom a b) (h : hom c d) → P (a , b , c , d , f1 , f2 , g , h)) →
   (β : boundary A) → P β
-bdry-ind {A} P k (a , β1) =
+bdry-ind {l} {A} P k (a , β1) =
   let k1 : (β1 : Σ (b : A) . Σ (c : A) . Σ (d : A) . hom a c × hom b d × hom a b × hom c d) → P (a , β1) = fun (b , β2) →
     let k2 : (β2 : Σ (c : A) . Σ (d : A) . hom a c × hom b d × hom a b × hom c d) → P (a , b , β2) = fun (c , β3) →
       let k3 : (β3 : Σ (d : A) . hom a c × hom b d × hom a b × hom c d) → P (a , b , c , β3) = fun (d , β4) →
@@ -380,8 +380,8 @@ private
 subst-lr-refl ∷ {A : U} {l r : arrᵣ A} {g : hom (srcᵣ l) (srcᵣ r)} {h : hom (tgtᵣ l) (tgtᵣ r)} (σ : squares (bdry-lr l r g h))
   {lg : g ≡ g} {lh : h ≡ h} → refl ≡{g ≡ g} lg → refl ≡{h ≡ h} lh → subst squares (cong2 (bdry-lr l r) lg lh) σ ≡ σ
 subst-lr-refl {A} {l} {r} {g} {h} σ {lg} {lh} Hg Hh =
-  J {g ≡ g} refl (λ lg _ . subst squares (cong2 (bdry-lr l r) lg lh) σ ≡ σ)
-    (J {h ≡ h} refl (λ lh _ . subst squares (cong2 (bdry-lr l r) refl lh) σ ≡ σ) refl Hh) Hg
+  J {_} {_} {g ≡ g} refl (λ lg _ . subst squares (cong2 (bdry-lr l r) lg lh) σ ≡ σ)
+    (J {_} {_} {h ≡ h} refl (λ lh _ . subst squares (cong2 (bdry-lr l r) refl lh) σ ≡ σ) refl Hh) Hg
 
 -- a path of homs between arrows, whose images by srcᵣ and tgtᵣ are given by composites of paths,
 -- moves the square it gives along those paths
@@ -611,7 +611,7 @@ assoc-bt {A} sA β {t1} E1 {b} {d} g h f2 {t2} E2 {e} {f} g' h' =
       comp-bt-at sA (bl β , b , tl β , d , side-l β , f2 , Product.fst (comp-bt-at sA β E1 g h) , Product.snd (comp-bt-at sA β E1 g h)) E2 g' h'
       ≡ comp-bt-at sA β E1 (Product.fst (comp-bt-at sA (bdry-at t1 f2 g h) E2 g' h')) (Product.snd (comp-bt-at sA (bdry-at t1 f2 g h) E2 g' h')))
     (λ g h .
-      J {Homs.total A} (b , d , f2) (λ t2 E2 . (g' : hom (Homs.src t2) e) (h' : hom (Homs.tgt t2) f) →
+      J {_} {_} {Homs.total A} (b , d , f2) (λ t2 E2 . (g' : hom (Homs.src t2) e) (h' : hom (Homs.tgt t2) f) →
           comp-bt-at sA (bl β , b , tl β , d , side-l β , f2 , comp-homᵣ sA (side-b β) g , comp-homᵣ sA (side-t β) h) E2 g' h'
           ≡ comp-bt-at sA β refl (Product.fst (comp-bt-at sA (bdry-at (bdry-right β) f2 g h) E2 g' h')) (Product.snd (comp-bt-at sA (bdry-at (bdry-right β) f2 g h) E2 g' h')))
         (λ g' h' . cong2 pair (comp-homᵣ-assoc A sA (side-b β) g g') (comp-homᵣ-assoc A sA (side-t β) h h'))
@@ -1406,7 +1406,7 @@ assoc-lr {A} sA β {t1} E1 {c} {d} f1 f2 h {t2} E2 {e} {f} f1' f2' =
       comp-lr-at sA (bl β , br β , c , d , Product.fst (comp-lr-at sA β E1 f1 f2) , Product.snd (comp-lr-at sA β E1 f1 f2) , side-b β , h) E2 f1' f2'
       ≡ comp-lr-at sA β E1 (Product.fst (comp-lr-at sA (bdry-at-v t1 f1 f2 h) E2 f1' f2')) (Product.snd (comp-lr-at sA (bdry-at-v t1 f1 f2 h) E2 f1' f2')))
     (λ f1 f2 .
-      J {Homs.total A} (c , d , h) (λ t2 E2 . (f1' : hom (Homs.src t2) e) (f2' : hom (Homs.tgt t2) f) →
+      J {_} {_} {Homs.total A} (c , d , h) (λ t2 E2 . (f1' : hom (Homs.src t2) e) (f2' : hom (Homs.tgt t2) f) →
           comp-lr-at sA (bl β , br β , c , d , comp-homᵣ sA (side-l β) f1 , comp-homᵣ sA (side-r β) f2 , side-b β , h) E2 f1' f2'
           ≡ comp-lr-at sA β refl (Product.fst (comp-lr-at sA (bdry-at-v (bdry-top β) f1 f2 h) E2 f1' f2')) (Product.snd (comp-lr-at sA (bdry-at-v (bdry-top β) f1 f2 h) E2 f1' f2')))
         (λ f1' f2' . cong2 pair (comp-homᵣ-assoc A sA (side-l β) f1 f1') (comp-homᵣ-assoc A sA (side-r β) f2 f2'))
