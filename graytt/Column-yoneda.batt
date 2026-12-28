@@ -112,7 +112,7 @@ is-column-move {A} sA {a} {b} {c} {d} {e} {l} {r} {g} refl {t} refl Θ k col = c
 -- a map of Σ-types over an equivalence of the bases, which is an equivalence, is fibrewise one
 private
 Σ-map-fibrewise ∷ {B B' : U} {P : B → U} {Q : B' → U} (β : B → B') (φ : (b : B) → P b → Q (β b)) → is-equiv β →
-  is-equiv {Σ (b : B) . P b} {Σ (b' : B') . Q b'} (λ w . (β (fst _ w) , φ (fst _ w) (snd _ w))) → (b : B) → is-equiv (φ b)
+  is-equiv {_} {_} {Σ (b : B) . P b} {Σ (b' : B') . Q b'} (λ w . (β (fst _ w) , φ (fst _ w) (snd _ w))) → (b : B) → is-equiv (φ b)
 Σ-map-fibrewise {B} {B'} {P} {Q} β φ eβ e b =
   let T : (Σ (b : B) . P b) → Σ (b : B) . Q (β b) = tot {B} {P} {λ b . Q (β b)} φ in
   let eT : is-equiv T =

@@ -110,7 +110,7 @@ collapsed→path ∷ {X ∷ U} (s : is-segalᵣ X) (y : ⊤ →ᵣ X) {φ : simp
   Σ (e : φ (Simplex1.of𝕀 𝕀0) ≡ φ (Simplex1.of𝕀 𝕀1)) .
     (preᵣ {𝕀} {simplex 1} {X} φ Simplex1.of𝕀 , refl , refl) ≡{hom (φ (Simplex1.of𝕀 𝕀0)) (φ (Simplex1.of𝕀 𝕀1))} path→hom {X} s e
 collapsed→path {X} s y {φ} p =
-  J {simplex 1 →ᵣ X} (λ x . y tt)
+  J {_} {_} {simplex 1 →ᵣ X} (λ x . y tt)
     (λ φ' p' . Σ (e : φ' (Simplex1.of𝕀 𝕀0) ≡ φ' (Simplex1.of𝕀 𝕀1)) .
        (preᵣ {𝕀} {simplex 1} {X} φ' Simplex1.of𝕀 , refl , refl) ≡{hom (φ' (Simplex1.of𝕀 𝕀0)) (φ' (Simplex1.of𝕀 𝕀1))} path→hom {X} s e)
     (refl , refl) p

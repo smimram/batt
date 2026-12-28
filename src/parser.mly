@@ -68,9 +68,9 @@ item:
   | OPEN t=term { Decls [Open t] }
 
 atom:
-  | TYPE %prec below_INT { mk ~pos:$loc @@ Type 0 }
-  | LARGETYPE { mk ~pos:$loc @@ Type 1 }
-  | TYPE n=INT { mk ~pos:$loc @@ Type n }
+  | TYPE %prec below_INT { mk ~pos:$loc @@ Type LZero }
+  | LARGETYPE { mk ~pos:$loc @@ Type (level 1) }
+  | TYPE n=INT { mk ~pos:$loc @@ Type (level n) }
   | EMPTY { mk ~pos:$loc @@ IndType (`Empty, []) }
   | UNIT { mk ~pos:$loc @@ IndType (`Unit, []) }
   | TT { mk ~pos:$loc @@ IndTerm (`Unit, []) }
@@ -103,7 +103,7 @@ prefix_term:
 
 app_term:
   | prefix_term { $1 }
-  | t=app_term u=prefix_term { app ~pos:$loc t u }
+  | t=app_term u=prefix_term { app_or_type ~pos:$loc t u }
   | t=app_term LACC u=term RACC { app ~pos:$loc ~icit:Implicit t u }
 
 prod_term:

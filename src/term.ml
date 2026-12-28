@@ -49,7 +49,9 @@ type crispness = Normal | Crisp
 
 (** A term. *)
 type t =
-  | Type of int (** universe level *)
+  | Type of t (** universe of given level *)
+  | Level | LZero | LSuc of t | LMax of t * t (** universe levels *)
+  | LOmega (** level of the types quantifying over levels (this cannot be written by the user) *)
   | IndType of inductive_type * t list (** inductive type with its parameters *)
   | IndType_ind of inductive_type * t list
   | IndTerm of inductive_term * t list (* Constructors are always applied to arguments (use an eta-expansion if needed) *)
@@ -137,6 +139,9 @@ module Position = struct
     | None -> ""
 end
 
+(** The universe level [n]. *)
+let rec level n = if n = 0 then LZero else LSuc (level (n-1))
+
 let mk ?pos t =
   (match pos with Some pos -> Position.register t pos | None -> ());
   t
@@ -148,7 +153,10 @@ let rec map f t =
   | None ->
     let map = map f in
     match t with
-    | Type _ | Var _ | Var' _ | Opaque _ | Global _ | Hole _ | Meta _ | Import _ | I | I0 | I1 -> t
+    | Type l -> Type (map l)
+    | LSuc l -> LSuc (map l)
+    | LMax (l, m) -> LMax (map l, map m)
+    | Level | LZero | LOmega | Var _ | Var' _ | Opaque _ | Global _ | Hole _ | Meta _ | Import _ | I | I0 | I1 -> t
     | IndType (a, l) -> IndType (a, List.map map l)
     | IndType_ind (a, l) -> IndType_ind (a, List.map map l)
     | IndTerm (c, l) -> IndTerm (c, List.map map l)
@@ -189,7 +197,9 @@ module FV = struct
   let rec term t =
     let list l = List.fold_left (fun fv t -> union fv (term t)) empty l in
     match t with
-    | Type _ -> empty
+    | Type l | LSuc l -> term l
+    | LMax (l, m) -> union (term l) (term m)
+    | Level | LZero | LOmega -> empty
     | IndType (_, l) -> list l
     | IndType_ind (_, l) -> list l
     | IndTerm (_, l) -> list l
@@ -258,8 +268,15 @@ let rec to_string ?(vars=[]) ?(ren=[]) t =
   (* The domain of a non-dependent arrow. *)
   let domain a = match a with Pi _ | Arr _ -> "(" ^ to_string a ^ ")" | _ -> to_string a in
   match t with
-  | Type 0 -> "Type"
-  | Type n -> Printf.sprintf "Type %d" n
+  | Type LZero -> "Type"
+  | Type l -> Printf.sprintf "Type %s" (to_string l)
+  | Level -> "Level"
+  | LZero -> "0"
+  | LSuc l ->
+    let rec numeral k = function LZero -> Some k | LSuc l -> numeral (k+1) l | _ -> None in
+    (match numeral 1 l with Some n -> string_of_int n | None -> Printf.sprintf "(lsuc %s)" (to_string l))
+  | LMax (l, m) -> Printf.sprintf "(%s ⊔ %s)" (to_string l) (to_string m)
+  | LOmega -> "ω"
   | IndType (ind, []) -> string_of_inductive_type ind
   | IndType (ind, args) -> Printf.sprintf "(%s %s)" (string_of_inductive_type ind) (String.concat " " @@ List.map to_string args)
   | IndType_ind (ind, args) -> Printf.sprintf "%s_ind(%s)" (string_of_inductive_type ind) (String.concat "," @@ List.map to_string args)

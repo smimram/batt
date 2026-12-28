@@ -22,6 +22,9 @@ let deferred = ref 0
 let max_deferred = ref 0
 
 (** Number of tentative unifications which were undone. *)
+(** Number of equations between levels which were solved by defaulting. *)
+let level_defaults = ref 0
+
 let backtracks = ref 0
 
 (** Display the statistics. *)

@@ -1,0 +1,6 @@
+-- see test/levels.batt
+box ∷ {l : Level} → Type l → Type l
+box A = A
+u ∷ ⊤ ≡ ⊤ → ⊤
+u p = tt
+b = box (Σ (l : Level) . Type l)

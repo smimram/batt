@@ -1,0 +1,5 @@
+-- the universe of an equality can be determined after it
+q ∷ U ≡ U
+q = refl
+f ∷ ⊤
+f = let p : _ ≡ _ = q in tt

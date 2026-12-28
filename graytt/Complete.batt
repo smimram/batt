@@ -49,22 +49,22 @@ complete-restrₗ a b X g =
 -- internal completeness: X is local, as a type, against every thickened τ
 is-complete ∷ (X : U) → U
 is-complete X = (a ∷ list ℕ) (b ∷ list ℕ) →
-  is-equiv {grid a ⨂ grid b → X} {thick-free-equiv a b → X} (complete-restr a b X)
+  is-equiv {_} {_} {grid a ⨂ grid b → X} {thick-free-equiv a b → X} (complete-restr a b X)
 
 -- ♭-completeness (global locality): only the global maps out of the shapes are tested
 is-complete♭ ∷ (X ∷ U) → U
 is-complete♭ X = (a ∷ list ℕ) (b ∷ list ℕ) →
-  is-equiv {♭(grid a ⨂ grid b → X)} {♭(thick-free-equiv a b → X)} (complete-restr♭ a b X)
+  is-equiv {_} {_} {♭(grid a ⨂ grid b → X)} {♭(thick-free-equiv a b → X)} (complete-restr♭ a b X)
 
 -- oplax completeness: restriction of oplax maps out of the shapes is an equivalence
 is-completeᵣ ∷ (X : U) → U
 is-completeᵣ X = (a ∷ list ℕ) (b ∷ list ℕ) →
-  is-equiv {grid a ⨂ grid b →ᵣ X} {thick-free-equiv a b →ᵣ X} (complete-restrᵣ a b X)
+  is-equiv {_} {_} {grid a ⨂ grid b →ᵣ X} {thick-free-equiv a b →ᵣ X} (complete-restrᵣ a b X)
 
 -- lax completeness: restriction of lax maps out of the shapes is an equivalence
 is-completeₗ ∷ (X : U) → U
 is-completeₗ X = (a ∷ list ℕ) (b ∷ list ℕ) →
-  is-equiv {grid a ⨂ grid b →ₗ X} {thick-free-equiv a b →ₗ X} (complete-restrₗ a b X)
+  is-equiv {_} {_} {grid a ⨂ grid b →ₗ X} {thick-free-equiv a b →ₗ X} (complete-restrₗ a b X)
 
 --
 -- Arrow types of oplax-complete types are oplax-complete

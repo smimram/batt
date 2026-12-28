@@ -1,0 +1,10 @@
+-- see test/levels.batt
+f ∷ ℕ → Level
+f zero = lzero
+f (succ n) = lsuc rec
+T ∷ (n : ℕ) → Type (f n) → ⊤
+T n A = tt
+id ∷ {X : U} → X → X
+id x = x
+g ∷ (n : ℕ) (X : Type (f n)) → X → X
+g n X x = id x

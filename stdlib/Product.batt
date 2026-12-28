@@ -40,4 +40,4 @@ prod-path-join' {A} {B} {a} {c} (d0 , d1) p0 p1 = cong2 {A} {B} {A × B} pair p0
 prod-path-join'-eta ∷ {A B : U} {a : A} {c : B} (w : A × B) (D : (a , c) ≡{A × B} w) →
   prod-path-join' {A} {B} {a} {c} w (cong (fst {A} {B}) D) (cong (snd {A} {B}) D) ≡ D
 prod-path-join'-eta {A} {B} {a} {c} w D =
-  J {A × B} (a , c) (λ w' D' . prod-path-join' {A} {B} {a} {c} w' (cong (fst {A} {B}) D') (cong (snd {A} {B}) D') ≡ D') refl D
+  J {_} {_} {A × B} (a , c) (λ w' D' . prod-path-join' {A} {B} {a} {c} w' (cong (fst {A} {B}) D') (cong (snd {A} {B}) D') ≡ D') refl D

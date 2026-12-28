@@ -1,0 +1,3 @@
+-- see test/levels.batt
+f ∷ U → TYPE
+f A = A

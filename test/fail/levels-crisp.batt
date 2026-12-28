@@ -1,0 +1,3 @@
+-- see test/levels.batt
+d ∷ (l : Level) → Type l → Type l
+d l A = ♭ A

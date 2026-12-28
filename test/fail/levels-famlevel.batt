@@ -1,0 +1,3 @@
+-- see test/levels.batt
+g ∷ (F : ℕ → Level) (P : (n : ℕ) → Type (F n)) → U
+g F P = (n : ℕ) → P n

@@ -16,7 +16,8 @@ type level = int
 
 (** A value. *)
 type t =
-  | Type of int (** universe level *)
+  | Type of t (** universe of given level *)
+  | Level | LZero | LSuc of t | LMax of t * t | LOmega (** universe levels *)
   | IndType of inductive_type * t list
   | IndTerm of inductive_term * t list
   | IndType_ind of inductive_type * t list * spine
@@ -201,7 +202,12 @@ end
 
 (** Evaluate a term to a value. *)
 let rec eval (env:environment) : Term.t -> t = function
-  | Type n -> Type n
+  | Type l -> Type (eval env l)
+  | Level -> Level
+  | LZero -> LZero
+  | LSuc l -> LSuc (eval env l)
+  | LMax (l, m) -> level_max (eval env l) (eval env m)
+  | LOmega -> LOmega
   | IndType (a, l) -> IndType (a, List.map (eval env) l)
   | IndTerm (t,l) -> IndTerm (t, List.map (eval env) l)
   | IndType_ind (ind, args) -> IndType_ind (ind, List.map (eval env) args, [])
@@ -354,6 +360,15 @@ and unblock t =
   | J (r, l) -> elim (J (r, [])) l 1
   | _ -> None
 
+(** Maximum of two levels. Only simple laws are applied here, the other ones being handled during conversion (see [unify_level] in lang.ml). *)
+and level_max l m =
+  match force l, force m with
+  | LZero, _ -> m
+  | _, LZero -> l
+  | LOmega, _ | _, LOmega -> LOmega
+  | LSuc l, LSuc m -> LSuc (level_max l m)
+  | _ -> LMax (l, m)
+
 (** Join and meet of interval values. Only the laws for the constants are applied here, the other ones being handled during conversion (see [interval_le] in lang.ml). *)
 and interval_sup i j =
   match force i, force j with
@@ -375,7 +390,12 @@ and readback k v : Term.t =
   let spine l t = Term.app_spine t (List.map (readback k) l) in
   match force_meta v with
   | Def (g, l, _) -> spine l @@ Global (g.name, g.id)
-  | Type n -> Type n
+  | Type l -> Type (readback k l)
+  | Level -> Level
+  | LZero -> LZero
+  | LSuc l -> LSuc (readback k l)
+  | LMax (l, m) -> LMax (readback k l, readback k m)
+  | LOmega -> LOmega
   | IndType (ind, l) -> IndType (ind, List.map (readback k) l)
   | IndType_ind (ind, args, l) -> spine l @@ IndType_ind (ind, List.map (readback k) args)
   | IndTerm (t, l) -> IndTerm (t, List.map (readback k) l)

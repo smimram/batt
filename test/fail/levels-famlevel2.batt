@@ -1,0 +1,5 @@
+-- see test/levels.batt
+mk ∷ {l : Level} (A : Type l) → ⊤
+mk A = tt
+g ∷ (F : ℕ → Level) (P : (n : ℕ) → Type (F n)) → ⊤
+g F P = mk ((n : ℕ) → P n)

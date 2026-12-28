@@ -1,0 +1,5 @@
+-- see test/levels.batt
+grp ∷ (l : Level) → Type (lsuc l)
+grp l = Σ (A : Type l) . A
+g ∷ grp lzero
+g = (U , ⊤)

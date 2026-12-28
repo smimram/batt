@@ -244,11 +244,11 @@ row-sq {A} Ξ = (((λ i . Ξ (Simplex2.edge₀₁ i)) , refl) , ((λ i . Ξ (Sim
 
 -- induction on the boundaries of rows: it is enough to consider the ones given by their components
 private
-row-bdry-ind ∷ {A : U} (P : row-bdry A → TYPE) →
+row-bdry-ind ∷ {l : Level} {A : U} (P : row-bdry A → Type l) →
   ((a b e : A) (g : hom a b) (g' : hom b e) (c d f : A) (f1 : hom a c) (f2 : hom b d) (f3 : hom e f) (h : hom c d) (h' : hom d f) →
    P ((a , b , e , g , g') , (c , d , f , f1 , f2 , f3 , h , h'))) →
   (r : row-bdry A) → P r
-row-bdry-ind {A} P k (w , rest) =
+row-bdry-ind {l} {A} P k (w , rest) =
   let k1 : (w : pairs A) (rest : row-rest A w) → P (w , rest) = fun (a , w1) →
     let k2 : (w1 : pair-from A a) (rest : row-rest A (a , w1)) → P ((a , w1) , rest) = fun (b , w2) →
       let k3 : (w2 : Σ (e : A) . hom a b × hom b e) (rest : row-rest A (a , b , w2)) → P ((a , b , w2) , rest) = fun (e , w3) →
@@ -282,7 +282,7 @@ row-Q {A} P β σ β' τ E =
     (λ a b c d f1 f2 g h σ β' τ E .
       bdry-ind (λ β' . squares β' → (b , d , f2) ≡{Homs.total A} bdry-left β' → U)
         (λ a' b' c' d' f1' f2' g' h' τ E .
-          J-TYPE {Homs.total A} (b , d , f2)
+          J {_} {_} {Homs.total A} (b , d , f2)
             (λ t E . (g' : hom (Homs.src t) b') (h' : hom (Homs.tgt t) d') → squares (Homs.src t , b' , Homs.tgt t , d' , Homs.to-hom t , f2' , g' , h') → U)
             (λ g' h' τ . P ((a , b , b' , g , g') , (c , d , d' , f1 , f2 , f2' , h , h')) (σ , τ))
             E g' h' τ)
@@ -358,7 +358,7 @@ private
 fib-snd-path ∷ {S T : U} (e : S → T) {z : T} {a : S} (E : e a ≡ z) {w : fib e z} (P : (a , E) ≡{fib e z} w) →
   E ≡ trans (cong e (cong {fib e z} {S} (λ w . fst _ w) P)) (snd _ w)
 fib-snd-path {S} {T} e {z} {a} E {w} P =
-  J {fib e z} (a , E) (λ w P . E ≡ trans (cong e (cong {fib e z} {S} (λ w . fst _ w) P)) (snd _ w)) (sym (trans-refl-l E)) P
+  J {_} {_} {fib e z} (a , E) (λ w P . E ≡ trans (cong e (cong {fib e z} {S} (λ w . fst _ w) P)) (snd _ w)) (sym (trans-refl-l E)) P
 
 private
 emb-ind ∷ {S T : U} (e : S → T) (ee : is-equiv e) {a b : S} (R : e a ≡ e b → U) → ((Q : a ≡ b) → R (cong e Q)) → (E : e a ≡ e b) → R E
@@ -398,7 +398,7 @@ private
 upper-Q ∷ {A : U} (P : (γ : grid-bdry A) → grid-squares γ → U) (Ξ0 : simplex 2 →ᵣ arrᵣ A)
   (w : pairs A) → row-top (row-of Ξ0) ≡ w → (rest : row-rest A w) → row-squares (w , rest) → U
 upper-Q {A} P Ξ0 w Eb rest s =
-  J-TYPE (row-top (row-of Ξ0)) (λ w _ . (rest : row-rest A w) → row-squares (w , rest) → U)
+  J (row-top (row-of Ξ0)) (λ w _ . (rest : row-rest A w) → row-squares (w , rest) → U)
     (λ rest s . P (row-of Ξ0 , rest) (row-sq Ξ0 , s)) Eb rest s
 
 -- the same for the upper row given by Ξ1, glued along a path between the top of Ξ0 and the bottom of Ξ1

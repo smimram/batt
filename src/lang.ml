@@ -233,9 +233,12 @@ module Unification = struct
       problems : t IntMap.t; (** deferred problems, indexed by their order of creation *)
       candidates : IntSet.t; (** problems which might be solvable (other ones are stuck) *)
       size : int; (** number of problems *)
+      levels : t list; (** equations between universe levels which cannot be solved yet *)
     }
 
-  let state = ref { problems = IntMap.empty; candidates = IntSet.empty; size = 0 }
+  let empty = { problems = IntMap.empty; candidates = IntSet.empty; size = 0; levels = [] }
+
+  let state = ref empty
 
   (** Number of problems deferred so far, used to index them. *)
   let count = ref 0
@@ -263,9 +266,19 @@ module Unification = struct
   let defer pos k t u =
     let n = !count in
     incr count;
-    state := { problems = IntMap.add n (pos,k,t,u) !state.problems; candidates = IntSet.add n !state.candidates; size = !state.size + 1 };
+    state := { !state with problems = IntMap.add n (pos,k,t,u) !state.problems; candidates = IntSet.add n !state.candidates; size = !state.size + 1 };
     incr Stats.deferred;
     Stats.max_deferred := max !Stats.max_deferred !state.size
+
+  (** Defer an equation between levels: those are only considered again at the end of the declaration. *)
+  let defer_level pos k t u =
+    state := { !state with levels = (pos,k,t,u) :: !state.levels }
+
+  (** Remove the deferred equations between levels, and return them. *)
+  let pop_levels () =
+    let l = List.rev !state.levels in
+    state := { !state with levels = [] };
+    l
 
   (** Unsolved metavariable heading a value in weak head normal form. *)
   let head_meta : value -> V.meta option = function
@@ -322,7 +335,7 @@ module Unification = struct
     Option.map
       (fun n ->
          let pb = IntMap.find n !state.problems in
-         state := { problems = IntMap.remove n !state.problems; candidates = IntSet.remove n !state.candidates; size = !state.size - 1 };
+         state := { !state with problems = IntMap.remove n !state.problems; candidates = IntSet.remove n !state.candidates; size = !state.size - 1 };
          pb
       ) (find_solvable ())
 
@@ -345,12 +358,12 @@ module Unification = struct
   (** Start again with no deferred problems: returns the current ones, which should be given back to [resume]. *)
   let suspend () =
     let s = !state in
-    state := { problems = IntMap.empty; candidates = IntSet.empty; size = 0 };
+    state := empty;
     s
 
   (** Add back the deferred problems returned by [suspend]. *)
   let resume s =
-    state := { problems = IntMap.union (fun _ _ _ -> assert false) s.problems !state.problems; candidates = IntSet.union s.candidates !state.candidates; size = s.size + !state.size }
+    state := { problems = IntMap.union (fun _ _ _ -> assert false) s.problems !state.problems; candidates = IntSet.union s.candidates !state.candidates; size = s.size + !state.size; levels = s.levels @ !state.levels }
 end
 
 exception Unification
@@ -373,8 +386,50 @@ let error ?t fmt =
   in
   Printf.ksprintf (fun s -> failwith (pos ^ s)) fmt
 
-(** The level of a universe which is not known yet. *)
-let unknown_level = max_int
+(** Universe levels, in normal form. *)
+module Level = struct
+  (** The maximum of a constant and of neutral values (or metavariables) to which we add a constant. *)
+  type t = Omega | Max of int * (value * int) list
+
+  let rec normalize ?(n=0) v =
+    match V.force v with
+    | V.LZero -> Max (n, [])
+    | LSuc l -> normalize ~n:(n+1) l
+    | LMax (l, m) ->
+      (
+        match normalize ~n l, normalize ~n m with
+        | Max (c, l), Max (d, m) -> Max (max c d, l@m)
+        | _ -> Omega
+      )
+    | LOmega -> Omega
+    | v -> Max (n, [v, n])
+
+  let rec add n v = if n = 0 then v else add (n-1) (V.LSuc v)
+
+  let to_value = function
+    | Omega -> V.LOmega
+    | Max (c, l) ->
+      let c = if List.exists (fun (_, n) -> n >= c) l then 0 else c in
+      List.fold_left (fun l (v, n) -> V.level_max l (add n v)) (add c V.LZero) l
+
+  let is_meta (v, _) = match v with V.Meta _ -> true | _ -> false
+
+  (** Whether a value is known to be a level by looking at it. *)
+  let is_level v =
+    match V.force_meta v with
+    | LZero | LSuc _ | LMax _ | LOmega -> true
+    | Meta (m, _) -> V.force m.ty = V.Level
+    | _ -> false
+
+  (** Whether a level might depend on variable [k]. *)
+  let depends k v =
+    let rec aux v =
+      match normalize v with
+      | Omega -> false
+      | Max (_, l) -> List.exists (fun (v, _) -> match v with V.Var (x, s) -> x = k || List.exists aux s | Meta (_, s) | Opaque (_, s) -> List.exists aux s | _ -> true) l
+    in
+    aux v
+end
 
 (** Typing environments: the types of variables, given by their level. *)
 module Type_env = struct
@@ -393,50 +448,6 @@ module Type_env = struct
     | Some a -> a
     | None -> raise Unification
 end
-
-(** Level of the universe of a type (supposed to be well-typed), in a context of level [k], [tenv] being the types of its variables. Raises [Unification] when the level cannot be determined. *)
-let rec level k tenv v =
-  let universe a = match V.force a with V.Type n -> n | _ -> raise Unification in
-  (* Type of a value of given type applied to a spine. *)
-  let app =
-    List.fold_right
-      (fun u a ->
-         match V.force a with
-         | V.Pi (_, _, _, b) | Arr (_, _, b) -> V.capp b u
-         | Type _ as a -> a (* recursive call to a family of types, see below *)
-         | _ -> raise Unification)
-  in
-  match V.force_meta v with
-  | Def (g, l, u) -> (try universe (app l (Lazy.force g.ty)) with Unification -> level k tenv (Lazy.force u))
-  | Var (x, l) -> universe (app l (Type_env.find x tenv))
-  | Opaque ((`Postulate (_, n) | `Abstract (_, n)), l) -> universe (app l (V.Opaque.ty n))
-  | Type n -> n + 1
-  (* The level of a type defined by elimination is the maximum of those of its branches: there, the variable k is the recursive call, and k+1 stands for the other arguments. The latter is deliberately not given a type, so that we fail if the level depends on it. *)
-  | IndType_ind (i, t::ts, (_::_ as l)) ->
-    let l = List.tl (List.rev l) in
-    let n = level k tenv (V.apps t l) in
-    let x, r = V.var (k+1), V.var k in
-    let args = match i with `Nat -> [x; r] | `List -> [x; x; r] | _ -> [] in
-    List.fold_left (fun m t -> max m (level (k+2) (Type_env.add k (V.Type n) tenv) (V.apps t (args @ l)))) n ts
-  | IndType (_, l) -> List.fold_left (fun n a -> max n (level k tenv a)) 0 l
-  | I -> 0
-  | Flat a | Eq (a, _, _) -> level k tenv a
-  | Tens (a, b) -> max (level k tenv a) (level k tenv b)
-  | Pi (_, _, a, b) | Arr (_, a, b) | Sigma (a, b) ->
-    max (level k tenv a) (level (k+1) (Type_env.add k a tenv) (V.capp b (V.var k)))
-  | Meta (m, _) ->
-    let rec codomain a = match V.force a with V.Pi (_, _, _, b) | Arr (_, _, b) -> codomain (V.capp b (V.var 0)) | a -> universe a in
-    let n = codomain m.ty in
-    if n = unknown_level then raise Unification else n
-  | Hole _ -> 0
-  | _ -> raise Unification
-
-(** Check that a value of type [a], up to universe levels, really has this type. *)
-let rec check_level k tenv a v =
-  match V.force a with
-  | V.Type n when n <> unknown_level -> if level k tenv v > n then raise Unification
-  | Pi (_, _, a, b) | Arr (_, a, b) -> check_level (k+1) (Type_env.add k a tenv) (V.capp b (V.var k)) (V.app v (V.var k))
-  | _ -> ()
 
 (** Unify two values. *)
 let unify ~pos k (t:value) (u:value) =
@@ -529,7 +540,12 @@ let unify ~pos k (t:value) (u:value) =
           let a = rename r a in
           let b = rename (lift r) @@ V.capp b (V.var r.dom) in
           Sigma (x, a, b)
-        | Type n -> Type n
+        | Type l -> Type (rename r l)
+        | Level -> Level
+        | LZero -> LZero
+        | LSuc l -> LSuc (rename r l)
+        | LMax (l, m) -> LMax (rename r l, rename r m)
+        | LOmega -> raise Unification (* This is not a level the user can quantify on. *)
         | IndType (i, l) -> IndType (i, List.map (rename r) l)
         | IndTerm (t, l) -> IndTerm (t, List.map (rename r) l)
         | IndType_ind (i, t, l) -> spine l @@ IndType_ind (i, List.map (rename r) t)
@@ -593,6 +609,7 @@ let unify ~pos k (t:value) (u:value) =
   let rec unify ?(solve=true) k t u =
     let unfold = function V.Def (_, _, v) -> Lazy.force v | t -> t in
     match V.force_meta t, V.force_meta u with
+    | t, u when Level.is_level t || Level.is_level u -> unify_level ~solve k t u
     | (Def (g, l, _) as t), (Def (g', l', _) as u) when g.id = g'.id && List.length l = List.length l' ->
       let s = Unification.save () in
       (
@@ -612,7 +629,7 @@ let unify ~pos k (t:value) (u:value) =
     let unify = unify ~solve in
     (* Values which are not functions: eta-expansion fails for those (they can occur when unifying ill-typed values, e.g. arguments of a definition after a previous argument failed to unify). *)
     let not_function : V.t -> bool = function
-      | Type _ | IndType _ | IndTerm _ | Pi _ | Sigma _ | Pair _ | Arr _ | Tens _ | TensPair _ | Flat _ | Flatten _ | Eq _ | Refl _ | RecordType _ | Record _ | I | I0 | I1 | Iv _ | Iw _ -> true
+      | Type _ | Level | LZero | LSuc _ | LMax _ | LOmega | IndType _ | IndTerm _ | Pi _ | Sigma _ | Pair _ | Arr _ | Tens _ | TensPair _ | Flat _ | Flatten _ | Eq _ | Refl _ | RecordType _ | Record _ | I | I0 | I1 | Iv _ | Iw _ -> true
       | _ -> false
     in
     let spine k l l' =
@@ -626,8 +643,8 @@ let unify ~pos k (t:value) (u:value) =
         try unify_whnf ~solve:false k t u
         with Unification when Unification.blocked t || Unification.blocked u -> Unification.defer pos k t u
       )
-    | Type l, Type l' ->
-      if l <> l' then raise Unification
+    | Type l, Type l' -> unify_level ~solve k l l'
+    | Level, Level -> ()
     | IndType (i, l), IndType (i', l') ->
       if i <> i' then raise Unification;
       spine k l l'
@@ -730,6 +747,42 @@ let unify ~pos k (t:value) (u:value) =
     | t, u ->
       if !Common.show_debug then debug "CLASH %s VS %s \n%!" (V.to_string k t) (V.to_string k u);
       raise Unification
+  (* Unify universe levels. *)
+  and unify_level ~solve k t u =
+    let equal a b = try unify ~solve:false k a b; true with Unification -> false in
+    match Level.normalize t, Level.normalize u with
+    | Omega, Omega -> ()
+    | Omega, _ | _, Omega -> raise Unification
+    | Max (c, l), Max (c', l') ->
+      let le (c, l) (c', l') =
+        (c <= c' || List.exists (fun (_, n) -> c <= n) l')
+        && List.for_all (fun (v, n) -> List.exists (fun (v', n') -> n <= n' && atom_equal ~equal v v') l') l
+      in
+      if not (le (c, l) (c', l') && le (c', l') (c, l)) then
+        (
+          if not solve || not (List.exists Level.is_meta l || List.exists Level.is_meta l') then raise Unification;
+          (* Solve ?m + n = max (c, l). *)
+          let solve_atom (m : V.meta) s n (c, l) =
+            let occurs (v, _) = match v with V.Meta (m', _) -> m'.id = m.id | _ -> false in
+            if List.exists occurs l || Unification.flex_spine s then Unification.defer_level pos k t u
+            else if List.exists (fun a -> snd a < n && not (Level.is_meta a)) l || (l = [] && c < n) then raise Unification
+            else if List.exists (fun (_, i) -> i < n) l then Unification.defer_level pos k t u
+            else solve_meta k m s (Level.to_value (Max (max 0 (c-n), List.map (fun (v, i) -> v, i-n) l)))
+          in
+          match (c, l), (c', l') with
+          | (c, [V.Meta (m, s), n]), b when c <= n -> solve_atom m s n b
+          | b, (c, [V.Meta (m, s), n]) when c <= n -> solve_atom m s n b
+          (* A maximum is zero when all its members are. *)
+          | (0, []), (0, l) | (0, l), (0, []) ->
+            List.iter (function (V.Meta (m, s), 0) when not (Unification.flex_spine s) -> if m.value = None then solve_meta k m s LZero | (V.Meta _, 0) -> Unification.defer_level pos k t u | _ -> raise Unification) l
+          | _ -> Unification.defer_level pos k t u
+        )
+  (* Atoms of levels are neutral values: calling [unify] on metavariables would loop. *)
+  and atom_equal ~equal v v' =
+    match v, v' with
+    | V.Meta (m, s), V.Meta (m', s') -> m.id = m'.id && List.length s = List.length s' && List.for_all2 equal s s'
+    | Meta _, _ | _, Meta _ -> false
+    | _ -> equal v v'
   (* Whether [t] is below [u] in the free distributive lattice on atoms (values which are not lattice operations), which are compared up to conversion. *)
   and interval_le k t u =
     let equal a b = try unify ~solve:false k a b; true with Unification -> false in
@@ -781,6 +834,48 @@ let unify k env t a b =
   try unify ~pos:(T.Position.find_opt t) k a b
   with Unification -> error ~t "term has type %s but %s expected" (string_of_value k env a) (string_of_value k env b)
 
+(** Level of the universe of a type (supposed to be well-typed), in a context of level [k], [tenv] being the types of its variables. Raises [Unification] when the level cannot be determined. *)
+let rec level k tenv v : value =
+  let universe a = match V.force a with V.Type l -> l | _ -> raise Unification in
+  (* Type of a value of given type applied to a spine. *)
+  let app =
+    List.fold_right
+      (fun u a ->
+         match V.force a with
+         | V.Pi (_, _, _, b) | Arr (_, _, b) -> V.capp b u
+         | Type _ as a -> a (* recursive call to a family of types, see below *)
+         | _ -> raise Unification)
+  in
+  match V.force_meta v with
+  | Def (g, l, u) -> (try universe (app l (Lazy.force g.ty)) with Unification -> level k tenv (Lazy.force u))
+  | Var (x, l) -> universe (app l (Type_env.find x tenv))
+  | Opaque ((`Postulate (_, n) | `Abstract (_, n)), l) -> universe (app l (V.Opaque.ty n))
+  | Type l -> LSuc l
+  (* All the branches of a type defined by elimination should have the same level: there, the variable k is the recursive call, and k+1 stands for the other arguments. The latter is deliberately not given a type, so that we fail if the level depends on it. *)
+  | IndType_ind (i, t::ts, (_::_ as l)) ->
+    let l = List.tl (List.rev l) in
+    let n = level k tenv (V.apps t l) in
+    let x, r = V.var (k+1), V.var k in
+    let args = match i with `Nat -> [x; r] | `List -> [x; x; r] | _ -> [] in
+    List.iter (fun t -> unify_base ~pos:None (k+2) (level (k+2) (Type_env.add k (V.Type n) tenv) (V.apps t (args @ l))) n) ts;
+    n
+  | IndType (`List, [a]) -> level k tenv a
+  | IndType _ | I | Level -> LZero
+  | Flat a | Eq (a, _, _) -> level k tenv a
+  | Tens (a, b) -> V.level_max (level k tenv a) (level k tenv b)
+  | Pi (_, _, a, b) | Arr (_, a, b) | Sigma (a, b) ->
+    let lb = level (k+1) (Type_env.add k a tenv) (V.capp b (V.var k)) in
+    if Level.depends k lb then raise Unification;
+    V.level_max (level k tenv a) lb
+  | _ -> raise Unification
+
+(** Check that a value of type [a], up to universe levels, really has this type. *)
+let rec check_level ~pos k tenv a v =
+  match V.force a with
+  | V.Type l -> unify_base ~pos k (level k tenv v) l
+  | Pi (_, _, a, b) | Arr (_, a, b) -> check_level ~pos (k+1) (Type_env.add k a tenv) (V.capp b (V.var k)) (V.app v (V.var k))
+  | _ -> ()
+
 (** Metavariables created during elaboration, most recent first, along with a function checking the universe levels of their solution (which raises [Unification] when those are too large): those should all be solved in the end. When an elaboration is discarded (some terms are elaborated twice), this should be set back to its previous value, because the metavariables of the discarded elaboration might never be solved. *)
 let metas = ref ([] : (V.meta * (value -> unit)) list)
 
@@ -789,6 +884,7 @@ let check_metas terms =
   let visited = Hashtbl.create 100 in
   let unsolved = ref [] in
   (* We have to look into solutions, because they might contain metavariables which are not registered: those created by pruning, or those of a discarded elaboration (whose type is used afterward). [pos] is the position of the registered metavariable. *)
+  let is_level (m:V.meta) = V.force m.ty = V.Level in
   let rec check pos (m:V.meta) =
     if not (Hashtbl.mem visited m.id) then
       (
@@ -796,6 +892,7 @@ let check_metas terms =
         let pos = if m.pos <> None then m.pos else pos in
         match m.value with
         | Some v -> check_term pos (V.readback 0 v)
+        | None when is_level m -> ()
         | None -> unsolved := Printf.sprintf "- %s: %s" (Pos.opt_to_string pos) (V.Meta.to_string m) :: !unsolved
       )
   and check_term pos = function
@@ -806,13 +903,32 @@ let check_metas terms =
   List.iter (fun (m, _) -> check None m) metas;
   List.iter (check_term None) terms;
   if !unsolved <> [] then failwith @@ "unsolved metavariables:\n" ^ String.concat "\n" (List.rev !unsolved);
-  (* The levels can only be computed when everything is solved. We do not have to consider the metavariables which are not registered: those created by pruning are part of the solutions of other ones, and those of discarded elaborations do not occur in terms. *)
-  List.iter
-    (fun ((m:V.meta), check_level) ->
-       let v = Option.get m.value in
-       try check_level v
-       with Unification -> failwith @@ Printf.sprintf "%s: the universe of %s is too large or cannot be determined" (Pos.opt_to_string m.pos) (V.to_string 0 v)
-    ) metas
+  let error (m:V.meta) = failwith @@ Printf.sprintf "%s: the universe of %s is not the expected one or cannot be determined" (Pos.opt_to_string m.pos) (V.to_string 0 (Option.get m.value)) in
+  (* The levels can only be computed when everything (excepting levels) is solved. We do not have to consider the metavariables which are not registered: those created by pruning are part of the solutions of other ones, and those of discarded elaborations do not occur in terms. *)
+  List.iter (fun ((m:V.meta), check_level) -> if not (is_level m) then try check_level (Option.get m.value) with Unification -> error m) metas;
+  (* Solve the remaining equations between levels, as long as we progress. *)
+  let level_error (pos,k,t,u) = failwith @@ Printf.sprintf "%s: universe level %s expected to be %s" (Pos.opt_to_string pos) (V.to_string k t) (V.to_string k u) in
+  let rec solve () =
+    let trail = !Unification.trail in
+    let l = Unification.pop_levels () in
+    List.iter (fun (pos,k,t,u) -> try unify_base ~pos k t u with Unification -> level_error (pos,k,t,u)) l;
+    if !Unification.trail != trail then solve ()
+  in
+  solve ();
+  (* The remaining levels are not determined: take the lowest ones. *)
+  let set_zero (m:V.meta) n = if m.value = None then Unification.set m (T.abss (List.init n (fun i -> "x" ^ string_of_int i)) T.LZero) in
+  let rec default n = function
+    | T.App (t, _, u) -> default (n+1) t; default 0 u
+    | T.Meta (`Generated id) ->
+      let m = V.Meta.get id in
+      if m.value = None && is_level m then set_zero m n
+    | t -> T.iter (default 0) t
+  in
+  List.iter (fun (_,k,t,u) -> incr Stats.level_defaults; default 0 (V.readback k t); default 0 (V.readback k u)) !Unification.state.levels;
+  solve ();
+  List.iter (fun ((m:V.meta), _) -> match m.value with Some v -> default 0 (V.readback 0 v) | None -> ()) metas;
+  List.iter (default 0) terms;
+  List.iter level_error (Unification.pop_levels ())
 
 (** Make sure that there are no unification problems or unsolved metavariables left, neither registered nor in the given terms. This is called for each declaration before creating the corresponding constant, so that constants never contain unsolved metavariables: otherwise, those could be solved with the constant itself, from which we could prove ⊥ (see test/fail/meta-scope*.batt). *)
 let finalize terms =
@@ -822,11 +938,18 @@ let finalize terms =
 
 (** Generate a fresh metavariable in the context [ctx]: it may only depend on the variables available
     in this context (e.g. only on crisp variables in a crisp context, such as the one of an implicit
-    crisp argument {A ∷ U}, see test/fail/crisp-implicit.batt). By default, it is a type in an unknown universe. *)
-let fresh_meta ~ctx ?pos ?(ty=V.Type unknown_level) env =
+    crisp argument {A ∷ U}, see test/fail/crisp-implicit.batt). By default, it is a type, in a universe whose level is also a metavariable. *)
+let rec fresh_meta ~ctx ?pos ?ty env =
   (* Variables are looked up by entry, so that a variable is not mistaken for another one with the
      same name. *)
-  let available i = Context.assoc_opt (Env.entry_of_index env i) ctx <> None in
+  let ty = match ty with Some ty -> ty | None -> V.Type (V.eval env @@ fresh_meta ~ctx ?pos ~ty:V.Level env) in
+  let is_level = V.force ty = V.Level in
+  let available i =
+    match Context.assoc_opt (Env.entry_of_index env i) ctx with
+    (* Levels are only supposed to depend on levels: this avoids having the level of the codomain of a function type depend on its argument. *)
+    | Some a -> not is_level || V.force a = V.Level
+    | None -> false
+  in
   (* We only keep variables, each one once, so that the metavariable is applied to a pattern: the
      values of let-bound names which are not variables (e.g. applications f x) are expressed in
      terms of the variables, and let-bound aliases of variables would repeat them. Variables which
@@ -843,9 +966,22 @@ let fresh_meta ~ctx ?pos ?(ty=V.Type unknown_level) env =
   let vars = aux [] 0 env in
   let m = V.Meta.fresh ?pos ty in
   (* The level only has to be larger than the one of all the variables in env, which are at most as many as its entries. *)
-  let check_level v = check_level (List.length env) (Type_env.of_context env ctx) ty (V.apps v (List.map (V.eval env) vars)) in
+  let check_level v = check_level ~pos (List.length env) (Type_env.of_context env ctx) ty (V.apps v (List.map (V.eval env) vars)) in
   metas := (m, check_level) :: !metas;
   T.apps (T.Meta (`Generated m.id)) vars
+
+let fresh_level ~ctx ?pos env = V.eval env @@ fresh_meta ~ctx ?pos ~ty:V.Level env
+
+(** Level of a function type, where the level [lb] of the codomain is given in the context extended with the argument (of level [k]). When it depends on it, the type is not in a universe of finite level. *)
+let level_pi ~ctx ?pos k env la lb =
+  let lb =
+    if not (Level.depends k lb) then lb else
+      let s = Unification.save () in
+      let l = fresh_level ~ctx ?pos env in
+      try unify_base ~pos (k+1) l lb; l
+      with Unification -> Unification.restore s; V.LOmega
+  in
+  V.level_max la lb
 
 (** Toplevel environment and context, which contain the builtins. *)
 let toplevel =
@@ -862,10 +998,15 @@ let toplevel =
     V.Origin.current := "";
     if !Common.builtins then
       (
-        let type0 = V.Type 0 in
+        let type_ n = V.eval [] (Type (T.level n)) in
+        let type0 = type_ 0 in
         (* add "Type" type1 type0; *)
         (* add "U" type1 type0; *)
-        add "TYPE" (V.Type 2) (V.Type 1);
+        add "TYPE" (type_ 2) (type_ 1);
+        add "Level" type0 V.Level;
+        add "lzero" V.Level V.LZero;
+        add "lsuc" (V.eval [] @@ Pi (Explicit, Normal, "_", Level, Level)) (V.eval [] @@ Abs (Explicit, "l", LSuc (Var "l")));
+        add "lmax" (V.eval [] @@ Pi (Explicit, Normal, "_", Level, Pi (Explicit, Normal, "_", Level, Level))) (V.eval [] @@ T.abss ["l"; "m"] (LMax (Var "l", Var "m")));
         let empty = V.IndType (`Empty, []) in
         add "empty" type0 empty;
         let unit = V.IndType (`Unit, []) in
@@ -878,10 +1019,10 @@ let toplevel =
         add "succ" (V.Pi (Explicit, Normal, IndType (`Nat, []), ("_", IndType (`Nat, []), []))) (V.eval [] @@ Abs (Explicit, "n", IndTerm (`Succ, [Var "n"])));
         (* Lists. *)
         let list a = T.IndType (`List, [a]) in
-        add "list" (V.eval [] @@ Pi (Explicit, Normal, "_", Type 0, Type 0)) (V.eval [] @@ Abs (Explicit, "A", list (Var "A")));
+        add "list" (V.eval [] @@ Pi (Implicit, Normal, "l", Level, Pi (Explicit, Normal, "_", Type (Var "l"), Type (Var "l")))) (V.eval [] @@ Abs (Implicit, "l", Abs (Explicit, "A", list (Var "A"))));
         add "cons"
-          (V.eval [] @@ Pi (Implicit, Normal, "A", Type 0, Pi (Explicit, Normal, "_", Var "A", Pi (Explicit, Normal, "_", list (Var "A"), list (Var "A")))))
-          (V.eval [] @@ Abs (Implicit, "A", T.abss ["x"; "l"] (IndTerm (`Cons, [Var "x"; Var "l"]))));
+          (V.eval [] @@ Pi (Implicit, Normal, "l", Level, Pi (Implicit, Normal, "A", Type (Var "l"), Pi (Explicit, Normal, "_", Var "A", Pi (Explicit, Normal, "_", list (Var "A"), list (Var "A"))))))
+          (V.eval [] @@ T.abss ["l"; "A"; "x"; "l"] (IndTerm (`Cons, [Var "x"; Var "l"])));
       );
     V.Origin.current := current;
     !env, !ctx
@@ -1171,8 +1312,8 @@ let rec check k env ctx (t:term) (a:value) : term =
   | Arr _, Type m
   | Tens _, Type m
   | Flat _, Type m ->
-    let t, level = check_type k env ctx t in
-    if level > m then error ~t:t0 "universe level %d but at most %d expected" level m;
+    let t, l = check_type k env ctx t in
+    (try unify_base ~pos k l m with Unification -> error ~t:t0 "universe level %s but %s expected" (string_of_value k env l) (string_of_value k env m));
     t
   | Hole pos, a ->
     important "\nHOLE %s : %s IN\n%s\n%!" (Pos.to_string pos) (string_of_value k env a) (Context.to_string ~multiline:true ~crisp:false ~vars:(names k env) k ctx);
@@ -1184,7 +1325,6 @@ let rec check k env ctx (t:term) (a:value) : term =
     let t, a' = infer k env ctx t in
     (
       match V.force a', V.force a with
-      | Type n, Type m when n <= m -> t  (* cumulativity *)
       | Pi (Implicit, _, _, _), (Pi (Explicit, _, _, _) | Arr _) ->
         let pos = T.Position.find_opt t in
         (* The elaboration of t is discarded. *)
@@ -1196,7 +1336,7 @@ let rec check k env ctx (t:term) (a:value) : term =
     )
 
 (** Check that a term is a type; returns the elaborated term and its universe level. *)
-and check_type k env ctx a : term * int =
+and check_type k env ctx a : term * value =
   if !Common.show_debug then debug "CHECK TYPE %s\n%!" (string_of_term env a);
   (*
   match a with
@@ -1209,7 +1349,10 @@ and check_type k env ctx a : term * int =
   let a, b = infer k env ctx a in
   match V.force b with
   | Type l -> a, l
-  | _ -> unify k env a b (Type 0); a, 0
+  | _ ->
+    let l = fresh_level ~ctx ?pos:(T.Position.find_opt a) env in
+    unify k env a b (Type l);
+    a, l
 (* error ~t:a "%s has type %s by type expected" (T.to_string a) (V.to_string k b) *)
 
 (** Infer the type of a term. *)
@@ -1220,11 +1363,16 @@ and infer k env ctx (t:term) : term * value =
   (* let cenv, benv = ctx in *)
   let (t : term), (a : value) =
   match t with
-  | Type n -> Type n, Type (n + 1)
+  | Type l ->
+    let l = check k env ctx l Level in
+    Type l, Type (LSuc (V.eval env l))
+  | Level -> Level, Type LZero
+  | LZero -> LZero, Level
+  | LSuc l -> LSuc (check k env ctx l Level), Level
   | IndType (`List, [a]) ->
     let a, l = check_type k env ctx a in
     IndType (`List, [a]), Type l
-  | IndType (ind, []) -> IndType (ind, []), Type 0
+  | IndType (ind, []) -> IndType (ind, []), Type LZero
   | IndType _ -> error ~t "inductive type applied to the wrong number of arguments"
   | IndTerm (`Unit, []) -> IndTerm (`Unit, []), IndType (`Unit, [])
   | IndTerm (`Bool b, []) -> IndTerm (`Bool b, []), IndType (`Bool, [])
@@ -1240,7 +1388,8 @@ and infer k env ctx (t:term) : term * value =
     let l = check k env ctx l (IndType (`List, [a])) in
     IndTerm (`Cons, [x; l]), IndType (`List, [a])
   | IndTerm _ -> error ~t "constructor applied to the wrong number of arguments"
-  | Pi (i, Crisp, x, a, b) ->
+  | Pi (i, Crisp, x, a, b)  ->
+    let level_pi = level_pi ~ctx ?pos:(T.Position.find_opt t0) k env in
     let a, la = check_type k env (Context.crisp ctx) a in
     let xv = V.var k in
     let k = k+1 in
@@ -1248,8 +1397,9 @@ and infer k env ctx (t:term) : term * value =
     let env = (x,xv)::env in
     let ctx = Context.ext_crisp ctx env x av in
     let b, lb = check_type k env ctx b in
-    Pi (i, Crisp, x, a, b), Type (max la lb)
-  | Pi (i, Normal, x, a, b) ->
+    Pi (i, Crisp, x, a, b), Type (level_pi la lb)
+  | Pi (i, Normal, x, a, b)  ->
+    let level_pi = level_pi ~ctx ?pos:(T.Position.find_opt t0) k env in
     let a, la = check_type k env ctx a in
     let xv = V.var k in
     let k = k+1 in
@@ -1257,8 +1407,9 @@ and infer k env ctx (t:term) : term * value =
     let env = (x,xv)::env in
     let ctx = Context.ext ctx env x av in
     let b, lb = check_type k env ctx b in
-    Pi (i, Normal, x, a, b), Type (max la lb)
-  | Sigma (x, a, b) ->
+    Pi (i, Normal, x, a, b), Type (level_pi la lb)
+  | Sigma (x, a, b)  ->
+    let level_pi = level_pi ~ctx ?pos:(T.Position.find_opt t0) k env in
     let a, la = check_type k env ctx a in
     let xv = V.var k in
     let k = k+1 in
@@ -1266,12 +1417,13 @@ and infer k env ctx (t:term) : term * value =
     let env = (x,xv)::env in
     let ctx = Context.ext ctx env x av in
     let b, lb = check_type k env ctx b in
-    Sigma (x, a, b), Type (max la lb)
+    Sigma (x, a, b), Type (level_pi la lb)
   | Tens (a, b) ->
     let a, la = check_type k env (Context.crisp ctx) a in
     let b, lb = check_type k env (Context.crisp ctx) b in
-    Tens (a, b), Type (max la lb)
-  | Arr (s, x, a, b) ->
+    Tens (a, b), Type (V.level_max la lb)
+  | Arr (s, x, a, b)  ->
+    let level_pi = level_pi ~ctx ?pos:(T.Position.find_opt t0) k env in
     let a, la = check_type k env (Context.crisp ctx) a in
     let av = V.eval env a in
     let xv = V.var k in
@@ -1280,7 +1432,7 @@ and infer k env ctx (t:term) : term * value =
     let ctx = if !Common.crisp_arr_target then Context.crisp ctx else ctx in
     let ctx = Context.ext_tens ctx s env x av in
     let b, lb = check_type k env ctx b in
-    Arr (s, x, a, b), Type (max la lb)
+    Arr (s, x, a, b), Type (level_pi la lb)
   | Flat a ->
     let a, la = check_type k env (Context.crisp ctx) a in
     Flat a, Type la
@@ -1296,9 +1448,11 @@ and infer k env ctx (t:term) : term * value =
     let l =
       try level k (Type_env.of_context env ctx) av
       with Unification ->
-        (* The level is not known yet: we suppose that the type is in U, which is checked by [finalize]. *)
-        unify k env t0 (V.eval env @@ fresh_meta ~ctx ?pos:(T.Position.find_opt t0) ~ty:(V.Type 0) env) av;
-        0
+        (* The level is not known yet: it will be determined by [finalize]. *)
+        let pos = T.Position.find_opt t0 in
+        let l = fresh_level ~ctx ?pos env in
+        unify k env t0 (V.eval env @@ fresh_meta ~ctx ?pos ~ty:(V.Type l) env) av;
+        l
     in
     Eq (a, t, u), Type l
   | App (t, icit, u) ->
@@ -1381,7 +1535,7 @@ and infer k env ctx (t:term) : term * value =
       | None -> error ~t:t0 "no field %s in %s" x (string_of_value k env a);
     in
     RecordField (t, x), a
-  | I -> I, Type 0
+  | I -> I, Type LZero
   | I0 -> I0, I
   | I1 -> I1, I
   | Iv (i, j) ->

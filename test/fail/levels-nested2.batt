@@ -1,0 +1,7 @@
+-- see test/levels.batt
+k ∷ {A B : U} → (A → B) → ⊤
+k f = tt
+i ∷ U → U
+i A = A
+t ∷ ⊤
+t = k i
