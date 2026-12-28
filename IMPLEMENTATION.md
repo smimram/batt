@@ -1,11 +1,9 @@
-# Implementation notes
-
 Notes for people working on the code of BATT. The language itself is described in
 [doc/language.md](doc/language.md).
 
-## Type theory
+# Type theory
 
-### Crisp variables
+## Crisp variables
 
 A context (`Context.t`) has two parts: a list of crisp variables, declared with
 `∷`, and a bunch (`Bunch.t`) of normal ones, declared with `:`. A term is _crisp_
@@ -71,7 +69,7 @@ arguments of metavariables, which is why they all have to be crisp.
 
 See also the [corresponding invariants](#declarations-and-crispness).
 
-### Bunched contexts
+## Bunched contexts
 
 The normal variables of a context form a tree (`Bunch.t`), whose leaves are
 declarations and whose nodes are either cartesian, `Γ , Δ` (`Prod`), or tensors,
@@ -146,7 +144,7 @@ function is checked again in its part of the context. The time needed to check
 `f a₁ … aₙ`, where `f` is a lax function with `n` arguments, is thus exponential in
 `n`: the number of calls to `unify` doubles with each argument.
 
-### Metavariables and unification
+## Metavariables and unification
 
 A metavariable stands for a term which has to be found by the type checker. It
 comes from a `_`, from an implicit argument, or from a type which is not given
@@ -244,7 +242,7 @@ displayed in the final statistics.
 
 See also the [corresponding invariants](#metavariables-and-unification-1).
 
-### Universes
+## Universes
 
 There is a hierarchy of universes `Type n`, with `Type n : Type (n+1)`. In the
 syntax, `U` and `Type` are `Type 0`, and `TYPE` is a builtin which unfolds to
@@ -305,7 +303,7 @@ There are two situations where a type is commonly left implicit:
 
 See also the [corresponding invariant](#metavariables-and-unification-1).
 
-## Invariants
+# Invariants
 
 Properties which the code relies on, and has to preserve. For each one, we give
 the place where it is enforced, the reason why it is needed, and the tests which
@@ -316,7 +314,7 @@ in `test/fail/` have to be rejected). Places are given by function names, in
 When adding an invariant, please also add a test for it. The ones which are known
 not to be fully satisfied are marked with ⚠.
 
-### Declarations and crispness
+## Declarations and crispness
 
 - **Toplevel declarations are crisp**, whether they are declared with `:` or `∷`.
   More generally, a declaration is crisp when the context contains no non-crisp
@@ -350,7 +348,7 @@ not to be fully satisfied are marked with ⚠.
     the type in the same context as the body.
   - _Tests:_ [fail/crisp-field-type](test/fail/crisp-field-type.batt).
 
-### Variables and contexts
+## Variables and contexts
 
 - **Scoping is decided by the environment only**. Contexts record variables by
   their _entry_ (their position in `env`, counted from the oldest one) and never
@@ -377,7 +375,7 @@ not to be fully satisfied are marked with ⚠.
     and entries, `V.readback` converts levels to indices.
   - _Tests:_ none specifically.
 
-### Terms and values
+## Terms and values
 
 - **Elaborated terms contain no preterm constructions**: `Import`, `RecordDecls`,
   ``Meta (`Fresh _)`` and `Opaque None` only occur in the input of `check` and
@@ -406,7 +404,7 @@ not to be fully satisfied are marked with ⚠.
     loaded from its cache (`Cache.load`).
   - _Tests:_ [cache/let-record](test/cache/let-record.batt).
 
-### Metavariables and unification
+## Metavariables and unification
 
 - **`unify` is only called on values of the same type**. In particular, the
   arguments of stuck eliminators, whose motives might differ, are compared
@@ -502,7 +500,7 @@ not to be fully satisfied are marked with ⚠.
     [fail/eta-stuck-eliminator-hole](test/fail/eta-stuck-eliminator-hole.batt),
     [fail/eta-stuck-eliminator-sigma](test/fail/eta-stuck-eliminator-sigma.batt).
 
-### Records and modules
+## Records and modules
 
 - **Private fields are in the value of a record but not in its type**, since later
   fields might refer to them.
