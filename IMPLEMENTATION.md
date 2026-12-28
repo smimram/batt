@@ -515,6 +515,16 @@ not to be fully satisfied are marked with ⚠.
     [fail/private-open](test/fail/private-open.batt),
     [fail/record-private](test/fail/record-private.batt).
 
+- **The type of a record only contains the last declaration of each field**. In
+  particular, a field shadowed by a private one is not accessible anymore.
+  - _Where:_ `check_decls`.
+  - _Why:_ projections compute to the last field with the given name (`V.app`).
+    Otherwise, a field could get the type of another one, from which we could prove
+    `⊥`.
+  - _Tests:_ [record-shadow](test/record-shadow.batt),
+    [fail/record-private-shadow](test/fail/record-private-shadow.batt),
+    [fail/private-shadow](test/fail/private-shadow.batt).
+
 - **`open` does not create constants**: the opened fields are aliases, and the
   ones already bound to the same value are not declared again.
   - _Where:_ the `Open` case of `check_decls`, `V.same_head`.

@@ -1,0 +1,27 @@
+-- Fields can be shadowed: projections give the last one, with its type, see #74.
+r = record
+  x : ℕ
+  x = 3
+  -- refers to the first x
+  y : ℕ
+  y = succ x
+  x : bool
+  x = true
+end
+
+x-last : r.x ≡{bool} true
+x-last = refl
+
+y-first : r.y ≡ 4
+y-first = refl
+
+-- a private field can be shadowed by a public one
+s = record
+  private x : ℕ
+  x = 3
+  x : bool
+  x = true
+end
+
+s-last : s.x ≡{bool} true
+s-last = refl

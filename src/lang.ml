@@ -1471,7 +1471,9 @@ and check_decls k env ctx (decls:T.decls) =
       ctx := Context.ext ~crispness:c !ctx !env x a;
       (* Private declarations are kept in the record (later fields might refer to them) but not in its type, so that they cannot be accessed. *)
       (* Shadowed fields are removed from the type: they cannot be accessed anyway, and otherwise modules re-exporting opened modules accumulate them (and [open] declares each of them again). *)
-      if not (List.mem T.Private q) then ty := (x,q,a) :: List.filter (fun (y,_,_) -> y <> x) !ty
+      (* This also applies when the new declaration is private: the value of the field is the last one, which might not have the type of the shadowed one (see test/fail/record-private-shadow.batt). *)
+      ty := List.filter (fun (y,_,_) -> y <> x) !ty;
+      if not (List.mem T.Private q) then ty := (x,q,a) :: !ty
     | Open t ->
       let t0 = t in
       let t, a = infer k !env !ctx t in
