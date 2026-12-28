@@ -164,11 +164,68 @@ end
 (** A bunched context. *)
 type bunch = Bunch.t
 
+module IntMap = Map.Make(Int)
+module IntSet = Set.Make(Int)
+
+(** Scopes record the type of variables, given by their level, and how they are bound with respect to the older ones. Contrarily to contexts, variables are never removed from those (e.g. when checking a crisp term, or when splitting the context), so that they are suitable for computing with values, in which we can find any variable. *)
+module Scope = struct
+  (** The way a non-crisp variable [x] is bound with respect to an older one [z]. *)
+  type relation =
+    | Cartesian (** z , x *)
+    | Tensor of T.side (** a tensor, the side being the one of [x]: x ⊗ z for [Left], and z ⊗ x for [Right] *)
+    | Unrelated (** they are not in the same context *)
+
+  type binding =
+    {
+      ty : V.ty; (** the type, when it is known *)
+      crisp : bool; (** whether the variable is crisp *)
+      relation : V.level -> relation; (** relation with the older variables (only relevant for non-crisp variables) *)
+    }
+
+  type t =
+    {
+      vars : binding IntMap.t;
+      visible : IntSet.t Lazy.t; (** non-crisp variables of the current context *)
+    }
+
+  let empty = { vars = IntMap.empty; visible = Lazy.from_val IntSet.empty }
+
+  let find x sc = IntMap.find_opt x sc.vars
+
+  let add_crisp x ty sc =
+    { sc with vars = IntMap.add x { ty; crisp = true; relation = fun _ -> Unrelated } sc.vars }
+
+  (** Add a non-crisp variable [x]. Its relation with the variables of the context is [relation], excepting for those in [except]. *)
+  let add ?(relation=Cartesian) ?(except=[]) x ty sc =
+    let visible = sc.visible in
+    let relation z =
+      match List.assoc_opt z except with
+      | Some r -> r
+      | None -> if IntSet.mem z (Lazy.force visible) then relation else Unrelated
+    in
+    { vars = IntMap.add x { ty; crisp = false; relation } sc.vars; visible = lazy (IntSet.add x (Lazy.force visible)) }
+
+  let add_binder (c : V.crispness) x ty sc =
+    match c with
+    | Crisp -> add_crisp x ty sc
+    | Normal -> add x ty sc
+
+  (** Relation between two distinct variables, the first one being considered as the older one. *)
+  let relation sc z x =
+    let find z x = match find x sc with Some b -> b.relation z | None -> Unrelated in
+    if z < x then find z x else
+      match find x z with
+      | Tensor Left -> Tensor Right
+      | Tensor Right -> Tensor Left
+      | r -> r
+end
+
 (** Contexts. *)
 module Context = struct
-  type t = crisp * bunch
+  (** A context consists of crisp variables, a bunch of non-crisp ones, and the variables in scope (including those which are not available anymore). *)
+  type t = crisp * bunch * Scope.binding IntMap.t
 
-  let to_string ?(multiline=false) ?(crisp=true) ?vars k (cenv,benv) =
+  let to_string ?(multiline=false) ?(crisp=true) ?vars k (cenv,benv,_) =
     let cenv = if crisp then cenv else [] in
     if multiline then
       let benv = Bunch.to_string ?vars k benv in
@@ -178,21 +235,54 @@ module Context = struct
       let benv = Bunch.to_string ?vars k benv in
       Printf.sprintf "%s / %s" cenv benv
 
-  let empty : t = [],Bunch.Empty
+  let empty : t = [],Bunch.Empty,IntMap.empty
+
+  (** Scope for conversion, given the environment. *)
+  let scope (env:Env.t) ((_,benv,vars):t) : Scope.t =
+    let visible = lazy (
+      Entries.fold (fun e s -> match Env.value env e with V.Var (x, []) -> IntSet.add x s | _ -> s) (Bunch.dom benv) IntSet.empty
+    ) in
+    { vars; visible }
+
+  (** Add the most recent variable of [env] to the scope using [add]. We do nothing for the names which are not new variables, i.e. those which are bound by a [let] or a declaration. *)
+  let bind add (env:Env.t) a (ctx:t) =
+    let _, _, vars = ctx in
+    match env with
+    | (_, V.Var (x, []))::env when not (IntMap.mem x vars) -> (add x (Some (Lazy.from_val a)) (scope env ctx) : Scope.t).vars
+    | _ -> vars
 
   (** Extend a context with a variable [x], given the environment [env] extended with it (it is recorded by its entry in [env]). *)
-  let ext ((cenv,benv):t) env x a : t = cenv, Bunch.ext benv (Env.last env) x a
+  let ext ((cenv,benv,_) as ctx:t) env x a : t = cenv, Bunch.ext benv (Env.last env) x a, bind Scope.add env a ctx
 
-  let ext_tens ((cenv,benv):t) s env x a = cenv, Bunch.ext_tens benv s (Env.last env) x a
+  let ext_tens ((cenv,benv,_) as ctx:t) s env x a : t = cenv, Bunch.ext_tens benv s (Env.last env) x a, bind (Scope.add ~relation:(Tensor s)) env a ctx
 
-  let ext_crisp ((cenv,benv):t) env x a : t = ((x,Env.last env,a)::cenv), benv
+  let ext_crisp ((cenv,benv,_) as ctx:t) env x a : t = ((x,Env.last env,a)::cenv), benv, bind Scope.add_crisp env a ctx
+
+  (** Extend a context with two variables [x] and [y], which are the two last ones of [env], [y] having given relation with [x]. They are added in a tensor when the side is specified, and in a product otherwise. *)
+  let ext_pair ((cenv,benv,_) as ctx:t) ?side env x a y b (relation:Scope.relation) : t =
+    let dx = Bunch.Decl (x, Env.lastn env 1, a) in
+    let dy = Bunch.Decl (y, Env.last env, b) in
+    let p = match relation with Tensor _ -> Bunch.Tens (dx, dy) | _ -> Bunch.Prod (dx, dy) in
+    let benv = match side with Some side -> Bunch.tens ~side benv p | None -> Bunch.Prod (benv, p) in
+    let older = match side with Some side -> Scope.Tensor side | None -> Cartesian in
+    let vars =
+      match env with
+      | (_, V.Var (y, []))::(_, V.Var (x, []))::env ->
+        let ty a = Some (Lazy.from_val a) in
+        (Scope.add ~relation:older ~except:[x, relation] y (ty b) @@ Scope.add ~relation:older x (ty a) @@ scope env ctx).vars
+      | _ -> assert false
+    in
+    cenv, benv, vars
+
+  (** The bunch of non-crisp variables. *)
+  let bunch ((_,benv,_):t) = benv
 
   let ext ctx ?(crispness=(Normal:V.crispness)) env x a =
     match crispness with
     | Normal -> ext ctx env x a
     | Crisp -> ext_crisp ctx env x a
 
-  let crisp ((cenv,_):t) : t = cenv,Bunch.Empty
+  let crisp ((cenv,_,vars):t) : t = cenv,Bunch.Empty,vars
 
   let crisp ?(crispness=(Crisp:V.crispness)) ctx =
     match crispness with
@@ -200,17 +290,17 @@ module Context = struct
     | Normal -> ctx
 
   (** Type of a variable, given by its entry. *)
-  let assoc_opt e ((cenv,benv):t) =
+  let assoc_opt e ((cenv,benv,_):t) =
     match Bunch.assoc_opt e benv with
     | Some a -> Some a
     | None -> List.find_map (fun (_,e',a) -> if e = e' then Some a else None) cenv
 
   (** Split a context so that the left part contains the variables of [fvl] and the right one those of [fvr] (given by name, and looked up in the environment [env]). *)
-  let split ?t ?vars ~env k fvl fvr ((cenv,benv):t) =
+  let split ?t ?vars ~env k fvl fvr ((cenv,benv,scope):t) : t * t =
     let entries fv = T.FV.fold (fun x s -> match Env.find_opt env x with Some e -> Entries.add e s | None -> s) fv Entries.empty in
     let name = Env.name env in
     let l, r = Bunch.split ?t ?vars ~name k (entries fvl) (entries fvr) cenv benv in
-    (cenv,l),(cenv,r)
+    (cenv,l,scope),(cenv,r,scope)
 end
 
 (** A context. *)
@@ -222,10 +312,16 @@ module Unification = struct
   let trail = ref ([] : V.meta list)
 
   (** A unification problem. *)
-  type t = Pos.t option * int * value * value
-
-  module IntMap = Map.Make(Int)
-  module IntSet = Set.Make(Int)
+  type t =
+    {
+      pos : Pos.t option;
+      k : int; (** level *)
+      scope : Scope.t; (** variables in scope *)
+      ty : V.ty; (** common type of the values, when it is known *)
+      wait : V.meta option; (** a metavariable which has to be solved before considering the problem *)
+      t : value;
+      u : value;
+    }
 
   (** The deferred problems. There are often thousands of those, which are stuck because of unsolved metavariables, and we look for a solvable one after each unification: in order to avoid checking all of them each time, we only check the candidates, which are the problems that were not found stuck yet or that were stuck because of a metavariable which has been solved since. *)
   type state =
@@ -260,10 +356,10 @@ module Unification = struct
   let deferred () = List.map snd @@ IntMap.bindings !state.problems
 
   (** Defer a unification problem. *)
-  let defer pos k t u =
+  let defer ?wait pos k scope ty t u =
     let n = !count in
     incr count;
-    state := { problems = IntMap.add n (pos,k,t,u) !state.problems; candidates = IntSet.add n !state.candidates; size = !state.size + 1 };
+    state := { problems = IntMap.add n { pos; k; scope; ty; wait; t; u } !state.problems; candidates = IntSet.add n !state.candidates; size = !state.size + 1 };
     incr Stats.deferred;
     Stats.max_deferred := max !Stats.max_deferred !state.size
 
@@ -274,8 +370,8 @@ module Unification = struct
 
   (** Metavariable blocking an eliminator (e.g. [?A] in [fst (?A x)]), for a value in weak head normal form. *)
   let blocking : value -> V.meta option = function
-    | Pair_ind (_, l) | Tens_ind (_, l) | Flat_ind (_, l) | IndType_ind (_, _, l) -> (match List.rev l with Meta (m, _) :: _ -> Some m | _ -> None)
-    | J (_, l) -> (match List.rev l with _ :: Meta (m, _) :: _ -> Some m | _ -> None)
+    | Pair_ind (_, _, l) | Tens_ind (_, _, l) | Flat_ind (_, _, l) | IndType_ind (_, _, _, l) -> (match List.rev l with Meta (m, _) :: _ -> Some m | _ -> None)
+    | J (_, _, l) -> (match List.rev l with _ :: Meta (m, _) :: _ -> Some m | _ -> None)
     | _ -> None
 
   (** Whether a metavariable spine contains an unsolved metavariable, which prevents it from being a pattern for now. *)
@@ -287,8 +383,11 @@ module Unification = struct
     Option.is_some (blocking (V.force t))
 
   (** Metavariables preventing a problem from being solved now, if any: the weak head normal forms, and thus the solvability, of the problem cannot change before one of those is solved. Those are the head metavariables and the ones in their spines, as well as the ones blocking eliminators. *)
-  let blockers ((_,_,t,u) : t) =
+  let blockers { wait; t; u; _ } =
     let elim v = Option.to_list (blocking v) in
+    match wait with
+    | Some m when m.value = None -> Some [m]
+    | _ ->
     match V.force t, V.force u with
     | Meta (m, _), Meta (m', _) -> if m.id = m'.id then None else Some [m; m']
     | Meta (m, s), v | v, Meta (m, s) -> if flex_spine s then Some (m :: List.filter_map (fun t -> head_meta (V.force t)) s @ elim v) else None
@@ -355,8 +454,6 @@ end
 
 exception Unification
 
-module IntMap = Map.Make(Int)
-
 (** Partial renaming of variables. *)
 type partial_renaming =
   {
@@ -373,73 +470,187 @@ let error ?t fmt =
   in
   Printf.ksprintf (fun s -> failwith (pos ^ s)) fmt
 
-(** Typing environments: the types of variables, given by their level. We use those instead of contexts in order to compute with values: variables are given by their level in values, whereas contexts record types by entry (the two differ because declarations and [let]s extend the environment without incrementing the level), and the bunched structure of contexts is irrelevant here. *)
-module Type_env = struct
-  type t = V.level -> value
+(** Raised when we have to wait for a metavariable to be solved. *)
+exception Blocked of V.meta
 
-  (** Type of a variable. Raises [Unification] when it is not known. *)
-  let find x (tenv : t) = tenv x
+(** Weak head normal form of a type, if it is known. *)
+let view (ty:V.ty) =
+  match ty with
+  | None -> None
+  | Some a -> (try Some (V.force (Lazy.force a)) with Unification -> None)
 
-  (** Add a variable of level [k] and type [a]. *)
-  let add k a (tenv : t) : t = fun x -> if x = k then a else tenv x
+(** A type which is computed on demand, and is not known when the computation raises [Unification]. *)
+let delay f : V.ty = Some (lazy (f ()))
 
-  (** Types of the variables available in a context. *)
-  let of_context env ctx : t = fun x ->
-    let ty i (_, v) = if V.force v = V.var x then Context.assoc_opt (Env.entry_of_index env i) ctx else None in
-    match Seq.find_map Fun.id (Seq.mapi ty (List.to_seq env)) with
-    | Some a -> a
-    | None -> raise Unification
-end
+(** Component of a type [ty] given by the function [f] (which can fail by raising [Unification]). *)
+let component ty f : V.ty =
+  delay (fun () -> match view ty with Some a -> f a | None -> raise Unification)
 
-(** Level of the universe of a type (supposed to be well-typed), in a context of level [k], [tenv] being the types of its variables. Raises [Unification] when the level cannot be determined. *)
-let rec level k tenv v : Level.t =
-  let universe a = match V.force a with V.Type n -> n | _ -> raise Unification in
-  (* Type of a value of given type applied to a spine. *)
-  let app =
-    List.fold_right
-      (fun u a ->
-         match V.force a with
-         | V.Pi (_, _, _, b) | Arr (_, _, b) -> V.capp b u
-         | _ -> raise Unification)
+(** The type of types. Conversion does not take universe levels in account. *)
+let universe : V.ty = Some (Lazy.from_val (V.Type Level.unknown))
+
+(** Level of the universe of a type, which is a value of level [k] in given scope. Raises [Unification] when the level cannot be determined. *)
+let rec level k (sc:Scope.t) v : Level.t =
+  (* Level of an element of a type applied to a spine. *)
+  let app ty l =
+    let a =
+      List.fold_right
+        (fun u a ->
+           match V.force a with
+           | V.Pi (_, _, _, b) | Arr (_, _, b) -> V.capp b u
+           | _ -> raise Unification) l ty
+    in
+    match V.force a with V.Type n -> n | _ -> raise Unification
   in
+  let app_ty (ty:V.ty) l = match ty with Some a -> app (Lazy.force a) l | None -> raise Unification in
   match V.force_meta v with
-  | Def (g, l, u) -> (try universe (app l (Lazy.force g.ty)) with Unification -> level k tenv (Lazy.force u))
-  | Var (x, l) -> universe (app l (Type_env.find x tenv))
-  | Opaque ((`Postulate (_, n) | `Abstract (_, n)), l) -> universe (app l (V.Opaque.ty n))
+  | Def (g, l, _) -> app (Lazy.force g.ty) l
+  | Var (x, l) -> (match Scope.find x sc with Some b -> app_ty b.ty l | None -> raise Unification)
+  | Opaque ((`Postulate (_, n) | `Abstract (_, n)), l) -> app (V.Opaque.ty n) l
+  | IndType_ind (_, _, ty, l) | Pair_ind (_, ty, l) | Tens_ind (_, ty, l) | Flat_ind (_, ty, l) | J (_, ty, l) -> app_ty ty l
   | Type n -> Level.succ n
-  (* The level of a type defined by elimination is the maximum of those of its branches: there, the variable k is the recursive call, and k+1 stands for the other arguments. The latter is deliberately not given a type, so that we fail if the level depends on it. For the same reason, we fail if the recursive call is applied: its level might depend on the arguments, which are not necessarily those in l (see test/fail/meta-universe-rec-app.batt). *)
-  | IndType_ind (i, t::ts, (_::_ as l)) ->
-    let l = List.tl (List.rev l) in
-    let n = level k tenv (V.apps t l) in
-    let x, r = V.var (k+1), V.var k in
-    let args = match i with `Nat -> [x; r] | `List -> [x; x; r] | _ -> [] in
-    List.fold_left (fun m t -> Level.max m (level (k+2) (Type_env.add k (V.Type n) tenv) (V.apps t (args @ l)))) n ts
-  | IndType (_, l) -> List.fold_left (fun n a -> Level.max n (level k tenv a)) Level.zero l
+  | IndType (_, l) -> List.fold_left (fun n a -> Level.max n (level k sc a)) Level.zero l
   | I -> Level.zero
-  | Flat a | Eq (a, _, _) -> level k tenv a
-  | Tens (a, b) -> Level.max (level k tenv a) (level k tenv b)
+  | Flat a | Eq (a, _, _) -> level k sc a
+  | Tens (a, b) -> Level.max (level k sc a) (level k sc b)
   | Pi (_, _, a, b) | Arr (_, a, b) | Sigma (a, b) ->
-    Level.max (level k tenv a) (level (k+1) (Type_env.add k a tenv) (V.capp b (V.var k)))
+    Level.max (level k sc a) (level (k+1) (Scope.add k (Some (Lazy.from_val a)) sc) (V.capp b (V.var k)))
   | Meta (m, _) ->
-    let rec codomain a = match V.force a with V.Pi (_, _, _, b) | Arr (_, _, b) -> codomain (V.capp b (V.var 0)) | a -> universe a in
-    let n = codomain m.ty in
-    if n = Level.unknown then raise Unification else n
+    let rec codomain a =
+      match V.force a with
+      | V.Pi (_, _, _, b) | Arr (_, _, b) -> codomain (V.capp b (V.var 0))
+      | Type n when n <> Level.unknown -> n
+      | _ -> raise Unification
+    in
+    codomain m.ty
   | Hole _ -> Level.zero
   | _ -> raise Unification
 
 (** Check that a value of type [a], up to universe levels, really has this type. *)
-let rec check_level k tenv a v =
+let rec check_level k sc a v =
   match V.force a with
-  | V.Type n when n <> Level.unknown -> if not (Level.leq (level k tenv v) n) then raise Unification
-  | Pi (_, _, a, b) | Arr (_, a, b) -> check_level (k+1) (Type_env.add k a tenv) (V.capp b (V.var k)) (V.app v (V.var k))
+  | V.Type n when n <> Level.unknown -> if not (Level.leq (level k sc v) n) then raise Unification
+  | Pi (_, _, a, b) | Arr (_, a, b) -> check_level (k+1) (Scope.add k (Some (Lazy.from_val a)) sc) (V.capp b (V.var k)) (V.app v (V.var k))
   | _ -> ()
 
-(** Unify two values. *)
-let unify ~pos k (t:value) (u:value) =
+(** The way the arguments of a metavariable are bound in its type. *)
+module Arguments = struct
+  type argument =
+    | Variable of V.level (** a variable of the context where the metavariable was created *)
+    | Extra of int (** an argument of the metavariable once applied to the variables of the context, given by its index *)
+
+  type t =
+    {
+      scope : Scope.t; (** scope where the metavariable was created *)
+      arguments : argument list; (** first arguments *)
+      extra : int; (** the arguments which come after [arguments] are [Extra extra], [Extra (extra+1)], etc. *)
+    }
+
+  module Metas = Ephemeron.K1.Make(struct type t = V.meta let equal = (==) let hash (m:V.meta) = m.id end)
+
+  (** Arguments of the metavariables. They are forgotten along with the metavariable. *)
+  let metas : t Metas.t = Metas.create 1000
+
+  let find m =
+    match Metas.find_opt metas m with
+    | Some args -> args
+    | None -> assert false (* all the metavariables have to be registered *)
+
+  (** Register a metavariable created in given scope and applied to given variables. *)
+  let register (m:V.meta) scope vars =
+    Metas.replace metas m { scope; arguments = List.map (fun x -> Variable x) vars; extra = 0 }
+
+  (** The [n] first arguments. *)
+  let get args n =
+    let l = List.length args.arguments in
+    List.init n (fun i -> if i < l then List.nth args.arguments i else Extra (args.extra + i - l))
+
+  (** Register a metavariable obtained from another one by only keeping some of its arguments. *)
+  let register_pruned (m:V.meta) (m':V.meta) keep =
+    let args = find m in
+    let n = List.length keep in
+    let arguments = List.filter_map (fun (a, b) -> if b then Some a else None) (List.combine (get args n) keep) in
+    let extra = args.extra + max 0 (n - List.length args.arguments) in
+    Metas.replace metas m' { args with arguments; extra }
+
+  (** Raise [Blocked] if a value is a metavariable, or is blocked by one. *)
+  let check_blocked a =
+    match a with
+    | V.Meta (m, _) -> raise (Blocked m)
+    | a -> Option.iter (fun m -> raise (Blocked m)) (Unification.blocking a)
+
+  (** Crispness, relation with the older arguments and type of an extra argument, given its index and the type of the metavariable. *)
+  let binder e ty =
+    let rec aux i a =
+      match V.force a with
+      | V.Pi (_, c, a, b) -> if i = e then c = Crisp, Scope.Cartesian, a else aux (i+1) (V.capp b (V.var (max_int - 1 - i)))
+      | Arr (s, a, b) -> if i = e then false, Scope.Tensor s, a else aux (i+1) (V.capp b (V.var (max_int - 1 - i)))
+      | a -> check_blocked a; raise Unification
+    in
+    aux 0 ty
+
+  (** In order to solve [m x1 ... xn = t] by the abstraction of [t] over the variables, those have to be bound in the type of [m] in a way which is at least as permissive as in the equation, whose scope is [sc]. We only have to consider the arguments which are used in [t], which are given by their position. Raises [Unification] when this is not the case, and [Blocked] when we do not know yet. *)
+  let check (m:V.meta) vars sc used =
+    let args = find m in
+    let vars = Array.of_list vars in
+    let bound = Array.of_list @@ get args (Array.length vars) in
+    (* Whether this is the variable for which the metavariable was created. *)
+    let same i =
+      match bound.(i) with
+      | Extra _ -> false
+      | Variable x ->
+        x = vars.(i) &&
+        match Scope.find x args.scope, Scope.find x sc with
+        | Some b, Some b' -> b == b'
+        | _ -> false
+    in
+    if not (List.for_all same used) then
+      let expected =
+        List.map
+          (fun i ->
+             match bound.(i) with
+             | Extra e -> let c, r, a = binder e m.ty in i, (c, r, Some (Lazy.from_val a))
+             | Variable x ->
+               match Scope.find x args.scope with
+               | Some b -> i, (b.crisp, Unrelated, b.ty)
+               | None -> raise Unification
+          ) used
+      in
+      let relation i j =
+        match bound.(i), bound.(j) with
+        | Variable x, Variable y -> Scope.relation args.scope x y
+        | _ -> let _, r, _ = List.assoc j expected in r
+      in
+      List.iter
+        (fun (j, (crisp, _, ty)) ->
+           if not (same j) then
+             (
+               let actual = match Scope.find vars.(j) sc with Some b -> b | None -> raise Unification in
+               if actual.crisp && not crisp then raise Unification;
+               (* By cumulativity, the types can only differ by the level of a universe. *)
+               match view ty, view actual.ty with
+               | Some (V.Type m), Some (V.Type n) -> if not (Level.leq m n) then raise Unification
+               | Some (Type _), Some a | Some a, Some (Type _) -> check_blocked a; raise Unification
+               | Some _, Some _ -> ()
+               | _ -> raise Unification
+             );
+           if not crisp then
+             List.iter
+               (fun (i, (crisp, _, _)) ->
+                  if i < j && not crisp && not (same i && same j) then
+                    match Scope.relation sc vars.(i) vars.(j) with
+                    | Cartesian -> ()
+                    | r -> if r <> relation i j then raise Unification
+               ) expected
+        ) expected
+end
+
+(** Unify two values of given type. *)
+let unify ~pos k (sc:Scope.t) (ty:V.ty) (t:value) (u:value) =
   incr Stats.unifications;
   if !Common.show_debug then debug "UNIFY %s WITH %s\n%!" (V.to_string k t) (V.to_string k u);
   (* Make sure that metavariable m applied to spine s equals t. *)
-  let solve_meta k m s t =
+  let solve_meta k sc m s t =
     if !Common.show_debug then debug "SOLVE %s =? %s\n" (V.to_string k (Meta (m, s))) (V.to_string k t);
     (* Construct the initial renaming. Note that we number variables x0, x1, etc so that the furthest variable is x0: this is to avoid having to shift all indices when lifting. *)
     let r =
@@ -472,6 +683,15 @@ let unify ~pos k (t:value) (u:value) =
         (* The variable at level y in the codomain. *)
         let var y = T.Var' (r.cod - y - 1) in
         let spine l (t:term) = T.app_spine t (List.map (rename r) l) in
+        (* Eliminators are annotated by their type, which is dropped when it cannot be renamed. *)
+        let elim ty l t =
+          spine l @@
+          match ty with
+          | None -> t
+          | Some a ->
+            let s = Unification.save () in
+            try T.Ann (t, rename r (Lazy.force a)) with Unification -> Unification.restore s; t
+        in
         match V.force_meta t with
         | Def (g, l, v) ->
           (* Definitions are closed and thus kept folded, unless their arguments cannot be renamed, in which case we try again with the unfolding. NOTE: we do not perform the occurs check in the body of the definition, which cannot contain unsolved metavariables (see [finalize]). *)
@@ -504,6 +724,7 @@ let unify ~pos k (t:value) (u:value) =
               if List.for_all Fun.id keep then raise Unification;
               let n = List.length l in
               let m'' = V.Meta.fresh ?pos:m'.pos m'.ty in
+              Arguments.register_pruned m' m'' (List.rev keep);
               let args = List.rev @@ List.filter_map Fun.id @@ List.mapi (fun p b -> if b then Some (T.Var' p) else None) keep in
               let body = T.apps (T.Meta (`Generated m''.id)) args in
               if !Common.show_debug then debug "PRUNE %s\n" (V.Meta.to_string m');
@@ -528,29 +749,29 @@ let unify ~pos k (t:value) (u:value) =
         | Type n -> Type n
         | IndType (i, l) -> IndType (i, List.map (rename r) l)
         | IndTerm (t, l) -> IndTerm (t, List.map (rename r) l)
-        | IndType_ind (i, t, l) -> spine l @@ IndType_ind (i, List.map (rename r) t)
+        | IndType_ind (i, t, ty, l) -> elim ty l @@ IndType_ind (i, List.map (rename r) t)
         | Pair (t, u) -> Pair (rename r t, rename r u)
-        | Pair_ind ((x,y,_,_) as t, l) ->
+        | Pair_ind ((x,y,_,_) as t, ty, l) ->
           let k = r.dom in
           let t = V.capp2 t (V.var k) (V.var (k+1)) in
           let t = rename (lift (lift r)) t in
-          spine l @@ Pair_ind (x, y, t)
+          elim ty l @@ Pair_ind (x, y, t)
         | Tens (a,b) -> Tens (rename r a, rename r b)
         | TensPair (t, u) -> TensPair (rename r t, rename r u)
-        | Tens_ind ((x,y,_,_) as t, l) ->
+        | Tens_ind ((x,y,_,_) as t, ty, l) ->
           let k = r.dom in
           let t = V.capp2 t (V.var k) (V.var (k+1)) in
           let t = rename (lift (lift r)) t in
-          spine l @@ Tens_ind (x, y, t)
+          elim ty l @@ Tens_ind (x, y, t)
         | Eq(a,t,u) -> Eq (rename r a, rename r t, rename r u)
         | Refl t -> Refl (rename r t)
-        | J (t, l) -> spine l @@ J (rename r t)
+        | J (t, ty, l) -> elim ty l @@ J (rename r t)
         | Flat a -> Flat (rename r a)
         | Flatten t -> Flatten (rename r t)
-        | Flat_ind ((x,_,_) as t, l) ->
+        | Flat_ind ((x,_,_) as t, ty, l) ->
           let t = V.capp t (V.var r.dom) in
           let t = rename (lift r) t in
-          spine l @@ Flat_ind (x, t)
+          elim ty l @@ Flat_ind (x, t)
         | Hole (pos, l) -> spine l @@ Hole pos
         | Var (x, l) ->
           (* x is a level in the domain and y a level in the codomain. *)
@@ -577,158 +798,303 @@ let unify ~pos k (t:value) (u:value) =
       rename r t
     in
     let t = rename m r t in
-    let t =
-      (* TODO: correctly handle side... *)
-      T.abss (List.init r.cod (fun i -> "x" ^ string_of_int i)) t
-    in
-    Unification.set m t
+    (* Make sure that the solution is well-typed. *)
+    (
+      let vars = List.rev_map (fun t -> match V.force t with V.Var (x, []) -> x | _ -> assert false) s in
+      let used = List.map (fun i -> r.cod - 1 - i) @@ T.Indices.elements @@ T.indices t in
+      Arguments.check m vars sc used
+    );
+    Unification.set m @@ T.abss (List.init r.cod (fun i -> "x" ^ string_of_int i)) t
   in
-  (* We only unify values which have the same type, up to the level of universes, so that the solutions of metavariables are well-typed, excepting that their universe might be too large: this is checked afterward by [check_metas]. This is not the case for the arguments of stuck eliminators, whose motives might differ: those are compared without solving metavariables ([solve] is false).
+  (* Extend a scope with the argument of a function of type [ty], which is a variable of level [k]. Also returns the type of the function applied to this argument. When the type is not known, we make the most pessimistic assumption about the variable: metavariables cannot be solved with it. *)
+  let binder k sc ty =
+    match view ty with
+    | Some (V.Pi (_, c, a, b)) -> Scope.add_binder c k (Some (Lazy.from_val a)) sc, delay (fun () -> V.capp b (V.var k))
+    | Some (Arr (s, a, b)) -> Scope.add ~relation:(Tensor s) k (Some (Lazy.from_val a)) sc, delay (fun () -> V.capp b (V.var k))
+    | _ -> Scope.add_crisp k None sc, None
+  in
+  (* Same as above for a function whose argument is a pair or a pure tensor. *)
+  let binder2 k sc ty =
+    let x, y = k, k+1 in
+    let components a =
+      match V.force a with
+      | V.Sigma (a, b) -> a, V.capp b (V.var x), Scope.Cartesian, V.Pair (V.var x, V.var y)
+      | Tens (a, b) -> a, b, Tensor Right, TensPair (V.var x, V.var y)
+      | _ -> raise Unification
+    in
+    let add ?relation a b r sc =
+      let ty a = Some (Lazy.from_val a) in
+      Scope.add ?relation ~except:[x, r] y (ty b) @@ Scope.add ?relation x (ty a) sc
+    in
+    match view ty with
+    | Some (V.Pi (_, c, a, c')) ->
+      let a, b, r, p = components a in
+      let sc =
+        match c with
+        | Normal -> add a b r sc
+        | Crisp -> Scope.add_crisp y (Some (Lazy.from_val b)) @@ Scope.add_crisp x (Some (Lazy.from_val a)) sc
+      in
+      sc, delay (fun () -> V.capp c' p)
+    | Some (Arr (s, a, c')) ->
+      let a, b, r, p = components a in
+      add ~relation:(Tensor s) a b r sc, delay (fun () -> V.capp c' p)
+    | _ -> Scope.add_crisp y None @@ Scope.add_crisp x None sc, None
+  in
+  (* Types of the branches of the eliminator of an inductive type. *)
+  let branches (i:V.inductive_type) ty : V.ty list =
+    let domain = function V.Pi (_, c, a, b) -> c, a, b | Arr (_, a, b) -> Normal, a, b | _ -> raise Unification in
+    let case v = component ty (fun a -> let _, _, b = domain a in V.capp b v) in
+    (* Type of the step of an induction. The induction hypothesis might not be crisp even when the argument is (see [ih_crispness]), but it is safe to suppose so. *)
+    let step f = component ty (fun a -> let c, a, b = domain a in f c a b) in
+    match i with
+    | `Empty -> []
+    | `Unit -> [case (IndTerm (`Unit, []))]
+    | `Bool -> [case (IndTerm (`Bool false, [])); case (IndTerm (`Bool true, []))]
+    | `Nat ->
+      [
+        case (IndTerm (`Zero, []));
+        step (fun c _ b ->
+            V.eval ["C", V.Abs b] @@
+            T.Pi (Explicit, c, "n", IndType (`Nat, []), T.Pi (Explicit, c, "_", T.app (Var "C") (Var "n"), T.app (Var "C") (IndTerm (`Succ, [Var "n"])))))
+      ]
+    | `List ->
+      [
+        case (IndTerm (`Nil, []));
+        step (fun c a b ->
+            let a = match V.force a with IndType (`List, [a]) -> a | _ -> raise Unification in
+            V.eval ["C", V.Abs b; "A", a] @@
+            T.Pi (Explicit, c, "x", Var "A",
+                  T.Pi (Explicit, c, "l", IndType (`List, [Var "A"]),
+                        T.Pi (Explicit, c, "_", T.app (Var "C") (Var "l"), T.app (Var "C") (IndTerm (`Cons, [Var "x"; Var "l"]))))))
+      ]
+  in
+  (* We only unify values which have the same type (up to the level of universes), given by [ty], under the assumption that the problems which are deferred have a solution. In some situations, this type is not known: it is only used in order to know how variables are bound and to apply some of the η-rules.
+
+     The types of stuck eliminators are recorded in values, so that we can check whether they have the same type before unifying their arguments. When this is not the case, they might still be convertible: they are compared without solving metavariables ([solve] is false).
 
      Definitions are unfolded lazily. When the same definition occurs on both sides, we try to unify the arguments before unfolding it: this avoids costly unfoldings, and metavariables could often not be solved anymore if the definition unfolds to a stuck eliminator. NOTE: the definition might not be injective, in which case the solution might not be the most general one. *)
-  let rec unify ?(solve=true) k t u =
+  let rec unify ?(solve=true) k sc (ty:V.ty) t u =
     let unfold = function V.Def (_, _, v) -> Lazy.force v | t -> t in
     match V.force_meta t, V.force_meta u with
+    | t, u when t == u -> ()
     | (Def (g, l, _) as t), (Def (g', l', _) as u) when g.id = g'.id && List.length l = List.length l' ->
       let s = Unification.save () in
       (
-        try List.iter2 (unify ~solve k) l l'
-        with Unification -> Unification.restore s; unify ~solve k (unfold t) (unfold u)
+        try spine ~solve k sc (Some g.ty) l l'
+        with Unification -> Unification.restore s; unify ~solve k sc ty (unfold t) (unfold u)
       )
     (* Metavariables are solved with folded definitions. *)
-    | (Meta _ as t), u | t, (Meta _ as u) -> unify_whnf ~solve k t u
+    | (Meta _ as t), u | t, (Meta _ as u) -> unify_whnf ~solve k sc ty t u
     (* Unfold the most recent definition first, since it might unfold to the other one. *)
     | (Def (g, _, _) as t), (Def (g', _, _) as u) ->
-      if g.id > g'.id then unify ~solve k (unfold t) u else unify ~solve k t (unfold u)
-    | (Def _ as t), u -> unify ~solve k (unfold t) u
-    | t, (Def _ as u) -> unify ~solve k t (unfold u)
-    | t, u -> unify_whnf ~solve k t u
+      if g.id > g'.id then unify ~solve k sc ty (unfold t) u else unify ~solve k sc ty t (unfold u)
+    | (Def _ as t), u -> unify ~solve k sc ty (unfold t) u
+    | t, (Def _ as u) -> unify ~solve k sc ty t (unfold u)
+    | t, u -> unify_whnf ~solve k sc ty t u
+  (* Unify the arguments of a function of type [ty], starting from the first one. *)
+  and spine ~solve k sc ty l l' =
+    if List.length l <> List.length l' then raise Unification;
+    let rec aux ty = function
+      | u::l, u'::l' ->
+        let a = component ty (function V.Pi (_, _, a, _) | Arr (_, a, _) -> a | _ -> raise Unification) in
+        unify ~solve k sc a u u';
+        aux (component ty (function V.Pi (_, _, _, b) | Arr (_, _, b) -> V.capp b u | _ -> raise Unification)) (l, l')
+      | _ -> ()
+    in
+    aux ty (List.rev l, List.rev l')
   (* Unify values in weak head normal form (except for definitions opposite to a metavariable). *)
-  and unify_whnf ~solve k t u =
-    let unify = unify ~solve in
+  and unify_whnf ~solve k sc ty t u =
+    let s = Unification.save () in
+    try unify_structural ~solve k sc ty t u
+    with Unification ->
+      (* The η-rule for the unit type: all its elements are convertible, and thus also the functions with values in it (by η for functions). *)
+      let rec is_unit k ty =
+        match view ty with
+        | Some (V.IndType (`Unit, [])) -> true
+        | Some (Pi (_, _, _, b) | Arr (_, _, b)) -> is_unit (k+1) (delay (fun () -> V.capp b (V.var k)))
+        | _ -> false
+      in
+      if is_unit k ty then Unification.restore s else raise Unification
+  (* Unify two eliminators of the same kind. *)
+  and eliminators ~solve k sc t u =
+    (* Type of both eliminators. When we are not solving metavariables, the types might differ, in which case we consider that the type is not known, so that we do not apply η-rules for one of the types to elements of the other one. *)
+    let common_type (a:V.ty) (a':V.ty) l : V.ty =
+      match a, a' with
+      | Some b, Some b' when b == b' -> a
+      (* The type of an eliminator which is not applied is the one of the equation. *)
+      | _ when l = [] -> a
+      | Some b, Some b' ->
+        if solve then (unify ~solve k sc universe (Lazy.force b) (Lazy.force b'); a)
+        else
+          let s = Unification.save () in
+          (try unify ~solve k sc universe (Lazy.force b) (Lazy.force b'); a with Unification -> Unification.restore s; None)
+      | _ -> if solve then raise Unification else None
+    in
+    match t, u with
+    | V.IndType_ind (i, t, ty, l), V.IndType_ind (i', t', ty', l') ->
+      if i <> i' || List.length l <> List.length l' then raise Unification;
+      let ty = common_type ty ty' l in
+      List.iter2 (fun a (t, t') -> unify ~solve k sc a t t') (branches i ty) (List.combine t t');
+      spine ~solve k sc ty l l'
+    | Pair_ind (t, ty, l), Pair_ind (t', ty', l')
+    | Tens_ind (t, ty, l), Tens_ind (t', ty', l') ->
+      if List.length l <> List.length l' then raise Unification;
+      let ty = common_type ty ty' l in
+      let sc', a = binder2 k sc ty in
+      unify ~solve (k+2) sc' a (V.capp2 t (V.var k) (V.var (k+1))) (V.capp2 t' (V.var k) (V.var (k+1)));
+      spine ~solve k sc ty l l'
+    | Flat_ind (t, ty, l), Flat_ind (t', ty', l') ->
+      if List.length l <> List.length l' then raise Unification;
+      let ty = common_type ty ty' l in
+      let x = V.var k in
+      let flat = function V.Pi (_, _, a, b) | Arr (_, a, b) -> (match V.force a with Flat a -> a, V.capp b (Flatten x) | _ -> raise Unification) | _ -> raise Unification in
+      let sc' = Scope.add_crisp k (component ty (fun a -> fst @@ flat a)) sc in
+      unify ~solve (k+1) sc' (component ty (fun a -> snd @@ flat a)) (V.capp t x) (V.capp t' x);
+      spine ~solve k sc ty l l'
+    | J (r, ty, l), J (r', ty', l') ->
+      if List.length l <> List.length l' then raise Unification;
+      let ty = common_type ty ty' l in
+      let pi a = match V.force a with V.Pi (_, _, a, b) -> a, b | _ -> raise Unification in
+      let a =
+        component ty (fun a ->
+            let _, b = pi a in
+            (* The other endpoint does not depend on y. *)
+            let e, _ = pi (V.capp b (V.var k)) in
+            let x = match V.force e with Eq (_, x, _) -> x | _ -> raise Unification in
+            let _, c = pi (V.capp b x) in
+            V.capp c (Refl x))
+      in
+      unify ~solve k sc a r r';
+      spine ~solve k sc ty l l'
+    | _ -> raise Unification
+  and unify_structural ~solve k sc ty t u =
+    let defer ?wait () = Unification.defer ?wait pos k sc ty t u in
     (* Values which are not functions: eta-expansion fails for those (they can occur when unifying ill-typed values, e.g. arguments of a definition after a previous argument failed to unify). *)
     let not_function : V.t -> bool = function
       | Type _ | IndType _ | IndTerm _ | Pi _ | Sigma _ | Pair _ | Arr _ | Tens _ | TensPair _ | Flat _ | Flatten _ | Eq _ | Refl _ | RecordType _ | Record _ | I | I0 | I1 | Iv _ | Iw _ -> true
       | _ -> false
     in
-    let spine k l l' =
-      if List.length l <> List.length l' then raise Unification;
-      List.iter2 (unify k) l l'
+    (* Metavariable which has to be solved in order to know the type, if any. *)
+    let blocked_type () =
+      match view ty with
+      | Some (V.Meta (m, _)) -> Some m
+      | Some a -> Unification.blocking a
+      | None -> None
     in
+    let types k sc a a' = unify ~solve k sc universe a a' in
+    let ty_of a : V.ty = Some (Lazy.from_val a) in
+    let unify = unify ~solve in
+    let spine = spine ~solve in
     match t, u with
-    (* The arguments of stuck eliminators might have different types: do not solve metavariables there (see test/fail/meta-ill-typed.batt). *)
     | t, u when solve && V.is_applied_eliminator t && V.is_applied_eliminator u ->
       (
-        try unify_whnf ~solve:false k t u
-        with Unification when Unification.blocked t || Unification.blocked u -> Unification.defer pos k t u
+        try unify_structural ~solve:false k sc ty t u
+        with Unification ->
+          (* The eliminator might compute once the metavariable is solved: postpone. *)
+          if Unification.blocked t || Unification.blocked u then defer ()
+          else eliminators ~solve k sc t u
       )
     | Type l, Type l' ->
       if l <> l' then raise Unification
     | IndType (i, l), IndType (i', l') ->
-      if i <> i' then raise Unification;
-      spine k l l'
+      if i <> i' || List.length l <> List.length l' then raise Unification;
+      List.iter2 (types k sc) l l'
+    | IndTerm (`Cons, [x; l]), IndTerm (`Cons, [x'; l']) ->
+      unify k sc (component ty (function V.IndType (`List, [a]) -> a | _ -> raise Unification)) x x';
+      unify k sc ty l l'
     | IndTerm (t, l), IndTerm (t', l') ->
-      if t <> t' then raise Unification;
-      spine k l l'
-    | IndType_ind (i, t, l), IndType_ind (i', t', l') ->
-      if i <> i' then raise Unification;
-      spine k t t'; (* NOTE: this is not a spine but ok *)
-      spine k l l'
+      if t <> t' || List.length l <> List.length l' then raise Unification;
+      List.iter2 (unify k sc ty) l l'
+    | IndType_ind _, IndType_ind _ | Pair_ind _, Pair_ind _ | Tens_ind _, Tens_ind _ | Flat_ind _, Flat_ind _ | J _, J _ ->
+      eliminators ~solve k sc t u
     | Pi (i, s, a, b), Pi (i', s', a', b') ->
       if i <> i' then raise Unification;
       if s <> s' then raise Unification;
-      unify k a a';
-      unify (k+1) (V.capp b (V.var k)) (V.capp b' (V.var k))
+      types k sc a a';
+      types (k+1) (Scope.add_binder s k (ty_of a) sc) (V.capp b (V.var k)) (V.capp b' (V.var k))
+    (* The kind of variable which is abstracted is not known yet. *)
+    | Abs _, _ | _, Abs _ when solve && blocked_type () <> None -> defer ?wait:(blocked_type ()) ()
     | Abs t, Abs t' ->
-      unify (k+1) (V.capp t (V.var k)) (V.capp t' (V.var k))
+      let sc, a = binder k sc ty in
+      unify (k+1) sc a (V.capp t (V.var k)) (V.capp t' (V.var k))
     (* eta-expansion *)
     | (Abs _ as t), u
     | t, (Abs _ as u) ->
       if not_function t || not_function u then raise Unification;
       let x = V.var k in
-      unify (k+1) (V.app t x) (V.app u x)
+      let sc, a = binder k sc ty in
+      unify (k+1) sc a (V.app t x) (V.app u x)
     | Meta (m, s), Meta (m', s') when m.id = m'.id ->
-      if List.length s <> List.length s' then raise Unification;
-      List.iter2 (unify k) s s'
+      spine k sc None s s'
     | Sigma (a, b), Sigma (a', b') ->
-      unify k a a';
-      unify (k+1) (V.capp b (V.var k)) (V.capp b' (V.var k))
+      types k sc a a';
+      types (k+1) (Scope.add k (ty_of a) sc) (V.capp b (V.var k)) (V.capp b' (V.var k))
     | Tens (a, b), Tens (a', b') ->
-      unify k a a';
-      unify k b b'
-    | Pair (t, u), Pair (t', u')
+      types k sc a a';
+      types k sc b b'
+    | Pair (t, u), Pair (t', u') ->
+      unify k sc (component ty (function V.Sigma (a, _) -> a | _ -> raise Unification)) t t';
+      unify k sc (component ty (function V.Sigma (_, b) -> V.capp b t | _ -> raise Unification)) u u'
     | TensPair (t, u), TensPair (t', u') ->
-      unify k t t';
-      unify k u u'
+      unify k sc (component ty (function V.Tens (a, _) -> a | _ -> raise Unification)) t t';
+      unify k sc (component ty (function V.Tens (_, b) -> b | _ -> raise Unification)) u u'
     | Eq (a, t, u), Eq (a', t', u') ->
-      unify k a a';
-      unify k t t';
-      unify k u u'
-    | Pair_ind (t, l), Pair_ind (t', l')
-    | Tens_ind (t, l), Tens_ind (t', l') ->
-      unify (k+2) (V.capp2 t (V.var k) (V.var (k+1))) (V.capp2 t' (V.var k) (V.var (k+1)));
-      spine k l l'
+      types k sc a a';
+      unify k sc (ty_of a) t t';
+      unify k sc (ty_of a) u u'
     | Arr (s, a, b), Arr (s', a', b') ->
       if s <> s' then raise Unification;
-      unify k a a';
-      unify (k+1) (V.capp b (V.var k)) (V.capp b' (V.var k))
-    | Flat a, Flat a' -> unify k a a'
-    | Flatten t, Flatten t' -> unify k t t'
-    | Flat_ind (t, l), Flat_ind (t', l') ->
-      unify (k+1) (V.capp t (V.var k)) (V.capp t' (V.var k));
-      spine k l l'
+      types k sc a a';
+      types (k+1) (Scope.add ~relation:(Tensor s) k (ty_of a) sc) (V.capp b (V.var k)) (V.capp b' (V.var k))
+    | Flat a, Flat a' -> types k sc a a'
+    | Flatten t, Flatten t' -> unify k sc (component ty (function V.Flat a -> a | _ -> raise Unification)) t t'
     | Refl t, Refl t' ->
-      unify k t t'
-    | J (r, l), J (r', l') ->
-      unify k r r';
-      spine k l l'
+      unify k sc (component ty (function V.Eq (a, _, _) -> a | _ -> raise Unification)) t t'
     | Opaque (o, l), Opaque (o', l') ->
       if o <> o' then raise Unification;
-      spine k l l'
+      let ty = match o with `Postulate (_, n) | `Abstract (_, n) -> delay (fun () -> V.Opaque.ty n) in
+      spine k sc ty l l'
     | Var (x, l), Var (x', l') ->
       if x <> x' then raise Unification;
-      spine k l l'
+      spine k sc (Option.bind (Scope.find x sc) (fun b -> b.ty)) l l'
     | Hole (pos, l), Hole (pos', l') ->
       if pos <> pos' then raise Unification;
-      spine k l l'
+      spine k sc None l l'
     | I, I | I0, I0 | I1, I1 -> ()
-    | (Iv _ | Iw _), _ | _, (Iv _ | Iw _) when interval_le k t u && interval_le k u t -> ()
+    | (Iv _ | Iw _), _ | _, (Iv _ | Iw _) when interval_le k sc t u && interval_le k sc u t -> ()
     (* The two are not equal yet, but might be if we solve metavariables. *)
     | Iv (i, j), Iv (i', j')
     | Iw (i, j), Iw (i', j') ->
-      unify k i i';
-      unify k j j'
+      unify k sc (ty_of V.I) i i';
+      unify k sc (ty_of V.I) j j'
     | Meta _, _ | _, Meta _ when not solve -> raise Unification
-    | Meta _, Meta _ -> Unification.defer pos k t u
+    | Meta _, Meta _ -> defer ()
     (* The spine is not a pattern because of a metavariable, which might be solved later on (e.g. ?A ?x against A x, with ?A and ?x determined by the expected type): postpone. *)
-    | Meta (_, l), _ | _, Meta (_, l) when Unification.flex_spine l -> Unification.defer pos k t u
-    | Meta (m, l), t -> solve_meta k m l t
-    | t, Meta (m, l) -> solve_meta k m l t
+    | Meta (_, l), _ | _, Meta (_, l) when Unification.flex_spine l -> defer ()
+    | Meta (m, l), t | t, Meta (m, l) -> (try solve_meta k sc m l t with Blocked wait -> defer ~wait ())
     (* eta-expansion (needs to be after meta-variables, otherwise the spine might contain a pair and not be a pattern *)
     (* only for unapplied eliminators: an applied one is stuck (neutral) and applying it to a pair would only grow its spine, looping forever *)
-    | (Pair_ind (_, []) as t), u
-    | t, (Pair_ind (_, []) as u) ->
+    | (Pair_ind (_, _, []) as t), u
+    | t, (Pair_ind (_, _, []) as u) ->
       if not_function t || not_function u then raise Unification;
-      let x = V.var k in
-      let y = V.var (k+1) in
-      let p = V.Pair (x,y) in
-      unify (k+2) (V.app t p) (V.app u p)
+      let p = V.Pair (V.var k, V.var (k+1)) in
+      let sc, a = binder2 k sc ty in
+      unify (k+2) sc a (V.app t p) (V.app u p)
     (* The η-rule for functions out of a tensor is not vanilla (it fails in the intended homotopical models). *)
-    | (Tens_ind (_, []) as t), u
-    | t, (Tens_ind (_, []) as u) when !Common.unsafe_eta ->
+    | (Tens_ind (_, _, []) as t), u
+    | t, (Tens_ind (_, _, []) as u) when !Common.unsafe_eta ->
       if not_function t || not_function u then raise Unification;
-      let x = V.var k in
-      let y = V.var (k+1) in
-      let p = V.TensPair (x,y) in
-      unify (k+2) (V.app t p) (V.app u p)
+      let p = V.TensPair (V.var k, V.var (k+1)) in
+      let sc, a = binder2 k sc ty in
+      unify (k+2) sc a (V.app t p) (V.app u p)
     (* The eliminator might compute once the metavariable is solved: postpone. *)
-    | t, u when solve && (Unification.blocked t || Unification.blocked u) -> Unification.defer pos k t u
+    | t, u when solve && (Unification.blocked t || Unification.blocked u) -> defer ()
     | t, u ->
       if !Common.show_debug then debug "CLASH %s VS %s \n%!" (V.to_string k t) (V.to_string k u);
       raise Unification
   (* Whether [t] is below [u] in the free distributive lattice on atoms (values which are not lattice operations), which are compared up to conversion. *)
-  and interval_le k t u =
-    let equal a b = try unify ~solve:false k a b; true with Unification -> false in
+  and interval_le k sc t u =
+    let equal a b = try unify ~solve:false k sc (Some (Lazy.from_val V.I)) a b; true with Unification -> false in
     (* Proof search in sequent calculus: a sequent l ⊢ r means that the meet of l is below the join of r. We first decompose the values on the left, and then those on the right, accumulating atoms. All the rules are invertible, so that there is no need for backtracking. *)
     let rec left atoms = function
       | [] -> right atoms [] [u]
@@ -751,30 +1117,30 @@ let unify ~pos k (t:value) (u:value) =
     in
     left [] [t]
   in
-  unify k t u;
+  unify k sc ty t u;
   while Unification.has_solvable () do
-    let _pos, k, t, u = Unification.pop () in
-    unify k t u
+    let { k; scope; ty; t; u; _ } : Unification.t = Unification.pop () in
+    unify k scope ty t u
   done
 
 (** Solve the deferred unification problems and make sure that there are none left. *)
 let finalize_unify () =
   while Unification.has_solvable () do
-    let pos, k, t, u = Unification.pop () in
-    unify ~pos k t u
+    let { pos; k; scope; ty; t; u; _ } : Unification.t = Unification.pop () in
+    unify ~pos k scope ty t u
   done;
   if not @@ Unification.is_empty () then
     let pb =
       List.rev (Unification.deferred ())
-      |> List.map (fun (pos,k,t,u) -> Printf.sprintf "- %s: %s vs %s" (Pos.opt_to_string pos) (V.to_string k t) (V.to_string k u))
+      |> List.map (fun ({ pos; k; t; u; _ } : Unification.t) -> Printf.sprintf "- %s: %s vs %s" (Pos.opt_to_string pos) (V.to_string k t) (V.to_string k u))
       |> String.concat "\n"
     in
     failwith @@ Printf.sprintf "%d unsolved unification problems:\n%s" (List.length (Unification.deferred ())) pb
 
 let unify_base = unify
 
-let unify k env t a b =
-  try unify ~pos:(T.Position.find_opt t) k a b
+let unify k env ctx t a b =
+  try unify ~pos:(T.Position.find_opt t) k (Context.scope env ctx) universe a b
   with Unification -> error ~t "term has type %s but %s expected" (string_of_value k env a) (string_of_value k env b)
 
 (** Metavariables created during elaboration, most recent first, along with a function checking the universe levels of their solution (which raises [Unification] when those are too large): those should all be solved in the end. When an elaboration is discarded (some terms are elaborated twice), this should be set back to its previous value, because the metavariables of the discarded elaboration might never be solved. *)
@@ -839,9 +1205,26 @@ let fresh_meta ~ctx ?pos ?(ty=V.Type Level.unknown) env =
   let vars = aux [] 0 env in
   let m = V.Meta.fresh ?pos ty in
   (* The level only has to be larger than the one of all the variables in env, which are at most as many as its entries. *)
-  let check_level v = check_level (List.length env) (Type_env.of_context env ctx) ty (V.apps v (List.map (V.eval env) vars)) in
+  let scope = Context.scope env ctx in
+  let values = List.map (V.eval env) vars in
+  Arguments.register m scope (List.map (fun v -> match V.force v with V.Var (x, []) -> x | _ -> assert false) values);
+  let check_level v = check_level (List.length env) scope ty (V.apps v values) in
   metas := (m, check_level) :: !metas;
   T.apps (T.Meta (`Generated m.id)) vars
+
+(** Annotate an elaborated eliminator of level [k] with its type, which is a value: we have to convert its variables to indices in [env]. *)
+let annotate k env (t:term) a : term =
+  match t with
+  | IndType_ind _ | Pair_ind _ | Tens_ind _ | Flat_ind _ | J _ ->
+    let index = Array.make k (-1) in
+    let rec fill n i = function
+      | (_, V.Var (x, []))::env when index.(x) < 0 -> index.(x) <- i; if n > 1 then fill (n-1) (i+1) env
+      | _::env -> fill n (i+1) env
+      | [] -> ()
+    in
+    if k > 0 then fill k 0 env;
+    Ann (t, V.reify (fun k' x -> if x >= k then k' - x - 1 else index.(x) + k' - k) k a)
+  | t -> t
 
 (** Toplevel environment and context, which contain the builtins. *)
 let toplevel =
@@ -909,8 +1292,8 @@ let let_crispness ~t q =
   T.crispness_of_qualifiers q
 
 (** Crispness of the induction hypothesis when eliminating an argument of crispness [c] in context [ctx]. Even when the argument is crisp, the hypothesis is the result of the elimination, which might depend on the non-crisp variables of the context, so that it is only crisp when there are none (otherwise, we could show that every type is discrete, see test/fail/crisp-nat-hypothesis.batt). *)
-let ih_crispness (c:V.crispness) ((_,b):context) : V.crispness =
-  if c = Crisp && b = Bunch.Empty then Crisp else Normal
+let ih_crispness (c:V.crispness) ctx : V.crispness =
+  if c = Crisp && Context.bunch ctx = Bunch.Empty then Crisp else Normal
 
 (** Check that term has given type and elaborate it. Here, [k] is the current level (the number of bound variables, which is the length of [env] minus the number of definitions), values use de Bruijn levels and the elaborated terms use de Bruijn indices in [env]. *)
 let rec check k env ctx (t:term) (a:value) : term =
@@ -921,7 +1304,7 @@ let rec check k env ctx (t:term) (a:value) : term =
   let pos = T.Position.find_opt t in
   (* The elaborated term inherits the position of the original one. *)
   T.Position.transfer t0 @@
-  match t, V.force a with
+  annotate k env (match t, V.force a with
   | Abs (i, x, t), Pi (i', c, a, b) when i = i' ->
     let xv = V.var k in
     let k = k+1 in
@@ -980,9 +1363,7 @@ let rec check k env ctx (t:term) (a:value) : term =
     let k = k+2 in
     let env = (y,y')::(x,x')::env in
     let ctx =
-      let cctx, bctx = ctx in
-      let bctx = Bunch.tens ~side bctx (Bunch.Prod (Bunch.Decl (x, Env.lastn env 1, a1), Bunch.Decl (y, Env.last env, V.capp a2 x'))) in
-      cctx, bctx
+      Context.ext_pair ctx ~side env x a1 y (V.capp a2 x') Cartesian
     in
     let t = check k env ctx t (V.capp b (Pair (x', y'))) in
     Pair_ind (x, y, t)
@@ -1002,9 +1383,7 @@ let rec check k env ctx (t:term) (a:value) : term =
           match c with
           | Normal ->
             let env = (y,y')::(x,x')::env in
-            let cctx, bctx = ctx in
-            let bctx = Bunch.Prod (bctx, Bunch.Tens (Bunch.Decl (x, Env.lastn env 1, a1), Bunch.Decl (y, Env.last env, a2))) in
-            cctx, bctx
+            Context.ext_pair ctx env x a1 y a2 (Tensor Right)
           | Crisp ->
             let env = (x,x')::env in
             let ctx = Context.ext_crisp ctx env x a1 in
@@ -1027,36 +1406,34 @@ let rec check k env ctx (t:term) (a:value) : term =
     let k = k+2 in
     let env = (y,y')::(x,x')::env in
     let ctx =
-      let cctx, bctx = ctx in
-      let bctx = Bunch.tens ~side bctx (Bunch.Tens (Bunch.Decl (x, Env.lastn env 1, a1), Bunch.Decl (y, Env.last env, a2))) in
-      cctx, bctx
+      Context.ext_pair ctx ~side env x a1 y a2 (Tensor Right)
     in
     let t = check k env ctx t (V.capp b (TensPair (x', y'))) in
     Tens_ind (x, y, t)
   | IndType_ind (`Empty, []), Pi (Explicit, _, a, _)
   | IndType_ind (`Empty, []), Arr (_, a, _) ->
-    unify k env t a (IndType (`Empty, []));
+    unify k env ctx t a (IndType (`Empty, []));
     IndType_ind (`Empty, [])
   | IndType_ind (`Unit, [t]), Pi (Explicit, _, a, b) ->
-    unify k env t a (IndType (`Unit, []));
+    unify k env ctx t a (IndType (`Unit, []));
     let t = check k env ctx t (V.capp b (IndTerm (`Unit, []))) in
     IndType_ind (`Unit, [t])
   | IndType_ind (`Unit, [t]), Arr (_, a, b) ->
-    unify k env t a (IndType (`Unit, []));
+    unify k env ctx t a (IndType (`Unit, []));
     let t = check k env ctx t (V.capp b (IndTerm (`Unit, []))) in
     IndType_ind (`Unit, [t])    
   | IndType_ind (`Bool, [tf;tt]), Pi (Explicit, _, a, b) ->
-    unify k env t a (IndType (`Bool, []));
+    unify k env ctx t a (IndType (`Bool, []));
     let tf = check k env ctx tf (V.capp b (IndTerm (`Bool false, []))) in
     let tt = check k env ctx tt (V.capp b (IndTerm (`Bool true, []))) in
     IndType_ind (`Bool, [tf;tt])
   | IndType_ind (`Bool, [tf;tt]), Arr (_, a, b) ->
-    unify k env t a (IndType (`Bool, []));
+    unify k env ctx t a (IndType (`Bool, []));
     let tf = check k env ctx tf (V.capp b (IndTerm (`Bool false, []))) in
     let tt = check k env ctx tt (V.capp b (IndTerm (`Bool true, []))) in
     IndType_ind (`Bool, [tf;tt])
   | IndType_ind (`Nat, [tz;ts]), Pi (Explicit, c, a, b) ->
-    unify k env t a (IndType (`Nat, []));
+    unify k env ctx t a (IndType (`Nat, []));
     let tz = check k env ctx tz (V.capp b (IndTerm (`Zero, []))) in
     (* The type (n : ℕ) → C n → C (succ n) of the step. *)
     let s =
@@ -1073,7 +1450,7 @@ let rec check k env ctx (t:term) (a:value) : term =
       | IndType (`List, [ea]) -> ea
       | _ ->
         let ea = V.eval env @@ fresh_meta ~ctx ?pos env in
-        unify k env t a (IndType (`List, [ea]));
+        unify k env ctx t a (IndType (`List, [ea]));
         ea
     in
     let tn = check k env ctx tn (V.capp b (IndTerm (`Nil, []))) in
@@ -1118,8 +1495,10 @@ let rec check k env ctx (t:term) (a:value) : term =
     (
       let t = V.eval env t in
       try
-        unify_base ~pos k t u;
-        unify_base ~pos k t u'
+        let sc = Context.scope env ctx in
+        let ty = Some (Lazy.from_val a) in
+        unify_base ~pos k sc ty t u;
+        unify_base ~pos k sc ty t u'
       with Unification ->
         error ~t:t0 "reflexivity cannot prove %s ≡ %s" (string_of_value k env u) (string_of_value k env u')
     );
@@ -1139,10 +1518,13 @@ let rec check k env ctx (t:term) (a:value) : term =
       | Eq (a', x, y') when y' = y ->
         (* Otherwise, every path between crisp points would be crisp (see test/fail/crisp-path-induction.batt). *)
         if cy = Crisp && cp = Normal then error ~t:t0 "the path has to be crisp in order to match on it, since its endpoint is crisp";
-        unify_base ~pos k' a a';
+        let sc = Scope.add k (Some (Lazy.from_val a)) @@ Context.scope env ctx in
+        unify_base ~pos k' sc universe a a';
         (* Make sure that x does not depend on y, by unifying it with a metavariable applied to the other variables only (otherwise, we could prove axiom K, see test/fail/path-induction-loop.batt). *)
-        let x0 = V.Meta (V.Meta.fresh a, List.init k (fun i -> V.var (k-1-i))) in
-        (try unify_base ~pos k' x0 x
+        let m = V.Meta.fresh a in
+        Arguments.register m (Context.scope env ctx) (List.init k Fun.id);
+        let x0 = V.Meta (m, List.init k (fun i -> V.var (k-1-i))) in
+        (try unify_base ~pos k' sc (Some (Lazy.from_val a)) x0 x
          with Unification -> error ~t:t0 "cannot match on a path whose two endpoints depend on the matched variable");
         x0
       | _ -> error ~t "identity type expected"
@@ -1187,9 +1569,9 @@ let rec check k env ctx (t:term) (a:value) : term =
         metas := previous_metas;
         check k env ctx (T.mk ?pos (T.app ~icit:Implicit t0 (Meta (`Fresh pos)))) a
       | _ ->
-        try unify k env t0 a' a; t
+        try unify k env ctx t0 a' a; t
         with Unification -> error ~t:t0 "%s has type %s but %s expected" (string_of_term env t) (string_of_value k env a') (string_of_value k env a)
-    )
+    )) a
 
 (** Check that a term is a type; returns the elaborated term and its universe level. *)
 and check_type k env ctx a : term * Level.t =
@@ -1205,7 +1587,7 @@ and check_type k env ctx a : term * Level.t =
   let a, b = infer k env ctx a in
   match V.force b with
   | Type l -> a, l
-  | _ -> unify k env a b (Type Level.zero); a, Level.zero
+  | _ -> unify k env ctx a b (Type Level.zero); a, Level.zero
 (* error ~t:a "%s has type %s by type expected" (T.to_string a) (V.to_string k b) *)
 
 (** Infer the type of a term. *)
@@ -1290,10 +1672,10 @@ and infer k env ctx (t:term) : term * value =
     let t = check k env ctx t av in
     let u = check k env ctx u av in
     let l =
-      try level k (Type_env.of_context env ctx) av
+      try level k (Context.scope env ctx) av
       with Unification ->
         (* The level is not known yet: we suppose that the type is in U, which is checked by [finalize]. *)
-        unify k env t0 (V.eval env @@ fresh_meta ~ctx ?pos:(T.Position.find_opt t0) ~ty:(V.Type Level.zero) env) av;
+        unify k env ctx t0 (V.eval env @@ fresh_meta ~ctx ?pos:(T.Position.find_opt t0) ~ty:(V.Type Level.zero) env) av;
         Level.zero
     in
     Eq (a, t, u), Type l
@@ -1409,7 +1791,7 @@ and check_decls k env ctx (decls:T.decls) =
       let postulate = match t with T.Opaque None -> true | _ -> false in
       let declared_crisp = T.crispness_of_qualifiers q = T.Crisp in
       (* Declarations are always crisp when there are no non-crisp variables, in particular at toplevel. *)
-      let c = if snd !ctx = Bunch.Empty then T.Crisp else T.crispness_of_qualifiers q in
+      let c = if Context.bunch !ctx = Bunch.Empty then T.Crisp else T.crispness_of_qualifiers q in
       let q = T.qualifiers_of_crispness c @ List.filter (fun (q : T.qualifier) -> q <> T.Crisp) q in
       (* The constants are not applied to the variables of the context, so that they cannot depend on those (see test/fail/record-context-*.batt). *)
       if k <> 0 && (List.mem T.Abstract q || postulate) then

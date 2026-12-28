@@ -1,0 +1,3 @@
+-- The η-rule for the unit type does not apply to functions with values in another type.
+f ∷ (f g : ⊤ → bool) → f ≡ g
+f f g = refl

@@ -1,0 +1,3 @@
+-- The arguments of stuck eliminators can be unified, since the type of those is recorded.
+arg ∷ {A : U} (z : (A → A) × ⊤) (a : A) → (let fst : ((A → A) × ⊤) → A → A = λ (f , x) . f in Σ (w : A) . fst z a ≡ fst z w)
+arg z a = (_ , refl)

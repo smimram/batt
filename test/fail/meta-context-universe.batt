@@ -1,0 +1,3 @@
+-- As meta-context-crisp, for universes: X is in a smaller universe in the context of the metavariable than in the equation.
+ex ∷ Σ (F : TYPE → Σ (X : U) . ⊤) . ((X : U) → F X ≡ (X , tt))
+ex = (λ X . _ , λ X . refl)
