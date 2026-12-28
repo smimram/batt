@@ -400,7 +400,6 @@ let rec level k tenv v : Level.t =
       (fun u a ->
          match V.force a with
          | V.Pi (_, _, _, b) | Arr (_, _, b) -> V.capp b u
-         | Type _ as a -> a (* recursive call to a family of types, see below *)
          | _ -> raise Unification)
   in
   match V.force_meta v with
@@ -408,7 +407,7 @@ let rec level k tenv v : Level.t =
   | Var (x, l) -> universe (app l (Type_env.find x tenv))
   | Opaque ((`Postulate (_, n) | `Abstract (_, n)), l) -> universe (app l (V.Opaque.ty n))
   | Type n -> Level.succ n
-  (* The level of a type defined by elimination is the maximum of those of its branches: there, the variable k is the recursive call, and k+1 stands for the other arguments. The latter is deliberately not given a type, so that we fail if the level depends on it. *)
+  (* The level of a type defined by elimination is the maximum of those of its branches: there, the variable k is the recursive call, and k+1 stands for the other arguments. The latter is deliberately not given a type, so that we fail if the level depends on it. For the same reason, we fail if the recursive call is applied: its level might depend on the arguments, which are not necessarily those in l (see test/fail/meta-universe-rec-app.batt). *)
   | IndType_ind (i, t::ts, (_::_ as l)) ->
     let l = List.tl (List.rev l) in
     let n = level k tenv (V.apps t l) in

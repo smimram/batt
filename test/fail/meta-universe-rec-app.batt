@@ -1,0 +1,7 @@
+-- The level of a recursive call can depend on its arguments: here, G n ⊤ is not always in U since G 1 ⊤ is U. Otherwise, F 1 would be an element of U equal to U, from which we could prove ⊥, see #75.
+ex ∷ Σ (F : ℕ → U) . ((n : ℕ) → F n ≡{TYPE} (record
+  G : ℕ → TYPE → TYPE
+  G zero X = X
+  G (succ n) X = rec U
+ end).G n ⊤)
+ex = (_ , λ n . refl)
