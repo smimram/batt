@@ -7,7 +7,242 @@ Notes for people working on the code of BATT. The language itself is described i
 
 ### Crisp variables
 
-### Metavariables
+A context (`Context.t`) has two parts: a list of crisp variables, declared with
+`∷`, and a bunch (`Bunch.t`) of normal ones, declared with `:`. A term is _crisp_
+when it can be typed with an empty bunch, i.e. when it only uses crisp variables.
+There is no separate judgment for this: when a term has to be crisp, it is checked
+in the context where the bunch has been emptied (`Context.crisp`). Its normal
+variables are still in the environment, but have no type in the context, so that
+using them is an error ("variable x is not crisp and cannot be used here").
+
+**Where crispness is required.** The bunch is emptied when checking
+
+- the argument of a function `(x ∷ A) → B`, as well as the type `A`;
+- the body and the type of a crisp `let` or declaration;
+- `A` in `♭A` and `t` in `𝄫t`;
+- `A` and `B` in `A ⨂ B`;
+- `A` in the lax arrows `(x : A) →ₗ B` and `(x : A) →ᵣ B`. With the option
+  `--crisp-arrow-target`, `B` cannot use the normal variables either, apart from
+  `x`.
+
+In particular, the type of a crisp variable is always crisp, so that it still makes
+sense once the bunch is emptied.
+
+**Where crisp variables come from.** They are bound by the abstractions of type
+`(x ∷ A) → B`, by the crisp `let`s and declarations, and by the pattern `𝄫x`. The
+crispness is recorded in Π-types (`V.Pi`), but not in abstractions: `λ x . t` binds
+a crisp variable or not depending on the type against which it is checked.
+Crispness is never guessed: with `x` crisp, `let z : B = x in 𝄫z` is rejected, and
+`z` has to be declared with `∷`. The exception is for declarations, which are crisp
+as soon as the bunch is empty, and thus always at toplevel.
+
+**Function types.** The types `(x : A) → B` and `(x ∷ A) → B` are not convertible,
+and there is no subtyping between them. Given `f : A → B`, we have to write
+`λ x . f x` in order to obtain a function of type `(x ∷ A) → B`.
+
+**Elimination of crisp arguments.** When a function `(x ∷ A) → B` is defined by
+matching on its argument, the variables of the pattern are crisp too, e.g. `a` and
+`b` in `(a , b)` or `(a ⊗ b)`. There are two subtleties, without which we could
+show that types are discrete:
+
+- an induction hypothesis (`rec`) is the result of the elimination, and can thus
+  depend on the normal variables of the context, even if the argument is crisp. It
+  is only crisp when the bunch is empty (`ih_crispness`), see
+  [fail/crisp-nat-hypothesis](test/fail/crisp-nat-hypothesis.batt) and
+  [fail/crisp-list-hypothesis](test/fail/crisp-list-hypothesis.batt);
+- in a path induction, if the endpoint `y` is crisp then the path `p : x ≡ y` has to
+  be crisp too, see
+  [fail/crisp-path-induction](test/fail/crisp-path-induction.batt). The forms which
+  are accepted are in [crisp-induction](test/crisp-induction.batt).
+
+**Tensors.** In order to check `t ⊗ u`, or the application of a lax function, the
+bunch is split in two parts according to the variables used on each side
+(`Context.split`, see [below](#bunched-contexts)). Crisp variables are ignored there: they are kept on both sides,
+and can thus be used by both `t` and `u`. This is computed on the terms before they
+are elaborated, where a `_` does not use any variable: if `t` is `_`, it is checked
+with an empty bunch and can only be solved with a crisp term. For instance,
+`_ ⊗ y ≡ x ⊗ y` can be proved by `refl` when `x` is crisp, but not otherwise.
+
+**Metavariables.** Values do not record whether variables are crisp, so that
+unification cannot check it. Instead, a metavariable created in a context whose
+bunch was emptied is only applied to the crisp variables, and its solution cannot
+use other ones, see [below](#metavariables-and-unification). Constants are not
+arguments of metavariables, which is why they all have to be crisp.
+
+See also the [corresponding invariants](#declarations-and-crispness).
+
+### Bunched contexts
+
+The normal variables of a context form a tree (`Bunch.t`), whose leaves are
+declarations and whose nodes are either cartesian, `Γ , Δ` (`Prod`), or tensors,
+`Γ ⊗ Δ` (`Tens`). In both cases, all the variables can be used: the type of a
+variable is looked up in the whole tree (`Bunch.assoc_opt`), and unused variables are
+simply ignored, since the theory is affine. The structure only matters when the
+context has to be split, as explained below. It is ordered: `Γ ⊗ Δ` and `Δ ⊗ Γ`
+are different.
+
+**Extending the bunch.** With `Γ` the current bunch, the new variables are added as
+follows:
+
+| Term | Type | Bunch |
+|------|------|-------|
+| `λ x . t` | `(x : A) → B` | `Γ , x : A` |
+| `λ x . t` | `(x : A) →ᵣ B` | `Γ ⊗ x : A` |
+| `λ x . t` | `(x : A) →ₗ B` | `x : A ⊗ Γ` |
+| `λ (x , y) . t` | `A × B → C` | `(Γ , x : A) , y : B` |
+| `λ (x , y) . t` | `A × B →ᵣ C` | `Γ ⊗ (x : A , y : B)` |
+| `λ (x ⊗ y) . t` | `A ⨂ B → C` | `Γ , (x : A ⊗ y : B)` |
+| `λ (x ⊗ y) . t` | `A ⨂ B →ᵣ C` | `Γ ⊗ (x : A ⊗ y : B)` |
+
+and symmetrically for the other patterns with `→ₗ`. The variables bound by a (normal)
+`let`, a declaration or a Σ-type are added as in the first line. The bodies of types
+`(x : A) →ᵣ B` and `(x : A) →ₗ B` are checked in the same bunch as the ones of the
+corresponding abstractions.
+
+**Splitting.** A term `t ⊗ u` is typed in `Γ` when there are `Γ₁` and `Γ₂` such
+that `t` is typed in `Γ₁`, `u` in `Γ₂`, and `Γ` can be turned into `Γ₁ ⊗ Γ₂` by
+using associativity, units and weakening. In particular, `Γ , Δ` cannot be turned
+into `Γ ⊗ Δ`. Those are computed by `Bunch.split`, from the variables used in `t`
+and `u`:
+
+- a normal variable cannot be used by both `t` and `u`;
+- if one of them uses no normal variable, the other one gets the whole bunch;
+- in `Δ₁ ⊗ Δ₂`, if `t` only uses `Δ₁` and `u` only uses `Δ₂`, we have found the two
+  parts. Otherwise, one of the two components is used by both `t` and `u`: it is
+  split recursively, and the other one is given to the corresponding side, by
+  associativity;
+- in `Δ₁ , Δ₂`, all the variables have to be in the same component, in which we
+  look for the splitting. The other component is discarded.
+
+Tests can be found in [split](test/split.batt),
+[split-crisp](test/split-crisp.batt),
+[fail/diag-tens](test/fail/diag-tens.batt),
+[fail/swap-tens](test/fail/swap-tens.batt) and
+[fail/prod-to-tens](test/fail/prod-to-tens.batt).
+
+Since variables are the only thing considered, splitting does not see that a
+variable bound by a `let` comes from one side of a tensor. For instance, after
+matching on `x ⊗ y`, the term `let z : A = x in z ⊗ y` is rejected, because its
+bunch is `(x : A ⊗ y : B) , z : A`. For the same reason, a component of a tensor
+cannot be generalized with a cartesian binder: a lax arrow has to be used instead,
+see [tens-elim-curry](test/tens-elim-curry.batt) and
+[fail/tens-elim-shadow](test/fail/tens-elim-shadow.batt).
+
+**Lax functions.** Applying `f : A →ᵣ B` to `a` splits the bunch, with `f` on the
+left and `a` on the right (the other way round for `→ₗ`). A cartesian variable `f`
+can thus not be applied to another one:
+
+```
+app ∷ {A B ∷ U} (f : A →ᵣ B) → A → B
+app f x = f x     -- rejected: f and x are not separated
+```
+
+This is accepted if `f` is crisp, or if the second arrow is `→ᵣ`.
+
+We only know that a function is lax once its type is inferred, which is done in the
+whole context. The function is thus elaborated twice (see the `App` case of
+`infer`): the first elaboration is discarded, along with its metavariables, and the
+function is checked again in its part of the context. The time needed to check
+`f a₁ … aₙ`, where `f` is a lax function with `n` arguments, is thus exponential in
+`n`: the number of calls to `unify` doubles with each argument.
+
+### Metavariables and unification
+
+A metavariable stands for a term which has to be found by the type checker. It
+comes from a `_`, from an implicit argument, or from a type which is not given
+(e.g. the one of `x ≡ y`, or of the elements of `nil`). They are solved by
+unification: `unify` compares two values, and instantiates metavariables in order
+to make them equal. A hole `?` is not a metavariable: it is never solved, and
+is only equal to itself.
+
+**Representation.** A metavariable (`V.meta`) has a type and a mutable `value`,
+which is empty until it is solved. `fresh_meta` applies it to the variables
+available in the context where it is created, and its solution is a closed term,
+which abstracts over those. For instance, in the context `x : A, y : B`, a `_` is
+elaborated to `?0 x y`, and solving it with `f y` sets `?0` to `λ x0 x1 . f x1`.
+Only variables are kept: names bound by a `let` are expressed in terms of them.
+Solutions are not substituted in terms: `V.force` and `V.force_meta` unfold them
+when a value is inspected, and also resume the eliminators which were blocked by
+the metavariable (`V.unblock`).
+
+**Implicit arguments.** The type checker inserts a `_` for each implicit argument
+of a function which is applied to an explicit one, and when a function with
+implicit arguments is given where an explicit function is expected. This is not
+done otherwise: given `e ∷ {A : U} → list A`, we have to write `e {_}` and not `e`
+where a `list ⊤` is expected. Conversely, implicit abstractions are added when
+checking against an implicit function type.
+
+**Solving.** In order to solve `?0 x y = t`, the arguments of the metavariable have
+to be distinct variables (this is Miller's _pattern unification_), in which case
+the only solution is `λ x y . t`. This is performed by `solve_meta`, which
+computes the renaming from the arguments to the variables of the solution, and
+applies it to `t`. While doing so,
+
+- it fails if `t` contains `?0` (_occurs check_), or a variable which is not among
+  the arguments (a variable occurring multiple times in the arguments is accepted
+  as long as `t` does not contain it);
+- if `t` contains another metavariable applied to such a variable, the latter is
+  removed from its arguments, by solving it with a new metavariable applied to the
+  other ones only (_pruning_);
+- definitions are kept folded, unless their arguments cannot be renamed.
+
+**Deferred problems.** A problem which cannot be solved yet is put aside
+(`Unification.defer`) when solving other metavariables might help:
+
+- both sides are distinct metavariables, as in `?0 x = ?1 y`;
+- an argument is itself a metavariable, as in `?0 ?1 = t`;
+- an eliminator is blocked by a metavariable, as in `fst ?0 = t`, and the two sides
+  are not already equal.
+
+When both sides are the same metavariable, we simply unify the arguments: `?0 x = ?0 y`
+fails, although `?0` could be a constant function.
+
+After each unification, `unify` solves the deferred problems which are not stuck
+anymore. Since there can be thousands of those, `Unification` records the
+metavariables on which each one is waiting, and only considers it again once one
+of them is solved. At the end of each declaration, `finalize` checks that no
+problem and no unsolved metavariable is left. While a module is imported, the
+problems of the importing one are set aside (`Unification.suspend` and `resume`).
+
+When a deferred problem turns out to have no solution, the error is reported at
+the term being checked at this point, and not at the one it comes from. This can
+give messages such as `term has type P a but P a expected`.
+
+**Definitions.** Unfolding definitions is costly, and loses information: `?0` can
+be found from `f ?0 = f x`, but often not once `f` is unfolded. When both sides are
+the same definition, `unify` thus begins with the arguments. If this fails, the
+metavariables solved in between are reset (`Unification.save` and `restore`), and
+the definitions are unfolded. If the definitions are different, the most recent
+one is unfolded first, since it might be defined from the other one. A
+metavariable is solved with the folded definition.
+
+This is only a heuristic when the definition is not injective. With `const x y = x`,
+the problem `const a ?0 = const a b` is solved by taking `b` for `?0`, although any
+other value would do. We do not come back on this choice if it makes a later
+problem fail, or if the unification of the arguments was deferred and fails
+afterward.
+
+**Types.** Unification does not take types into account, and the motives of
+eliminators are not recorded in values. From `fst z = fst ?0`, we thus cannot
+deduce that `?0` is `z`, because their types might differ: the arguments of stuck
+eliminators are only compared, without solving metavariables (`~solve:false`), and
+the problem is deferred if it is blocked by a metavariable. The arguments of
+definitions being unified before unfolding, this does not apply if `fst` is a
+definition whose implicit arguments can be unified. The universe of solutions is
+checked separately, see [below](#universes).
+
+**Conversion.** `unify` is also what decides whether two types are equal, there is
+no separate function for this. In addition to computation, it handles the η-rules
+for functions and for functions out of Σ (as well as those out of tensors with
+`--unsafe-eta`), and the laws of the interval, which is a distributive lattice
+(`interval_le`).
+
+**Debugging.** The `--debug` option shows each unification (`UNIFY`) and solution
+(`META`), as well as the reasons for failures (`CLASH`, `OCCURS`, `ESCAPED`,
+`DUPLICATE`). The number of metavariables, deferred problems and backtracks is
+displayed in the final statistics.
+
+See also the [corresponding invariants](#metavariables-and-unification-1).
 
 ### Universes
 
@@ -68,7 +303,7 @@ There are two situations where a type is commonly left implicit:
 - a `_` given where a type is expected (e.g. `y ∷ _`) always stands for a type in
   `U`, because `check_type` unifies its type with `Type 0`.
 
-See also the [corresponding invariant](#metavariables-and-unification).
+See also the [corresponding invariant](#metavariables-and-unification-1).
 
 ## Invariants
 
