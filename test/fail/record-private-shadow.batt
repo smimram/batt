@@ -1,0 +1,15 @@
+-- A field shadowed by a private one is not accessible: otherwise, r.x would have the type of the first one and the value of the second one, from which we could prove ⊥, see #74.
+fst ∷ (Σ (X : U) . X) → U
+fst (X , x) = X
+snd ∷ (p : Σ (X : U) . X) → fst p
+snd (X , x) = x
+
+r = record
+  x : Σ (X : U) . X
+  x = (⊤ , tt)
+  private x : Σ (X : U) . ⊤
+  x = (⊥ , tt)
+end
+
+bot ∷ ⊥
+bot = snd r.x

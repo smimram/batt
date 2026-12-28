@@ -1,0 +1,6 @@
+-- Module imported by fail/private-shadow.batt.
+x ∷ ℕ
+x = 0
+
+private x ∷ bool
+x = true

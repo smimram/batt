@@ -1,0 +1,5 @@
+-- As record-private-shadow, for modules, see #74.
+import PrivateShadowLib
+
+n ∷ ℕ
+n = PrivateShadowLib.x
