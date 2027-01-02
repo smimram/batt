@@ -390,62 +390,6 @@ let error ?t fmt =
   in
   Printf.ksprintf (fun s -> failwith (pos ^ s)) fmt
 
-(** Typing environments: the types of variables, given by their level. We use those instead of contexts in order to compute with values: variables are given by their level in values, whereas contexts record types by entry (the two differ because declarations and [let]s extend the environment without incrementing the level), and the bunched structure of contexts is irrelevant here. *)
-module Type_env = struct
-  type t = V.level -> value
-
-  (** Type of a variable. Raises [Unification] when it is not known. *)
-  let find x (tenv : t) = tenv x
-
-  (** Add a variable of level [k] and type [a]. *)
-  let add k a (tenv : t) : t = fun x -> if x = k then a else tenv x
-
-  (** Types of the variables available in a context. *)
-  let of_context env ctx : t = fun x ->
-    let ty i (_, v) = if V.force v = V.var x then Context.assoc_opt (Env.entry_of_index env i) ctx else None in
-    match Seq.find_map Fun.id (Seq.mapi ty (List.to_seq env)) with
-    | Some a -> a
-    | None -> raise Unification
-end
-
-(** Level of the universe of a type (supposed to be well-typed), in a context of level [k], [tenv] being the types of its variables. Raises [Unification] when the level cannot be determined. *)
-let rec level k tenv v : Level.t =
-  let universe a = match V.force a with V.Type n -> n | _ -> raise Unification in
-  (* Type of a value of given type applied to a spine. *)
-  let app =
-    List.fold_right
-      (fun u a ->
-         match V.force a with
-         | V.Pi (_, _, _, b) | Arr (_, _, b) -> V.capp b u
-         | _ -> raise Unification)
-  in
-  match V.force_meta v with
-  | Def (g, l, u) -> (try universe (app l (Lazy.force g.ty)) with Unification -> level k tenv (Lazy.force u))
-  | Var (x, l) -> universe (app l (Type_env.find x tenv))
-  | Opaque ((`Postulate (_, n) | `Abstract (_, n)), l) -> universe (app l (V.Opaque.ty n))
-  | Type n -> Level.succ n
-  (* The level of a type defined by elimination is the one of its motive. *)
-  | IndType_ind (_, _, Some a, l) | Pair_ind (_, Some a, l) | Tens_ind (_, Some a, l) | Flat_ind (_, Some a, l) | J (_, Some a, l) -> universe (app l a)
-  | IndType (_, l) -> List.fold_left (fun n a -> Level.max n (level k tenv a)) Level.zero l
-  | I -> Level.zero
-  | Flat a | Eq (a, _, _) -> level k tenv a
-  | Tens (a, b) -> Level.max (level k tenv a) (level k tenv b)
-  | Pi (_, _, a, b) | Arr (_, a, b) | Sigma (a, b) ->
-    Level.max (level k tenv a) (level (k+1) (Type_env.add k a tenv) (V.capp b (V.var k)))
-  | Meta (m, _) ->
-    let rec codomain a = match V.force a with V.Pi (_, _, _, b) | Arr (_, _, b) -> codomain (V.capp b (V.var 0)) | a -> universe a in
-    let n = codomain m.ty in
-    if n = Level.unknown then raise Unification else n
-  | Hole _ -> Level.zero
-  | _ -> raise Unification
-
-(** Check that a value of type [a], up to universe levels, really has this type. *)
-let rec check_level k tenv a v =
-  match V.force a with
-  | V.Type n when n <> Level.unknown -> if not (Level.leq (level k tenv v) n) then raise Unification
-  | Pi (_, _, a, b) | Arr (_, a, b) -> check_level (k+1) (Type_env.add k a tenv) (V.capp b (V.var k)) (V.app v (V.var k))
-  | _ -> ()
-
 (** Unify two values. *)
 let unify ~pos k (t:value) (u:value) =
   incr Stats.unifications;
@@ -805,7 +749,6 @@ type solution =
     term : term; (** the metavariable applied to the variables it can depend on *)
     env : V.environment; (** environment where it was created *)
     ctx : context; (** context where it was created *)
-    check_level : value -> unit; (** check the universe levels of the solution (this raises [Unification] when those are too large) *)
   }
 
 (** Metavariables created during elaboration, most recent first: those should all be solved in the end, by a term which has the expected type (see [check_solution]). When an elaboration is discarded (some terms are elaborated twice), this should be set back to its previous value, because the metavariables of the discarded elaboration might never be solved. *)
@@ -814,7 +757,7 @@ let metas = ref ([] : solution list)
 (** Whether we are checking the solution of a metavariable, as opposed to a term given by the user. Solutions are read back from values, which do not record whether abstractions and applications are implicit: all of those are explicitly given, as if they were explicit. *)
 let rechecking = ref false
 
-(** Make sure that all the registered metavariables are solved, as well as those occurring in the given terms, and that the universes of their solutions are not too large (see test/fail/meta-universe*.batt). *)
+(** Make sure that all the registered metavariables are solved, as well as those occurring in the given terms. *)
 let check_metas terms =
   let visited = Hashtbl.create 100 in
   let unsolved = ref [] in
@@ -835,14 +778,7 @@ let check_metas terms =
   let metas = List.rev !metas in
   List.iter (fun s -> check None s.meta) metas;
   List.iter (check_term None) terms;
-  if !unsolved <> [] then failwith @@ "unsolved metavariables:\n" ^ String.concat "\n" (List.rev !unsolved);
-  (* The levels can only be computed when everything is solved. We do not have to consider the metavariables which are not registered: those created by pruning are part of the solutions of other ones, and those of discarded elaborations do not occur in terms. *)
-  List.iter
-    (fun { meta = m; check_level; _ } ->
-       let v = Option.get m.value in
-       try check_level v
-       with Unification -> failwith @@ Printf.sprintf "%s: the universe of %s is too large or cannot be determined" (Pos.opt_to_string m.pos) (V.to_string 0 v)
-    ) metas
+  if !unsolved <> [] then failwith @@ "unsolved metavariables:\n" ^ String.concat "\n" (List.rev !unsolved)
 
 (** Make sure that there are no unification problems or unsolved metavariables left, neither registered nor in the given terms, and [check] the solutions of metavariables. This is called for each declaration before creating the corresponding constant, so that constants never contain unsolved metavariables: otherwise, those could be solved with the constant itself, from which we could prove ⊥ (see test/fail/meta-scope*.batt). *)
 let finalize ~check terms =
@@ -874,10 +810,8 @@ let fresh_meta ~ctx ?pos ?(ty=V.Type Level.unknown) env =
   in
   let vars = aux [] 0 env in
   let m = V.Meta.fresh ?pos ty in
-  (* The level only has to be larger than the one of all the variables in env, which are at most as many as its entries. *)
-  let check_level v = check_level (List.length env) (Type_env.of_context env ctx) ty (V.apps v (List.map (V.eval env) vars)) in
   let term = T.apps (T.Meta (`Generated m.id)) vars in
-  metas := { meta = m; term; env; ctx; check_level } :: !metas;
+  metas := { meta = m; term; env; ctx } :: !metas;
   term
 
 (** Read back a value of level [k] as a term in the environment [env], which should contain its variables. We cannot use [V.readback] when [env] also contains names which are not new variables, such as those bound by a [let]. *)
@@ -1350,19 +1284,36 @@ and infer k env ctx (t:term) : term * value =
     let t, a = infer k env (Context.crisp ctx) t in
     Flatten t, Flat a
   | Eq (a, t, u) ->
-    (* The type is usually left implicit, in which case its universe is only known once the terms are checked. *)
-    let a = match a with Meta (`Fresh pos) -> fresh_meta ~ctx ?pos env | _ -> fst @@ check_type k env ctx a in
-    let av = V.eval env a in
-    let t = check k env ctx t av in
-    let u = check k env ctx u av in
-    let l =
-      try level k (Type_env.of_context env ctx) av
-      with Unification ->
-        (* The level is not known yet: we suppose that the type is in U, which is checked by [finalize]. *)
-        unify k env t0 (V.eval env @@ fresh_meta ~ctx ?pos:(T.Position.find_opt t0) ~ty:(V.Type Level.zero) env) av;
-        Level.zero
+    (
+      match a with
+      | Meta (`Fresh pos) ->
+        (* The type is usually left implicit, in which case its universe is only known once the terms are checked. *)
+        let a = fresh_meta ~ctx ?pos env in
+        let { meta; _ } = List.hd !metas in
+        let av = V.eval env a in
+        let t = check k env ctx t av in
+        let u = check k env ctx u av in
+        (* When the level is not known yet, we suppose that the type is in U. *)
+        let l = Option.value ~default:Level.zero @@ level env ctx av in
+        (* In any case, this will be checked by [finalize]. *)
+        meta.ty <- V.Type l;
+        Eq (a, t, u), Type l
+      | _ ->
+        let a, l = check_type k env ctx a in
+        let av = V.eval env a in
+        let t = check k env ctx t av in
+        let u = check k env ctx u av in
+        Eq (a, t, u), Type l
+    )
+  | (App _ | Meta (`Generated _)) when !rechecking && Option.is_some (T.head_meta t) ->
+    (* This only happens when computing the level of a type which is not entirely known yet: we only handle metavariables standing for types in a known universe. *)
+    let rec codomain a =
+      match V.force a with
+      | V.Pi (_, _, _, b) | Arr (_, _, b) -> codomain (V.capp b (V.var 0))
+      | Type n as a when n <> Level.unknown -> a
+      | _ -> error ~t "unknown universe"
     in
-    Eq (a, t, u), Type l
+    t, codomain (V.Meta.get (Option.get (T.head_meta t))).ty
   | App (t, icit, u) ->
     (
       let rec insert_implicits t a =
@@ -1467,19 +1418,33 @@ and infer k env ctx (t:term) : term * value =
   (* The elaborated term inherits the position of the original one. *)
   T.Position.transfer t0 t, a
 
-(** Check that the solution of a metavariable has the expected type. Unification does not take types into account, nor the way variables are bound, and could thus give ill-typed solutions, from which we could prove ⊥ (see test/fail/meta-*.batt). *)
-and check_solution { meta; term; env; ctx; _ } =
-  let v = V.eval env term in
+(** Apply [f] to a value converted to a preterm, along with the environment and the context in which it should be checked. The result is [None] for values containing holes, which cannot be checked. *)
+and recheck : 'a. V.environment -> context -> value -> (int -> V.environment -> context -> term -> 'a) -> 'a option = fun env ctx v f ->
   let env, ctx = Context.variables env ctx in
   let k = List.length env in
   let t = V.readback k v in
-  (* Solutions containing holes cannot be checked. *)
-  if not (T.has_hole t) then
+  if T.has_hole t then None else
     let set b = rechecking := b; T.Position.enabled := not b in
     set true;
     Fun.protect ~finally:(fun () -> set false) @@ fun () ->
-    try ignore @@ check k env ctx (T.to_preterm (List.map fst env) t) meta.ty
-    with Failure e -> failwith @@ Printf.sprintf "%s: incorrect value %s for an argument of type %s: %s" (Pos.opt_to_string meta.pos) (string_of_value k env v) (string_of_value k env meta.ty) e
+    Some (f k env ctx (T.to_preterm (List.map fst env) t))
+
+(** Universe level of a type given by a value, if it can be determined: it might contain metavariables which are not solved yet. *)
+and level env ctx a =
+  let s = Unification.save () in
+  let l = try recheck env ctx a (fun k env ctx a -> snd @@ check_type k env ctx a) with Failure _ -> None in
+  (* This should not have any effect: the constraints are the ones of the final check. *)
+  Unification.restore s;
+  l
+
+(** Check that the solution of a metavariable has the expected type. Unification does not take types into account, nor the way variables are bound, and could thus give ill-typed solutions, from which we could prove ⊥ (see test/fail/meta-*.batt). *)
+and check_solution { meta; term; env; ctx } =
+  let v = V.eval env term in
+  try ignore @@ recheck env ctx v (fun k env ctx t -> check k env ctx t meta.ty)
+  with Failure e ->
+    let env, _ = Context.variables env ctx in
+    let to_string = string_of_value (List.length env) env in
+    failwith @@ Printf.sprintf "%s: incorrect value %s for an argument of type %s: %s" (Pos.opt_to_string meta.pos) (to_string v) (to_string meta.ty) e
 
 and check_decls k env ctx (decls:T.decls) =
   let tm = ref [] in

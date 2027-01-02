@@ -295,23 +295,12 @@ under type formers: given `F ∷ U → U`, we have to write `λ A . F A` and not
 in order to obtain a function `U → TYPE`. In `unify`, universes are only equal
 when their levels are.
 
-**Levels of values.** Because of cumulativity, two types can be unified without
+**Levels of solutions.** Because of cumulativity, two types can be unified without
 being in the same universe, so that the levels of the solutions of metavariables
 have to be checked. With `id ∷ {X : U} → X → X`, this is what prevents `id A`, for
 `A : U`, from being accepted by taking `U` for `X`. This is not done by `unify`,
-but at the end of each declaration, once all the metavariables are solved
-(`check_level`, called by `check_metas`). In particular, a level which is too
-large does not make unification backtrack. At this point, we only have a value,
-whose level is computed by `level`:
-
-- for variables, definitions, opaque constants and stuck eliminators, it is read off
-  their type, which is why those are recorded (`Type_env`, `global.ty`, `Opaque.ty`
-  and the [annotations of eliminators](#metavariables-and-unification));
-- for type formers, it is computed as above.
-
-If the level cannot be determined, `level` fails and the solution is rejected.
-This is redundant with the check of solutions described
-[above](#metavariables-and-unification), which also takes universes into account.
+but when [checking solutions](#metavariables-and-unification). In particular, a
+level which is too large does not make unification backtrack.
 
 **Unknown levels.** A metavariable records the type against which it is checked.
 When there is none (`_` is inferred), this type is itself a metavariable, whose
@@ -326,10 +315,11 @@ above the largest one would contain itself.
 There are two situations where a type is commonly left implicit:
 
 - in `x ≡ y`, the level of the type is computed after checking `x` and `y`, which
-  usually determine it. If it is still not known then, we suppose that the type is
-  in `U`, by unifying it with a metavariable of type `U`: this is checked at the
-  end of the declaration, as for other metavariables. For instance,
-  `let p : _ ≡ _ = q in tt` is rejected when `q` has type `U ≡ U`;
+  usually determine it. This is done by inferring the type of its value, as for
+  solutions (`level`). If it is still not known then, we suppose that the type is in
+  `U`. In both cases, the level is recorded in the type of the metavariable, so that
+  it is checked at the end of the declaration, as for other metavariables. For
+  instance, `let p : _ ≡ _ = q in tt` is rejected when `q` has type `U ≡ U`;
 - a `_` given where a type is expected (e.g. `y ∷ _`) always stands for a type in
   `U`, because `check_type` unifies its type with `Type 0`.
 

@@ -109,6 +109,12 @@ let rec app_spine ?icit t = function
   | u::uu -> app ?icit (app_spine t uu) u
   | [] -> t
 
+(** Metavariable (given by its identifier) at the head of a term. *)
+let rec head_meta = function
+  | App (t, _, _) -> head_meta t
+  | Meta (`Generated id) -> Some id
+  | _ -> None
+
 (** Crispness of a declaration with given qualifiers. *)
 let crispness_of_qualifiers q : crispness = if List.mem (Crisp : qualifier) q then Crisp else Normal
 
