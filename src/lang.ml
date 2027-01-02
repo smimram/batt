@@ -468,9 +468,9 @@ let unify ~pos k (t:value) (u:value) =
         let var y = T.Var' (r.cod - y - 1) in
         let spine l (t:term) = T.app_spine t (List.map (rename r) l) in
         (* Eliminators are annotated by their type, which is dropped when it cannot be renamed. *)
-        let elim ty l t =
+        let elim a l t =
           spine l @@
-          match ty with
+          match a with
           | None -> t
           | Some a ->
             let s = Unification.save () in
@@ -532,29 +532,29 @@ let unify ~pos k (t:value) (u:value) =
         | Type n -> Type n
         | IndType (i, l) -> IndType (i, List.map (rename r) l)
         | IndTerm (t, l) -> IndTerm (t, List.map (rename r) l)
-        | IndType_ind (i, t, ty, l) -> elim ty l @@ IndType_ind (i, List.map (rename r) t)
+        | IndType_ind (i, t, a, l) -> elim a l @@ IndType_ind (i, List.map (rename r) t)
         | Pair (t, u) -> Pair (rename r t, rename r u)
-        | Pair_ind ((x,y,_,_) as t, ty, l) ->
+        | Pair_ind ((x,y,_,_) as t, a, l) ->
           let k = r.dom in
           let t = V.capp2 t (V.var k) (V.var (k+1)) in
           let t = rename (lift (lift r)) t in
-          elim ty l @@ Pair_ind (x, y, t)
+          elim a l @@ Pair_ind (x, y, t)
         | Tens (a,b) -> Tens (rename r a, rename r b)
         | TensPair (t, u) -> TensPair (rename r t, rename r u)
-        | Tens_ind ((x,y,_,_) as t, ty, l) ->
+        | Tens_ind ((x,y,_,_) as t, a, l) ->
           let k = r.dom in
           let t = V.capp2 t (V.var k) (V.var (k+1)) in
           let t = rename (lift (lift r)) t in
-          elim ty l @@ Tens_ind (x, y, t)
+          elim a l @@ Tens_ind (x, y, t)
         | Eq(a,t,u) -> Eq (rename r a, rename r t, rename r u)
         | Refl t -> Refl (rename r t)
-        | J (t, ty, l) -> elim ty l @@ J (rename r t)
+        | J (t, a, l) -> elim a l @@ J (rename r t)
         | Flat a -> Flat (rename r a)
         | Flatten t -> Flatten (rename r t)
-        | Flat_ind ((x,_,_) as t, ty, l) ->
+        | Flat_ind ((x,_,_) as t, a, l) ->
           let t = V.capp t (V.var r.dom) in
           let t = rename (lift r) t in
-          elim ty l @@ Flat_ind (x, t)
+          elim a l @@ Flat_ind (x, t)
         | Hole (pos, l) -> spine l @@ Hole pos
         | Var (x, l) ->
           (* x is a level in the domain and y a level in the codomain. *)

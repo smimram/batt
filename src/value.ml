@@ -286,7 +286,7 @@ and app t u =
     (* The argument is only forced when it has to be inspected: otherwise, definitions are kept folded. *)
     match force t with
     | Abs f -> capp f u
-    | IndType_ind (ind, args, ty, []) as t ->
+    | IndType_ind (ind, args, a, []) as t ->
       (
         match ind, args, force u with
         | `Unit, [t], IndTerm (`Unit, []) -> t
@@ -296,17 +296,17 @@ and app t u =
         | `Nat, [_tz;ts], IndTerm (`Succ, [n]) -> apps ts [n; app t n]
         | `List, [tn;_tc], IndTerm (`Nil, []) -> tn
         | `List, [_tn;tc], IndTerm (`Cons, [x; l]) -> apps tc [x; l; app t l]
-        | _ -> IndType_ind (ind, args, ty, [u])
+        | _ -> IndType_ind (ind, args, a, [u])
       )
-    | IndType_ind (ind, t, ty, l) -> IndType_ind (ind, t, ty, u::l)
-    | Pair_ind (t, ty, []) -> (match force u with Pair (u, v) -> capp2 t u v | _ -> Pair_ind (t, ty, [u]))
-    | Pair_ind (t, ty, l) -> Pair_ind (t, ty, u::l)
-    | Tens_ind (t, ty, []) -> (match force u with TensPair (u, v) -> capp2 t u v | _ -> Tens_ind (t, ty, [u]))
-    | Tens_ind (t, ty, l) -> Tens_ind (t, ty, u::l)
-    | Flat_ind (t, ty, []) -> (match force u with Flatten u -> capp t u | _ -> Flat_ind (t, ty, [u]))
-    | Flat_ind (t, ty, l) -> Flat_ind (t, ty, u::l)
-    | J (r, ty, ([_] as l)) -> (match force u with Refl _ -> r | _ -> J (r, ty, u::l))
-    | J (r, ty, l) -> J (r, ty, u::l)
+    | IndType_ind (ind, t, a, l) -> IndType_ind (ind, t, a, u::l)
+    | Pair_ind (t, a, []) -> (match force u with Pair (u, v) -> capp2 t u v | _ -> Pair_ind (t, a, [u]))
+    | Pair_ind (t, a, l) -> Pair_ind (t, a, u::l)
+    | Tens_ind (t, a, []) -> (match force u with TensPair (u, v) -> capp2 t u v | _ -> Tens_ind (t, a, [u]))
+    | Tens_ind (t, a, l) -> Tens_ind (t, a, u::l)
+    | Flat_ind (t, a, []) -> (match force u with Flatten u -> capp t u | _ -> Flat_ind (t, a, [u]))
+    | Flat_ind (t, a, l) -> Flat_ind (t, a, u::l)
+    | J (r, a, ([_] as l)) -> (match force u with Refl _ -> r | _ -> J (r, a, u::l))
+    | J (r, a, l) -> J (r, a, u::l)
     | Var (x, l) -> Var (x, u::l)
     | Meta (m, l) -> Meta (m, u::l)
     | Hole (pos, l) -> Hole (pos, u::l)
@@ -359,11 +359,11 @@ and unblock t =
     | _ -> None
   in
   match t with
-  | Pair_ind (c, ty, l) -> elim (Pair_ind (c, ty, [])) l 0
-  | Tens_ind (c, ty, l) -> elim (Tens_ind (c, ty, [])) l 0
-  | Flat_ind (c, ty, l) -> elim (Flat_ind (c, ty, [])) l 0
-  | IndType_ind (i, a, ty, l) -> elim (IndType_ind (i, a, ty, [])) l 0
-  | J (r, ty, l) -> elim (J (r, ty, [])) l 1
+  | Pair_ind (c, a, l) -> elim (Pair_ind (c, a, [])) l 0
+  | Tens_ind (c, a, l) -> elim (Tens_ind (c, a, [])) l 0
+  | Flat_ind (c, a, l) -> elim (Flat_ind (c, a, [])) l 0
+  | IndType_ind (i, t, a, l) -> elim (IndType_ind (i, t, a, [])) l 0
+  | J (r, a, l) -> elim (J (r, a, [])) l 1
   | _ -> None
 
 (** Join and meet of interval values. Only the laws for the constants are applied here, the other ones being handled during conversion (see [interval_le] in lang.ml). *)
@@ -386,28 +386,28 @@ let rec readback ?(index=fun k i -> k - i - 1) k v : Term.t =
   let readback = readback ~index in
   (* Binders keep the name of the original variable (Term.to_string takes care of avoiding clashes). *)
   let spine l t = Term.app_spine t (List.map (readback k) l) in
-  let elim ty l t = spine l (match ty with Some a -> Term.Cast (t, readback k a) | None -> t) in
+  let elim a l t = spine l (match a with Some a -> Term.Cast (t, readback k a) | None -> t) in
   match force_meta v with
   | Def (g, l, _) -> spine l @@ Global (g.name, g.id)
   | Type n -> Type n
   | IndType (ind, l) -> IndType (ind, List.map (readback k) l)
-  | IndType_ind (ind, args, ty, l) -> elim ty l @@ IndType_ind (ind, List.map (readback k) args)
+  | IndType_ind (ind, args, a, l) -> elim a l @@ IndType_ind (ind, List.map (readback k) args)
   | IndTerm (t, l) -> IndTerm (t, List.map (readback k) l)
   | Pi (i, c, a, ((x,_,_) as b)) -> Pi (i, c, x, readback k a, readback (k+1) (capp b (var k)))
   | Abs ((x,_,_) as f) -> Abs (Explicit, x, readback (k+1) (capp f (var k)))
   | Sigma (a, ((x,_,_) as b)) -> Sigma (x, readback k a, readback (k+1) (capp b (var k)))
   | Pair (t, u) -> Pair (readback k t, readback k u)
-  | Pair_ind ((x,y,_,_) as t, ty, l) -> elim ty l @@ Pair_ind (x, y, readback (k+2) @@ capp2 t (var k) (var (k+1)))
+  | Pair_ind ((x,y,_,_) as t, a, l) -> elim a l @@ Pair_ind (x, y, readback (k+2) @@ capp2 t (var k) (var (k+1)))
   | Arr (s, a, ((x,_,_) as b)) -> Arr (s, x, readback k a, readback (k+1) (capp b (var k)))
   | Tens (a, b) -> Tens (readback k a, readback k b)
   | TensPair (t, u) -> TensPair (readback k t, readback k u)
-  | Tens_ind ((x,y,_,_) as t, ty, l) -> elim ty l @@ Tens_ind (x, y, readback (k+2) @@ capp2 t (var k) (var (k+1)))
+  | Tens_ind ((x,y,_,_) as t, a, l) -> elim a l @@ Tens_ind (x, y, readback (k+2) @@ capp2 t (var k) (var (k+1)))
   | Flat a -> Flat (readback k a)
   | Flatten t -> Flatten (readback k t)
-  | Flat_ind ((x,_,_) as t, ty, l) -> elim ty l @@ Flat_ind (x, readback (k+1) (capp t (var k)))
+  | Flat_ind ((x,_,_) as t, a, l) -> elim a l @@ Flat_ind (x, readback (k+1) (capp t (var k)))
   | Eq (a, t, u) -> Eq (readback k a, readback k t, readback k u)
   | Refl t -> Refl (readback k t)
-  | J (r, ty, l) -> elim ty l @@ J (readback k r)
+  | J (r, a, l) -> elim a l @@ J (readback k r)
   | Meta (m, l) -> spine l @@ Meta (`Generated m.id)
   | Var (i, l) -> spine l @@ Var' (index k i)
   | Opaque (n, l) -> spine l @@ Opaque (Some n)
