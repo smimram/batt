@@ -1,0 +1,3 @@
+-- The solution λ X . (X , tt) of _ is not well-typed: it takes an argument in TYPE, whereas X is in U in the equation. Otherwise, U would be equal to an element of U, from which we could prove ⊥, see #77.
+ex ∷ Σ (F : TYPE → Σ (X : U) . ⊤) . ((X : U) → F X ≡ (X , tt))
+ex = (_ , λ X . refl)

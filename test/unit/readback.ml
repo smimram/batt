@@ -1,4 +1,4 @@
-(** Tests for [Lang.readback_in], which reads back a value as a term in a given environment. *)
+(** Tests for reading back values as terms in a given environment ([Lang.readback_in]), or as preterms ([Term.to_preterm] and [Lang.Context.variables]). *)
 
 module T = Term
 module V = Value
@@ -65,6 +65,64 @@ let () =
   check "missing variable under a binder" (fails 2 ["y", tt; "x1", x1] (V.Abs ("z", Var' 1, ["a", x0])));
   check "missing variable which is not used" (not (fails 2 ["y", tt; "x1", x1] x1))
 
+(** Forget the names of bound variables. *)
+let rec nameless t =
+  let bind (t : T.t) = Some (nameless t) in
+  T.map
+    (function
+      | T.Pi (i, c, x, a, b) when x <> "" -> bind (Pi (i, c, "", a, b))
+      | Arr (s, x, a, b) when x <> "" -> bind (Arr (s, "", a, b))
+      | Sigma (x, a, b) when x <> "" -> bind (Sigma ("", a, b))
+      | Abs (i, x, t) when x <> "" -> bind (Abs (i, "", t))
+      | Flat_ind (x, t) when x <> "" -> bind (Flat_ind ("", t))
+      | Pair_ind (x, y, t) when x <> "" || y <> "" -> bind (Pair_ind ("", "", t))
+      | _ -> None) t
+
+(** Whether evaluating the preterm obtained from [v] gives [v], the names of the variables being the ones of [env]. *)
+let roundtrip_preterm env v =
+  let k = List.length env in
+  let t = V.readback k v in
+  nameless (V.readback k (V.eval env (T.to_preterm (List.map fst env) t))) = nameless t
+
+let () =
+  let preterm vars t t' = check (T.to_string t') (T.to_preterm vars t = t') in
+  preterm ["y"; "x"] (Pair (Var' 0, Var' 1)) (Pair (Var "y", Var "x"));
+  (* Bound variables are renamed when they would hide another one. *)
+  preterm ["x"] (Abs (Explicit, "x", Pair (Var' 0, Var' 1))) (Abs (Explicit, "x'", Pair (Var "x'", Var "x")));
+  preterm [] (Pair_ind ("x", "x", Pair (Var' 1, Var' 0))) (Pair_ind ("x", "x'", Pair (Var "x", Var "x'")));
+  preterm [] (Pi (Explicit, Crisp, "x", I, Abs (Explicit, "x", Var' 1))) (Pi (Explicit, Crisp, "x", I, Abs (Explicit, "x'", Var "x")));
+  (* The domain is not under the binder. *)
+  preterm ["x"] (Sigma ("x", Var' 0, Var' 0)) (Sigma ("x'", Var "x", Var "x'"));
+  (* Variables have to be named. *)
+  preterm [] (Abs (Explicit, "_", Var' 0)) (Abs (Explicit, "x", Var "x"))
+
+let () =
+  let module C = Lang.Context in
+  let variables env ctx = C.variables env ctx in
+  (* Extend an environment and a context with a variable. *)
+  let add ext (env, ctx) x v = let env = (x, v)::env in env, ext ctx env x unit in
+  let crisp = add C.ext_crisp and normal = add (fun ctx env -> C.ext ctx env) in
+  let available (_, ctx) e = C.assoc_opt e ctx <> None in
+  let start = ["builtin", unit], C.empty in
+  (* Other names are removed, and entries become levels. *)
+  let env, ctx = normal (normal (crisp start "x" x0) "d" tt) "y" x1 in
+  let env', _ as r = variables env ctx in
+  check "variables" (env' = ["y", x1; "x", x0]);
+  check "variables are available" (available r 0 && available r 1);
+  let _, ctx' = r in
+  check "crispness" (let r = env', C.crisp ctx' in available r 0 && not (available r 1));
+  (* Aliases are removed, including when they have another crispness. *)
+  let env, ctx = normal (crisp start "x" x0) "y" x0 in
+  let env', ctx' = variables env ctx in
+  check "alias" (env' = ["x", x0] && available (env', C.crisp ctx') 0);
+  (* A variable which is not in the context is still in the environment. *)
+  let env, ctx = normal start "x" x0 in
+  let env', _ as r = variables env (C.crisp ctx) in
+  check "not available" (env' = ["x", x0] && not (available r 0));
+  (* Names are made distinct. *)
+  let env, ctx = normal (normal start "x" x0) "x" x1 in
+  check "distinct names" (fst (variables env ctx) = ["x'", x1; "x", x0])
+
 (** Random environment with [k] variables, most recent first, along with other names. *)
 let random_env k =
   let rec definitions n env =
@@ -83,17 +141,18 @@ let random_env k =
 
 (** Random term with [n] variables in the environment. *)
 let rec random_term size n : T.t =
+  let x () = List.nth ["_"; "x0"; "x1"; "z"] (Random.int 4) in
   let t = random_term (size-1) in
   if size = 0 then (if n = 0 || Random.int 5 = 0 then IndTerm (`Unit, []) else Var' (Random.int n)) else
     match Random.int 9 with
-    | 0 -> Pi (Explicit, Normal, "z", t n, t (n+1))
-    | 1 -> Arr (Left, "z", t n, t (n+1))
-    | 2 -> Sigma ("z", t n, t (n+1))
-    | 3 -> Abs (Explicit, "z", t (n+1))
+    | 0 -> Pi (Explicit, Normal, x (), t n, t (n+1))
+    | 1 -> Arr (Left, x (), t n, t (n+1))
+    | 2 -> Sigma (x (), t n, t (n+1))
+    | 3 -> Abs (Explicit, x (), t (n+1))
     | 4 -> Pair (t n, t n)
     | 5 -> Eq (t n, t n, t n)
-    | 6 -> Cast (Pair_ind ("z", "w", t (n+2)), t n)
-    | 7 -> Cast (Flat_ind ("z", t (n+1)), t n)
+    | 6 -> Cast (Pair_ind (x (), x (), t (n+2)), t n)
+    | 7 -> Cast (Flat_ind (x (), t (n+1)), t n)
     | _ -> Cast (IndType_ind (`Bool, [t n; t n]), t n)
 
 let () =
@@ -102,7 +161,8 @@ let () =
     let k = Random.int 5 in
     let env = random_env k in
     let v = V.eval env @@ random_term (Random.int 5) (List.length env) in
-    check (Printf.sprintf "random %d" i) (roundtrip k env v)
+    check (Printf.sprintf "random %d" i) (roundtrip k env v);
+    check (Printf.sprintf "random preterm %d" i) (roundtrip_preterm (variables k) v)
   done
 
 let () = if !failures > 0 then (Printf.printf "%d failures\n" !failures; exit 1)

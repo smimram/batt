@@ -1,0 +1,3 @@
+-- As meta-binder-crisp, for lax functions: the solution λ x . f x of _ is not well-typed because f and x are not separated by a tensor, whereas they are in the equation, see #77.
+ex ∷ {A B ∷ U} (f : A →ᵣ B) → Σ (F : A → B) . ((x : A) →ᵣ F x ≡ f x)
+ex f = (_ , λ x . refl)

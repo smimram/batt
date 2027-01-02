@@ -108,3 +108,46 @@ local-vec ∷ Σ (F : ℕ → U → U) . ((n : ℕ) (X : U) → F n X ≡ (recor
   vec (succ n) X = X × rec X
  end).vec n X)
 local-vec = (_ , λ n X . refl)
+
+-- the induction hypothesis of f is crisp, although there is a non-crisp variable when f is used
+postulate cnat ∷ (n ∷ ℕ) → ℕ
+
+crisp-hyp ∷ (y : ℕ) → P {(n ∷ ℕ) → ℕ} ((record
+  f ∷ (n ∷ ℕ) → ℕ
+  f zero = 0
+  f (succ n) = cnat rec
+ end).f) → ⊤
+crisp-hyp y p = use p
+
+crisp-hyp-app ∷ (m ∷ ℕ) (y : ℕ) → P ((record
+  f ∷ (n ∷ ℕ) → ℕ
+  f zero = 0
+  f (succ n) = cnat rec
+ end).f m) → ⊤
+crisp-hyp-app m y p = use p
+
+-- the same, next to a non-crisp variable which is used
+crisp-hyp-pair ∷ (y z : ℕ) → (let f : (n ∷ ℕ) → ℕ = (record
+  g ∷ (n ∷ ℕ) → ℕ
+  g zero = 0
+  g (succ n) = cnat rec
+ end).g in Σ (w : ((n ∷ ℕ) → ℕ) × ℕ) . w ≡ (f , z))
+crisp-hyp-pair y z = (_ , refl)
+
+-- a crisp variable remains crisp when it has a non-crisp alias
+crisp-alias ∷ (x ∷ A) → P (𝄫x) → ⊤
+crisp-alias x p = let y : A = x in use p
+
+-- the solution is a function which is applied to variables bound in the equation
+binder ∷ Σ (F : A → A × A) . ((x : A) → F x ≡ (x , x))
+binder = (_ , λ x . refl)
+
+binder-crisp ∷ Σ (F : (x ∷ A) → ♭A) . ((x ∷ A) → F x ≡ 𝄫x)
+binder-crisp = (_ , λ x . refl)
+
+binder-lax ∷ (f : A →ᵣ A) → Σ (F : A →ᵣ A) . ((x : A) →ᵣ F x ≡ f x)
+binder-lax f = (_ , λ x . refl)
+
+-- x is crisp in the equation and not in the type of F, which is fine because the solution λ x . x does not use the fact that it is crisp
+binder-crisp-normal ∷ {A ∷ U} → Σ (F : A → A) . ((x ∷ A) → F x ≡ x)
+binder-crisp-normal = (_ , λ x . refl)

@@ -1,0 +1,70 @@
+-- A closed proof of ⊥ from the bug of meta-binder-universe, see #77.
+--
+-- We first construct an element V of U which is equal to U, so that U is
+-- essentially an element of itself. We then use Hurkens' paradox, which is a
+-- simplification of Girard's paradox, see
+--
+--   Antonius J. C. Hurkens, A simplification of Girard's paradox, TLCA 1995,
+--   LNCS 902, pp. 266-278, https://doi.org/10.1007/BFb0014058
+
+--- U is in U
+
+T ∷ TYPE
+T = Σ (X : U) . ⊤
+
+-- this is the declaration which should be rejected: the solution λ X . (X , tt)
+-- of _ takes an argument in TYPE, whereas X is in U in the equation
+ex ∷ Σ (F : TYPE → T) . ((X : U) → F X ≡ (X , tt))
+ex = (_ , λ X . refl)
+
+fst ∷ T → U
+fst (X , x) = X
+
+lower ∷ (Σ (F : TYPE → T) . ((X : U) → F X ≡ (X , tt))) → TYPE → T
+lower (F , p) = F
+
+V ∷ U
+V = fst (lower ex U)
+
+V-is-U ∷ V ≡{TYPE} U
+V-is-U = refl
+
+--- Hurkens' paradox
+
+-- predicates on X: this is in U because V is
+P ∷ U → U
+P X = X → V
+
+-- a type W with functions between W and P (P W): this quantifies over all the
+-- types in U, including W itself
+W ∷ U
+W = (X : V) → (P (P X) → X) → P (P X)
+
+τ ∷ P (P W) → W
+τ t X f p = t (λ x . p (f (x X f)))
+
+σ ∷ W → P (P W)
+σ s = s W τ
+
+-- We say that y is a predecessor of x when p y holds for every p such that
+-- σ x p, and that p is inductive when σ x p implies p x for every x.
+
+-- the elements y such that τ (σ y) is not a predecessor of y
+Δ ∷ P W
+Δ y = ((p : P W) → σ y p → p (τ (σ y))) → ⊥
+
+-- the element corresponding to the inductive predicates
+Ω ∷ W
+Ω = τ (λ p . (x : W) → σ x p → p x)
+
+-- every inductive predicate holds for Ω
+Ω-inductive ∷ (p : P W) → ((x : W) → σ x p → p x) → p Ω
+Ω-inductive p h = h Ω (λ x . h (τ (σ x)))
+
+-- Δ is inductive, and thus holds for Ω
+Δ-inductive ∷ (x : W) → σ x Δ → Δ x
+Δ-inductive x h h' = h' Δ h (λ p . h' (λ y . p (τ (σ y))))
+
+-- but τ (σ Ω) is a predecessor of Ω
+bot ∷ ⊥
+bot = Ω-inductive Δ Δ-inductive (λ p . Ω-inductive (λ y . p (τ (σ y))))
