@@ -459,6 +459,15 @@ not to be fully satisfied are marked with ⚠.
     determined, and the solutions containing those would be rejected.
   - _Tests:_ [meta-solutions](test/meta-solutions.batt).
 
+- **Evaluating a value read back in an environment gives the same value**. The
+  environment can contain names which are not new variables (bound by a `let`, or
+  fields of a record) and multiple names for a same variable, so that indices cannot be
+  deduced from levels as in `V.readback`.
+  - _Where:_ `readback_in`, which is used by `annotate`.
+  - _Why:_ annotations would otherwise mention other variables.
+  - _Tests:_ [unit/readback](test/unit/readback.ml),
+    [let-eliminator](test/let-eliminator.batt).
+
 - **Metavariables are only applied to the variables available in their context**,
   each one occurring once. Since solutions can only use those, a crisp
   metavariable cannot be solved with a non-crisp variable.

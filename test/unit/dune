@@ -1,0 +1,4 @@
+(test
+ (name readback)
+ (libraries batt)
+)
