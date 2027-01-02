@@ -220,14 +220,13 @@ other value would do. We do not come back on this choice if it makes a later
 problem fail, or if the unification of the arguments was deferred and fails
 afterward.
 
-**Types.** Unification does not take types into account, and the motives of
-eliminators are not recorded in values. From `fst z = fst ?0`, we thus cannot
-deduce that `?0` is `z`, because their types might differ: the arguments of stuck
-eliminators are only compared, without solving metavariables (`~solve:false`), and
-the problem is deferred if it is blocked by a metavariable. The arguments of
-definitions being unified before unfolding, this does not apply if `fst` is a
-definition whose implicit arguments can be unified. The universe of solutions is
-checked separately, see [below](#universes).
+**Types.** Unification does not take types into account. From `fst z = fst ?0`, we
+thus cannot deduce that `?0` is `z`, because their types might differ: the
+arguments of stuck eliminators are only compared, without solving metavariables
+(`~solve:false`), and the problem is deferred if it is blocked by a metavariable.
+The arguments of definitions being unified before unfolding, this does not apply if
+`fst` is a definition whose implicit arguments can be unified. The universe of
+solutions is checked separately, see [below](#universes).
 
 **Conversion.** `unify` is also what decides whether two types are equal, there is
 no separate function for this. In addition to computation, it handles the η-rules
@@ -274,19 +273,20 @@ but at the end of each declaration, once all the metavariables are solved
 large does not make unification backtrack. At this point, we only have a value,
 whose level is computed by `level`:
 
-- for variables, definitions and opaque constants, it is read off their type,
-  which is why those are recorded (`Type_env`, `global.ty`, `Opaque.ty`);
-- for type formers, it is computed as above;
-- for a type defined by induction, it is the maximum of those of the branches. It
-  is not determined when a branch applies the recursive call to other arguments,
-  since its level might depend on those: with `G zero X = X` and
-  `G (succ n) X = rec U`, the type `G 1 ⊤` is `U` although `G 0 ⊤` is `⊤`.
+- for variables, definitions, opaque constants and stuck eliminators, it is read off
+  their type, which is why those are recorded (`Type_env`, `global.ty`, `Opaque.ty`
+  and the annotations of eliminators, see below);
+- for type formers, it is computed as above.
 
-Motives are not recorded in values, so that the level of the other stuck
-eliminators is not known, in which case `level` fails and the solution is
-rejected. This is the case for a type obtained by a local projection
-`λ (X , x) . X`. The workaround is to define the projection at toplevel, since
-its level is then given by its type.
+If the level cannot be determined, `level` fails and the solution is rejected.
+
+**Annotations of eliminators.** The type of a stuck eliminator, such as
+`(λ (X , x) . X) z`, cannot be deduced from the eliminator itself: we need to know its
+motive. When elaborating an eliminator, `check` thus annotates it with its type
+(`T.Cast`, see `annotate`), which is kept in values (the argument of type `t option`) and in
+cached modules. Conversion ignores those annotations. When solving a metavariable, the
+annotation is dropped if it uses variables which are not available (`elim` in
+`solve_meta`), in which case the level cannot be determined.
 
 **Unknown levels.** A metavariable records the type against which it is checked.
 When there is none (`_` is inferred), this type is itself a metavariable, whose
@@ -451,6 +451,22 @@ not to be fully satisfied are marked with ⚠.
     [fail/meta-universe-pair](test/fail/meta-universe-pair.batt),
     [fail/meta-universe-rec](test/fail/meta-universe-rec.batt),
     [fail/meta-universe-rec-app](test/fail/meta-universe-rec-app.batt).
+
+- **Elaborated eliminators are annotated with their type**.
+  - _Where:_ `annotate`, called by `check`; `V.eval`, `V.readback` and `solve_meta`
+    preserve annotations.
+  - _Why:_ the level of types defined by stuck eliminators could otherwise not be
+    determined, and the solutions containing those would be rejected.
+  - _Tests:_ [meta-solutions](test/meta-solutions.batt).
+
+- **Evaluating a value read back in an environment gives the same value**. The
+  environment can contain names which are not new variables (bound by a `let`, or
+  fields of a record) and multiple names for a same variable, so that indices cannot be
+  deduced from levels as in `V.readback`.
+  - _Where:_ `readback_in`, which is used by `annotate`.
+  - _Why:_ annotations would otherwise mention other variables.
+  - _Tests:_ [unit/readback](test/unit/readback.ml),
+    [let-eliminator](test/let-eliminator.batt).
 
 - **Metavariables are only applied to the variables available in their context**,
   each one occurring once. Since solutions can only use those, a crisp

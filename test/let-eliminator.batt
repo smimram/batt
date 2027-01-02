@@ -1,0 +1,50 @@
+-- Eliminators are annotated with their type, which is a term in the current environment: the names bound by a let have to be taken into account in the indices of variables, see readback_in in lang.ml.
+
+-- after the variables
+after ∷ (A : U) (B : A → U) (x : A) → (B x × ⊤) → B x
+after A B x = let u : ⊤ = tt in let v : ⊤ = tt in λ (y , z) . y
+
+-- between the variables
+between ∷ (A : U) → (B : A → U) → (x : A) → (B x × ⊤) → B x
+between A = let u : ⊤ = tt in λ B . let v : ⊤ = tt in λ x . let w : ⊤ = tt in λ (y , z) . y
+
+-- aliases of variables
+alias ∷ (A : U) (B : A → U) (x : A) → (B x × ⊤) → B x
+alias A B x = let C : A → U = B in let y : A = x in let B : A → U = C in λ (z , t) . z
+
+-- a name which hides a variable
+shadow ∷ (A : U) (B : A → U) (x : A) → (B x × ⊤) → B x
+shadow A B x = let p : (B x × ⊤) → B x = (let B : ⊤ = tt in let x : ⊤ = tt in λ (y , z) . y) in p
+
+-- the previous fields of a record are also names which are not variables
+booleans ∷ (A : U) (B : bool → A → U) (x : A) → B false x → B true x → (b : bool) → B b x
+booleans A B x y z = (record
+  u : ⊤
+  u = tt
+  f : (b : bool) → B b x
+  f false = y
+  f true = z
+ end).f
+
+naturals ∷ (B : ℕ → U) → B 0 → ((n : ℕ) → B n → B (succ n)) → (n : ℕ) → B n
+naturals B y s = (record
+  u : ⊤
+  u = tt
+  f : (n : ℕ) → B n
+  f zero = y
+  f (succ n) = s n rec
+ end).f
+
+-- path induction
+paths ∷ (A : U) (B : A → U) (x : A) → B x → (y : A) → x ≡ y → B y
+paths A B x = let u : ⊤ = tt in λ b . let v : ⊤ = tt in λ refl . b
+
+-- the type of an eliminator is also used when it occurs in the solution of a metavariable
+solution ∷ (A : U) (B : A → U) (x : A) → (let u : ⊤ = tt in let f : (B x × ⊤) → B x = λ (y , z) . y in Σ (F : (B x × ⊤) → B x) . F ≡ f)
+solution A B x = let u : ⊤ = tt in (_ , refl)
+
+solution-alias ∷ (A ∷ U) (B ∷ A → U) (x ∷ A) → (let y : A = x in let f : (B y × ⊤) → B x = λ (z , t) . z in Σ (F : (B x × ⊤) → B y) . F ≡ f)
+solution-alias A B x = let y : A = x in (_ , refl)
+
+solution-stuck ∷ (A : U) (B : A → U) (x : A) (p : B x × ⊤) → (let u : ⊤ = tt in let f : (B x × ⊤) → B x = λ (y , z) . y in Σ (b : B x) . b ≡ f p)
+solution-stuck A B x p = let u : ⊤ = tt in (_ , refl)

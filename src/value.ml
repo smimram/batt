@@ -16,25 +16,26 @@ type level = int
 
 (** A value. *)
 type t =
+  (* The optional value in eliminators ([IndType_ind], [Pair_ind], [Tens_ind], [Flat_ind] and [J]) is their type, before being applied to the spine. It is only used to compute universe levels (see [level] in lang.ml), and is in particular ignored by conversion. It is not known when it uses variables which are not available, see [rename] in lang.ml. *)
   | Type of Level.t
   | IndType of inductive_type * t list
   | IndTerm of inductive_term * t list
-  | IndType_ind of inductive_type * t list * spine
+  | IndType_ind of inductive_type * t list * t option * spine
   | Pi of icit * crispness * t * closure
   | Abs of closure
   | Sigma of t * closure
   | Pair of t * t
-  | Pair_ind of closure2 * spine
+  | Pair_ind of closure2 * t option * spine
   | Arr of side * t * closure
   | Tens of t * t
   | TensPair of t * t
-  | Tens_ind of closure2 * spine
+  | Tens_ind of closure2 * t option * spine
   | Flat of t
   | Flatten of t
-  | Flat_ind of closure * spine
+  | Flat_ind of closure * t option * spine
   | Eq of t * t * t
   | Refl of t
-  | J of t * spine
+  | J of t * t option * spine
   | Meta of meta * spine
   | Var of level * spine (** a variable given by its de Bruijn level (0 is the outermost variable) *)
   | Hole of (Pos.t [@opaque]) * spine
@@ -204,23 +205,34 @@ let rec eval (env:environment) : Term.t -> t = function
   | Type n -> Type n
   | IndType (a, l) -> IndType (a, List.map (eval env) l)
   | IndTerm (t,l) -> IndTerm (t, List.map (eval env) l)
-  | IndType_ind (ind, args) -> IndType_ind (ind, List.map (eval env) args, [])
+  | IndType_ind (ind, args) -> IndType_ind (ind, List.map (eval env) args, None, [])
   | Pi (i, c, x, a, b) -> Pi (i, c, eval env a, (x, b, env))
   | Abs (_, x, t) -> Abs (x, t, env)
   | App (t, _, u) -> app (eval env t) (eval env u)
   | Sigma (x, a, t) -> Sigma (eval env a, (x, t, env))
   | Pair (t, u) -> Pair (eval env t, eval env u)
-  | Pair_ind (x, y, t) -> Pair_ind ((x, y, t, env), [])
+  | Pair_ind (x, y, t) -> Pair_ind ((x, y, t, env), None, [])
   | Arr (s, x, a, b) -> Arr (s, eval env a, (x, b, env))
   | Tens (a, b) -> Tens (eval env a, eval env b)
   | TensPair (t, u) -> TensPair (eval env t, eval env u)
-  | Tens_ind (x, y, t) -> Tens_ind ((x, y, t, env), [])
+  | Tens_ind (x, y, t) -> Tens_ind ((x, y, t, env), None, [])
   | Flat t -> Flat (eval env t)
   | Flatten t -> Flatten (eval env t)
-  | Flat_ind (x, t) -> Flat_ind ((x, t, env), [])
+  | Flat_ind (x, t) -> Flat_ind ((x, t, env), None, [])
   | Eq (a, t, u) -> Eq (eval env a, eval env t, eval env u)
   | Refl t -> Refl (eval env t)
-  | J r -> J (eval env r, [])
+  | J r -> J (eval env r, None, [])
+  | Cast (t, a) ->
+    let a = Some (eval env a) in
+    (
+      match eval env t with
+      | IndType_ind (i, t, _, l) -> IndType_ind (i, t, a, l)
+      | Pair_ind (t, _, l) -> Pair_ind (t, a, l)
+      | Tens_ind (t, _, l) -> Tens_ind (t, a, l)
+      | Flat_ind (t, _, l) -> Flat_ind (t, a, l)
+      | J (r, _, l) -> J (r, a, l)
+      | _ -> assert false
+    )
   | Var x ->
     (
       match List.assoc_opt x env with
@@ -274,7 +286,7 @@ and app t u =
     (* The argument is only forced when it has to be inspected: otherwise, definitions are kept folded. *)
     match force t with
     | Abs f -> capp f u
-    | IndType_ind (ind, args, []) as t ->
+    | IndType_ind (ind, args, a, []) as t ->
       (
         match ind, args, force u with
         | `Unit, [t], IndTerm (`Unit, []) -> t
@@ -284,17 +296,17 @@ and app t u =
         | `Nat, [_tz;ts], IndTerm (`Succ, [n]) -> apps ts [n; app t n]
         | `List, [tn;_tc], IndTerm (`Nil, []) -> tn
         | `List, [_tn;tc], IndTerm (`Cons, [x; l]) -> apps tc [x; l; app t l]
-        | _ -> IndType_ind (ind, args, [u])
+        | _ -> IndType_ind (ind, args, a, [u])
       )
-    | IndType_ind (ind, t, l) -> IndType_ind (ind, t, u::l)
-    | Pair_ind (t, []) -> (match force u with Pair (u, v) -> capp2 t u v | _ -> Pair_ind (t, [u]))
-    | Pair_ind (t, l) -> Pair_ind (t, u::l)
-    | Tens_ind (t, []) -> (match force u with TensPair (u, v) -> capp2 t u v | _ -> Tens_ind (t, [u]))
-    | Tens_ind (t, l) -> Tens_ind (t, u::l)
-    | Flat_ind (t, []) -> (match force u with Flatten u -> capp t u | _ -> Flat_ind (t, [u]))
-    | Flat_ind (t, l) -> Flat_ind (t, u::l)
-    | J (r, ([_] as l)) -> (match force u with Refl _ -> r | _ -> J (r, u::l))
-    | J (r, l) -> J (r, u::l)
+    | IndType_ind (ind, t, a, l) -> IndType_ind (ind, t, a, u::l)
+    | Pair_ind (t, a, []) -> (match force u with Pair (u, v) -> capp2 t u v | _ -> Pair_ind (t, a, [u]))
+    | Pair_ind (t, a, l) -> Pair_ind (t, a, u::l)
+    | Tens_ind (t, a, []) -> (match force u with TensPair (u, v) -> capp2 t u v | _ -> Tens_ind (t, a, [u]))
+    | Tens_ind (t, a, l) -> Tens_ind (t, a, u::l)
+    | Flat_ind (t, a, []) -> (match force u with Flatten u -> capp t u | _ -> Flat_ind (t, a, [u]))
+    | Flat_ind (t, a, l) -> Flat_ind (t, a, u::l)
+    | J (r, a, ([_] as l)) -> (match force u with Refl _ -> r | _ -> J (r, a, u::l))
+    | J (r, a, l) -> J (r, a, u::l)
     | Var (x, l) -> Var (x, u::l)
     | Meta (m, l) -> Meta (m, u::l)
     | Hole (pos, l) -> Hole (pos, u::l)
@@ -347,11 +359,11 @@ and unblock t =
     | _ -> None
   in
   match t with
-  | Pair_ind (c, l) -> elim (Pair_ind (c, [])) l 0
-  | Tens_ind (c, l) -> elim (Tens_ind (c, [])) l 0
-  | Flat_ind (c, l) -> elim (Flat_ind (c, [])) l 0
-  | IndType_ind (i, a, l) -> elim (IndType_ind (i, a, [])) l 0
-  | J (r, l) -> elim (J (r, [])) l 1
+  | Pair_ind (c, a, l) -> elim (Pair_ind (c, a, [])) l 0
+  | Tens_ind (c, a, l) -> elim (Tens_ind (c, a, [])) l 0
+  | Flat_ind (c, a, l) -> elim (Flat_ind (c, a, [])) l 0
+  | IndType_ind (i, t, a, l) -> elim (IndType_ind (i, t, a, [])) l 0
+  | J (r, a, l) -> elim (J (r, a, [])) l 1
   | _ -> None
 
 (** Join and meet of interval values. Only the laws for the constants are applied here, the other ones being handled during conversion (see [interval_le] in lang.ml). *)
@@ -369,33 +381,35 @@ and interval_inf i j =
   | I0, _ | _, I0 -> I0
   | _ -> Iw (i, j)
 
-(** Reify a value as a term, [k] being the current level: value variables are levels, whereas term variables are de Bruijn indices. *)
-and readback k v : Term.t =
+(** Read back a value as a term, [k] being the current level: value variables are levels, whereas term variables are de Bruijn indices. The index of the variable of level [i], at level [k], is given by [index k i]: by default, we suppose that the environment of the resulting term consists of the variables at levels [k-1], ..., [0] (see [readback_in] in lang.ml for other ones). *)
+let rec readback ?(index=fun k i -> k - i - 1) k v : Term.t =
+  let readback = readback ~index in
   (* Binders keep the name of the original variable (Term.to_string takes care of avoiding clashes). *)
   let spine l t = Term.app_spine t (List.map (readback k) l) in
+  let elim a l t = spine l (match a with Some a -> Term.Cast (t, readback k a) | None -> t) in
   match force_meta v with
   | Def (g, l, _) -> spine l @@ Global (g.name, g.id)
   | Type n -> Type n
   | IndType (ind, l) -> IndType (ind, List.map (readback k) l)
-  | IndType_ind (ind, args, l) -> spine l @@ IndType_ind (ind, List.map (readback k) args)
+  | IndType_ind (ind, args, a, l) -> elim a l @@ IndType_ind (ind, List.map (readback k) args)
   | IndTerm (t, l) -> IndTerm (t, List.map (readback k) l)
   | Pi (i, c, a, ((x,_,_) as b)) -> Pi (i, c, x, readback k a, readback (k+1) (capp b (var k)))
   | Abs ((x,_,_) as f) -> Abs (Explicit, x, readback (k+1) (capp f (var k)))
   | Sigma (a, ((x,_,_) as b)) -> Sigma (x, readback k a, readback (k+1) (capp b (var k)))
   | Pair (t, u) -> Pair (readback k t, readback k u)
-  | Pair_ind ((x,y,_,_) as t, l) -> spine l @@ Pair_ind (x, y, readback (k+2) @@ capp2 t (var k) (var (k+1)))
+  | Pair_ind ((x,y,_,_) as t, a, l) -> elim a l @@ Pair_ind (x, y, readback (k+2) @@ capp2 t (var k) (var (k+1)))
   | Arr (s, a, ((x,_,_) as b)) -> Arr (s, x, readback k a, readback (k+1) (capp b (var k)))
   | Tens (a, b) -> Tens (readback k a, readback k b)
   | TensPair (t, u) -> TensPair (readback k t, readback k u)
-  | Tens_ind ((x,y,_,_) as t, l) -> spine l @@ Tens_ind (x, y, readback (k+2) @@ capp2 t (var k) (var (k+1)))
+  | Tens_ind ((x,y,_,_) as t, a, l) -> elim a l @@ Tens_ind (x, y, readback (k+2) @@ capp2 t (var k) (var (k+1)))
   | Flat a -> Flat (readback k a)
   | Flatten t -> Flatten (readback k t)
-  | Flat_ind ((x,_,_) as t, l) -> spine l @@ Flat_ind (x, readback (k+1) (capp t (var k)))
+  | Flat_ind ((x,_,_) as t, a, l) -> elim a l @@ Flat_ind (x, readback (k+1) (capp t (var k)))
   | Eq (a, t, u) -> Eq (readback k a, readback k t, readback k u)
   | Refl t -> Refl (readback k t)
-  | J (r, l) -> spine l @@ J (readback k r)
+  | J (r, a, l) -> elim a l @@ J (readback k r)
   | Meta (m, l) -> spine l @@ Meta (`Generated m.id)
-  | Var (i, l) -> spine l @@ Var' (k - i - 1) (* convert the level i into an index *)
+  | Var (i, l) -> spine l @@ Var' (index k i)
   | Opaque (n, l) -> spine l @@ Opaque (Some n)
   | Hole (pos, l) -> spine l @@ Hole pos
   | RecordType l -> RecordType (List.map (fun (x, c, a) -> x, c, readback k a) l)
@@ -418,7 +432,7 @@ let to_string ?vars k v = Term.to_string ?vars @@ readback k v
 
 (** Whether a value (in weak head normal form) is an eliminator applied to at least one argument. The type of such a value does not determine the motive of the eliminator, contrarily to the one of an unapplied eliminator. Note that this includes [J] applied to the endpoint only, even though it still expects a path: its motive is only determined at this endpoint (see test/fail/meta-ill-typed-path.batt). *)
 let is_applied_eliminator = function
-  | IndType_ind (_, _, l) | Pair_ind (_, l) | Tens_ind (_, l) | Flat_ind (_, l) | J (_, l) -> l <> []
+  | IndType_ind (_, _, _, l) | Pair_ind (_, _, l) | Tens_ind (_, _, l) | Flat_ind (_, _, l) | J (_, _, l) -> l <> []
   | _ -> false
 
 (** Whether two values are the same global definition or opaque constant, or physically equal. *)
