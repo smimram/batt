@@ -453,7 +453,7 @@ not to be fully satisfied are marked with ⚠.
     [fail/meta-universe-rec-app](test/fail/meta-universe-rec-app.batt).
 
 - **Elaborated eliminators are annotated with their type**.
-  - _Where:_ `annotate`, called by `check`; `V.eval`, `V.reify` and `solve_meta`
+  - _Where:_ `annotate`, called by `check`; `V.eval`, `V.readback` and `solve_meta`
     preserve annotations.
   - _Why:_ the level of types defined by stuck eliminators could otherwise not be
     determined, and the solutions containing those would be rejected.

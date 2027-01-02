@@ -847,8 +847,8 @@ let fresh_meta ~ctx ?pos ?(ty=V.Type Level.unknown) env =
   metas := (m, check_level) :: !metas;
   T.apps (T.Meta (`Generated m.id)) vars
 
-(** Reify a value of level [k] as a term in the environment [env], which should contain its variables. *)
-let reify k env v =
+(** Read back a value of level [k] as a term in the environment [env], which should contain its variables. We cannot use [V.readback] when [env] also contains names which are not new variables, such as those bound by a [let]. *)
+let readback_in k env v =
   if k = 0 then V.readback 0 v else
     (* Indices of the variables in [env]. The same variable can occur multiple times because of definitions such as let y = x: we take the oldest one, which is the variable itself, since the other ones are not always bound in the same way (e.g. y might not be crisp although x is). *)
     let index = Array.make k (-1) in
@@ -858,12 +858,12 @@ let reify k env v =
       else if index.(x) < 0 then failwith "variable not available in this environment"
       else index.(x) + k' - k
     in
-    V.reify index k v
+    V.readback ~index k v
 
 (** Annotate an elaborated eliminator with its type. *)
 let annotate k env (t:term) a : term =
   match t with
-  | IndType_ind _ | Pair_ind _ | Tens_ind _ | Flat_ind _ | J _ -> Cast (t, reify k env a)
+  | IndType_ind _ | Pair_ind _ | Tens_ind _ | Flat_ind _ | J _ -> Cast (t, readback_in k env a)
   | t -> t
 
 (** Toplevel environment and context, which contain the builtins. *)

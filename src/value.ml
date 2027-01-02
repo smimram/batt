@@ -383,9 +383,9 @@ and interval_inf i j =
   | I0, _ | _, I0 -> I0
   | _ -> Iw (i, j)
 
-(** Reify a value as a term, [k] being the current level: value variables are levels, whereas term variables are de Bruijn indices. The index of the variable of level [i], at level [k], is given by [index k i]. *)
-let rec reify index k v : Term.t =
-  let readback = reify index in
+(** Read back a value as a term, [k] being the current level: value variables are levels, whereas term variables are de Bruijn indices. The index of the variable of level [i], at level [k], is given by [index k i]: by default, we suppose that the environment of the resulting term consists of the variables at levels [k-1], ..., [0] (see [readback_in] in lang.ml for other ones). *)
+let rec readback ?(index=fun k i -> k - i - 1) k v : Term.t =
+  let readback = readback ~index in
   (* Binders keep the name of the original variable (Term.to_string takes care of avoiding clashes). *)
   let spine l t = Term.app_spine t (List.map (readback k) l) in
   let elim ty l t = spine l (match ty with Some a -> Term.Cast (t, readback k (Lazy.force a)) | None -> t) in
@@ -428,9 +428,6 @@ let rec reify index k v : Term.t =
   | I1 -> I1
   | Iv (i, j) -> Iv (readback k i, readback k j)
   | Iw (i, j) -> Iw (readback k i, readback k j)
-
-(** Reify a value as a term in an environment consisting of the variables at levels [k-1], ..., [0]. *)
-let readback k v = reify (fun k i -> k - i - 1) k v
 
 (** String representation of a value at level [k]: [vars] are the names of the variables at levels [k-1], ..., [0]. *)
 let to_string ?vars k v = Term.to_string ?vars @@ readback k v
