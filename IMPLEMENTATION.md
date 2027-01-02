@@ -283,7 +283,7 @@ If the level cannot be determined, `level` fails and the solution is rejected.
 **Annotations of eliminators.** The type of a stuck eliminator, such as
 `(λ (X , x) . X) z`, cannot be deduced from the eliminator itself: we need to know its
 motive. When elaborating an eliminator, `check` thus annotates it with its type
-(`T.Cast`, see `annotate`), which is kept in values (the argument of type `V.ty`) and in
+(`T.Cast`, see `annotate`), which is kept in values (the argument of type `t option`) and in
 cached modules. Conversion ignores those annotations. When solving a metavariable, the
 annotation is dropped if it uses variables which are not available (`elim` in
 `solve_meta`), in which case the level cannot be determined.

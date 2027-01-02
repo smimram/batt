@@ -16,25 +16,26 @@ type level = int
 
 (** A value. *)
 type t =
+  (* The optional value in eliminators ([IndType_ind], [Pair_ind], [Tens_ind], [Flat_ind] and [J]) is their type, before being applied to the spine. It is only used to compute universe levels (see [level] in lang.ml), and is in particular ignored by conversion. It is not known when it uses variables which are not available, see [rename] in lang.ml. *)
   | Type of Level.t
   | IndType of inductive_type * t list
   | IndTerm of inductive_term * t list
-  | IndType_ind of inductive_type * t list * ty * spine
+  | IndType_ind of inductive_type * t list * t option * spine
   | Pi of icit * crispness * t * closure
   | Abs of closure
   | Sigma of t * closure
   | Pair of t * t
-  | Pair_ind of closure2 * ty * spine
+  | Pair_ind of closure2 * t option * spine
   | Arr of side * t * closure
   | Tens of t * t
   | TensPair of t * t
-  | Tens_ind of closure2 * ty * spine
+  | Tens_ind of closure2 * t option * spine
   | Flat of t
   | Flatten of t
-  | Flat_ind of closure * ty * spine
+  | Flat_ind of closure * t option * spine
   | Eq of t * t * t
   | Refl of t
-  | J of t * ty * spine
+  | J of t * t option * spine
   | Meta of meta * spine
   | Var of level * spine (** a variable given by its de Bruijn level (0 is the outermost variable) *)
   | Hole of (Pos.t [@opaque]) * spine
@@ -45,9 +46,6 @@ type t =
   | RecordField of string * spine
   | I | I0 | I1 | Iv of t * t | Iw of t * t
 [@@deriving show]
-
-(** The type of an eliminator (before being applied to its spine). It is only used to compute universe levels (see [level] in lang.ml), and is in particular ignored by conversion. It is not known when it uses variables which are not available, see [rename] in lang.ml. *)
-and ty = (t Lazy.t [@opaque]) option
 
 (** A global definition. *)
 and global =
@@ -225,7 +223,7 @@ let rec eval (env:environment) : Term.t -> t = function
   | Refl t -> Refl (eval env t)
   | J r -> J (eval env r, None, [])
   | Cast (t, a) ->
-    let a = Some (lazy (eval env a)) in
+    let a = Some (eval env a) in
     (
       match eval env t with
       | IndType_ind (i, t, _, l) -> IndType_ind (i, t, a, l)
@@ -388,7 +386,7 @@ let rec readback ?(index=fun k i -> k - i - 1) k v : Term.t =
   let readback = readback ~index in
   (* Binders keep the name of the original variable (Term.to_string takes care of avoiding clashes). *)
   let spine l t = Term.app_spine t (List.map (readback k) l) in
-  let elim ty l t = spine l (match ty with Some a -> Term.Cast (t, readback k (Lazy.force a)) | None -> t) in
+  let elim ty l t = spine l (match ty with Some a -> Term.Cast (t, readback k a) | None -> t) in
   match force_meta v with
   | Def (g, l, _) -> spine l @@ Global (g.name, g.id)
   | Type n -> Type n

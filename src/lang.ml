@@ -408,7 +408,7 @@ let rec level k tenv v : Level.t =
   | Opaque ((`Postulate (_, n) | `Abstract (_, n)), l) -> universe (app l (V.Opaque.ty n))
   | Type n -> Level.succ n
   (* The level of a type defined by elimination is the one of its motive. *)
-  | IndType_ind (_, _, Some a, l) | Pair_ind (_, Some a, l) | Tens_ind (_, Some a, l) | Flat_ind (_, Some a, l) | J (_, Some a, l) -> universe (app l (Lazy.force a))
+  | IndType_ind (_, _, Some a, l) | Pair_ind (_, Some a, l) | Tens_ind (_, Some a, l) | Flat_ind (_, Some a, l) | J (_, Some a, l) -> universe (app l a)
   | IndType (_, l) -> List.fold_left (fun n a -> Level.max n (level k tenv a)) Level.zero l
   | I -> Level.zero
   | Flat a | Eq (a, _, _) -> level k tenv a
@@ -474,7 +474,7 @@ let unify ~pos k (t:value) (u:value) =
           | None -> t
           | Some a ->
             let s = Unification.save () in
-            try T.Cast (t, rename r (Lazy.force a)) with Unification -> Unification.restore s; t
+            try T.Cast (t, rename r a) with Unification -> Unification.restore s; t
         in
         match V.force_meta t with
         | Def (g, l, v) ->
