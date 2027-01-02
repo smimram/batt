@@ -126,6 +126,14 @@ crisp-hyp-app ∷ (m ∷ ℕ) (y : ℕ) → P ((record
  end).f m) → ⊤
 crisp-hyp-app m y p = use p
 
+-- the same, next to a non-crisp variable which is used
+crisp-hyp-pair ∷ (y z : ℕ) → (let f : (n ∷ ℕ) → ℕ = (record
+  g ∷ (n ∷ ℕ) → ℕ
+  g zero = 0
+  g (succ n) = cnat rec
+ end).g in Σ (w : ((n ∷ ℕ) → ℕ) × ℕ) . w ≡ (f , z))
+crisp-hyp-pair y z = (_ , refl)
+
 -- a crisp variable remains crisp when it has a non-crisp alias
 crisp-alias ∷ (x ∷ A) → P (𝄫x) → ⊤
 crisp-alias x p = let y : A = x in use p

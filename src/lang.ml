@@ -968,10 +968,9 @@ let let_crispness ~t q =
 let ih_crispness (c:V.crispness) ((_,b):context) : V.crispness =
   if c = Crisp && b = Bunch.Empty then Crisp else Normal
 
-(** Remove the non-crisp variables from a context when a term does not use them (for an eliminator, this includes its type). An eliminator occurring in a solution might have been elaborated in such a context, which matters for the crispness of its induction hypothesis (see [ih_crispness] and test/meta-solutions.batt). *)
-let strengthen env ctx t =
-  let crisp x = Context.assoc_opt (Option.get (Env.find_opt env x)) (Context.crisp ctx) <> None in
-  if T.FV.for_all crisp (T.FV.term t) then Context.crisp ctx else ctx
+(** Remove the non-crisp variables from a context if a term uses none of them (for an eliminator, this includes its type). We do not remove anything otherwise: this is only useful for the crispness of induction hypotheses, which depends on whether there are non-crisp variables (see [ih_crispness]). An eliminator occurring in a solution might have been elaborated in a context without those, see test/meta-solutions.batt. *)
+let crisp_if_unused k env ctx t =
+  fst @@ Context.split ~env k (T.FV.term t) T.FV.empty ctx
 
 (** Check that term has given type and elaborate it. Here, [k] is the current level (the number of bound variables, which is the length of [env] minus the number of definitions), values use de Bruijn levels and the elaborated terms use de Bruijn indices in [env]. *)
 let rec check k env ctx (t:term) (a:value) : term =
@@ -983,7 +982,7 @@ let rec check k env ctx (t:term) (a:value) : term =
   (* The elaborated term inherits the position of the original one. *)
   T.Position.transfer t0 @@
   annotate k env (match t, V.force a with
-  | Cast (t, _), _ -> check k env (strengthen env ctx t0) t a
+  | Cast (t, _), _ -> check k env (crisp_if_unused k env ctx t0) t a
   | Abs (i, x, t), Pi (i', c, a, b) when i = i' || !rechecking ->
     let xv = V.var k in
     let k = k+1 in
@@ -1412,7 +1411,7 @@ and infer k env ctx (t:term) : term * value =
   | Global (_, id) -> t, Lazy.force (V.Global.get id).ty
   | Opaque (Some (`Postulate (_, n) | `Abstract (_, n))) -> t, V.Opaque.ty n
   | Cast (e, a) ->
-    let ctx = strengthen env ctx t in
+    let ctx = crisp_if_unused k env ctx t in
     (* The annotation is part of the solution, and thus has to be checked too. *)
     let a, _ = check_type k env ctx a in
     let a = V.eval env a in
