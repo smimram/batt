@@ -97,3 +97,14 @@ q = refl
 
 eq-later ∷ ⊤
 eq-later = let p : _ ≡ _ = q in tt
+
+-- the universe of a type defined by a stuck eliminator is given by its motive, see #80
+local-proj ∷ (z : Σ (X : U) . ⊤) → (let p : (Σ (X : U) . ⊤) → U = λ (X , x) . X in (x : p z) → P x → ⊤)
+local-proj z x p = use p
+
+local-vec ∷ Σ (F : ℕ → U → U) . ((n : ℕ) (X : U) → F n X ≡ (record
+  vec : ℕ → U → U
+  vec zero X = ⊤
+  vec (succ n) X = X × rec X
+ end).vec n X)
+local-vec = (_ , λ n X . refl)

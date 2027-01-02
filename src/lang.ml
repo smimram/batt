@@ -274,8 +274,8 @@ module Unification = struct
 
   (** Metavariable blocking an eliminator (e.g. [?A] in [fst (?A x)]), for a value in weak head normal form. *)
   let blocking : value -> V.meta option = function
-    | Pair_ind (_, l) | Tens_ind (_, l) | Flat_ind (_, l) | IndType_ind (_, _, l) -> (match List.rev l with Meta (m, _) :: _ -> Some m | _ -> None)
-    | J (_, l) -> (match List.rev l with _ :: Meta (m, _) :: _ -> Some m | _ -> None)
+    | Pair_ind (_, _, l) | Tens_ind (_, _, l) | Flat_ind (_, _, l) | IndType_ind (_, _, _, l) -> (match List.rev l with Meta (m, _) :: _ -> Some m | _ -> None)
+    | J (_, _, l) -> (match List.rev l with _ :: Meta (m, _) :: _ -> Some m | _ -> None)
     | _ -> None
 
   (** Whether a metavariable spine contains an unsolved metavariable, which prevents it from being a pattern for now. *)
@@ -407,13 +407,8 @@ let rec level k tenv v : Level.t =
   | Var (x, l) -> universe (app l (Type_env.find x tenv))
   | Opaque ((`Postulate (_, n) | `Abstract (_, n)), l) -> universe (app l (V.Opaque.ty n))
   | Type n -> Level.succ n
-  (* The level of a type defined by elimination is the maximum of those of its branches: there, the variable k is the recursive call, and k+1 stands for the other arguments. The latter is deliberately not given a type, so that we fail if the level depends on it. For the same reason, we fail if the recursive call is applied: its level might depend on the arguments, which are not necessarily those in l (see test/fail/meta-universe-rec-app.batt). *)
-  | IndType_ind (i, t::ts, (_::_ as l)) ->
-    let l = List.tl (List.rev l) in
-    let n = level k tenv (V.apps t l) in
-    let x, r = V.var (k+1), V.var k in
-    let args = match i with `Nat -> [x; r] | `List -> [x; x; r] | _ -> [] in
-    List.fold_left (fun m t -> Level.max m (level (k+2) (Type_env.add k (V.Type n) tenv) (V.apps t (args @ l)))) n ts
+  (* The level of a type defined by elimination is the one of its motive. *)
+  | IndType_ind (_, _, Some a, l) | Pair_ind (_, Some a, l) | Tens_ind (_, Some a, l) | Flat_ind (_, Some a, l) | J (_, Some a, l) -> universe (app l (Lazy.force a))
   | IndType (_, l) -> List.fold_left (fun n a -> Level.max n (level k tenv a)) Level.zero l
   | I -> Level.zero
   | Flat a | Eq (a, _, _) -> level k tenv a
@@ -472,6 +467,15 @@ let unify ~pos k (t:value) (u:value) =
         (* The variable at level y in the codomain. *)
         let var y = T.Var' (r.cod - y - 1) in
         let spine l (t:term) = T.app_spine t (List.map (rename r) l) in
+        (* Eliminators are annotated by their type, which is dropped when it cannot be renamed. *)
+        let elim ty l t =
+          spine l @@
+          match ty with
+          | None -> t
+          | Some a ->
+            let s = Unification.save () in
+            try T.Cast (t, rename r (Lazy.force a)) with Unification -> Unification.restore s; t
+        in
         match V.force_meta t with
         | Def (g, l, v) ->
           (* Definitions are closed and thus kept folded, unless their arguments cannot be renamed, in which case we try again with the unfolding. NOTE: we do not perform the occurs check in the body of the definition, which cannot contain unsolved metavariables (see [finalize]). *)
@@ -528,29 +532,29 @@ let unify ~pos k (t:value) (u:value) =
         | Type n -> Type n
         | IndType (i, l) -> IndType (i, List.map (rename r) l)
         | IndTerm (t, l) -> IndTerm (t, List.map (rename r) l)
-        | IndType_ind (i, t, l) -> spine l @@ IndType_ind (i, List.map (rename r) t)
+        | IndType_ind (i, t, ty, l) -> elim ty l @@ IndType_ind (i, List.map (rename r) t)
         | Pair (t, u) -> Pair (rename r t, rename r u)
-        | Pair_ind ((x,y,_,_) as t, l) ->
+        | Pair_ind ((x,y,_,_) as t, ty, l) ->
           let k = r.dom in
           let t = V.capp2 t (V.var k) (V.var (k+1)) in
           let t = rename (lift (lift r)) t in
-          spine l @@ Pair_ind (x, y, t)
+          elim ty l @@ Pair_ind (x, y, t)
         | Tens (a,b) -> Tens (rename r a, rename r b)
         | TensPair (t, u) -> TensPair (rename r t, rename r u)
-        | Tens_ind ((x,y,_,_) as t, l) ->
+        | Tens_ind ((x,y,_,_) as t, ty, l) ->
           let k = r.dom in
           let t = V.capp2 t (V.var k) (V.var (k+1)) in
           let t = rename (lift (lift r)) t in
-          spine l @@ Tens_ind (x, y, t)
+          elim ty l @@ Tens_ind (x, y, t)
         | Eq(a,t,u) -> Eq (rename r a, rename r t, rename r u)
         | Refl t -> Refl (rename r t)
-        | J (t, l) -> spine l @@ J (rename r t)
+        | J (t, ty, l) -> elim ty l @@ J (rename r t)
         | Flat a -> Flat (rename r a)
         | Flatten t -> Flatten (rename r t)
-        | Flat_ind ((x,_,_) as t, l) ->
+        | Flat_ind ((x,_,_) as t, ty, l) ->
           let t = V.capp t (V.var r.dom) in
           let t = rename (lift r) t in
-          spine l @@ Flat_ind (x, t)
+          elim ty l @@ Flat_ind (x, t)
         | Hole (pos, l) -> spine l @@ Hole pos
         | Var (x, l) ->
           (* x is a level in the domain and y a level in the codomain. *)
@@ -630,7 +634,7 @@ let unify ~pos k (t:value) (u:value) =
     | IndTerm (t, l), IndTerm (t', l') ->
       if t <> t' then raise Unification;
       spine k l l'
-    | IndType_ind (i, t, l), IndType_ind (i', t', l') ->
+    | IndType_ind (i, t, _, l), IndType_ind (i', t', _, l') ->
       if i <> i' then raise Unification;
       spine k t t'; (* NOTE: this is not a spine but ok *)
       spine k l l'
@@ -664,8 +668,8 @@ let unify ~pos k (t:value) (u:value) =
       unify k a a';
       unify k t t';
       unify k u u'
-    | Pair_ind (t, l), Pair_ind (t', l')
-    | Tens_ind (t, l), Tens_ind (t', l') ->
+    | Pair_ind (t, _, l), Pair_ind (t', _, l')
+    | Tens_ind (t, _, l), Tens_ind (t', _, l') ->
       unify (k+2) (V.capp2 t (V.var k) (V.var (k+1))) (V.capp2 t' (V.var k) (V.var (k+1)));
       spine k l l'
     | Arr (s, a, b), Arr (s', a', b') ->
@@ -674,12 +678,12 @@ let unify ~pos k (t:value) (u:value) =
       unify (k+1) (V.capp b (V.var k)) (V.capp b' (V.var k))
     | Flat a, Flat a' -> unify k a a'
     | Flatten t, Flatten t' -> unify k t t'
-    | Flat_ind (t, l), Flat_ind (t', l') ->
+    | Flat_ind (t, _, l), Flat_ind (t', _, l') ->
       unify (k+1) (V.capp t (V.var k)) (V.capp t' (V.var k));
       spine k l l'
     | Refl t, Refl t' ->
       unify k t t'
-    | J (r, l), J (r', l') ->
+    | J (r, _, l), J (r', _, l') ->
       unify k r r';
       spine k l l'
     | Opaque (o, l), Opaque (o', l') ->
@@ -706,16 +710,16 @@ let unify ~pos k (t:value) (u:value) =
     | t, Meta (m, l) -> solve_meta k m l t
     (* eta-expansion (needs to be after meta-variables, otherwise the spine might contain a pair and not be a pattern *)
     (* only for unapplied eliminators: an applied one is stuck (neutral) and applying it to a pair would only grow its spine, looping forever *)
-    | (Pair_ind (_, []) as t), u
-    | t, (Pair_ind (_, []) as u) ->
+    | (Pair_ind (_, _, []) as t), u
+    | t, (Pair_ind (_, _, []) as u) ->
       if not_function t || not_function u then raise Unification;
       let x = V.var k in
       let y = V.var (k+1) in
       let p = V.Pair (x,y) in
       unify (k+2) (V.app t p) (V.app u p)
     (* The η-rule for functions out of a tensor is not vanilla (it fails in the intended homotopical models). *)
-    | (Tens_ind (_, []) as t), u
-    | t, (Tens_ind (_, []) as u) when !Common.unsafe_eta ->
+    | (Tens_ind (_, _, []) as t), u
+    | t, (Tens_ind (_, _, []) as u) when !Common.unsafe_eta ->
       if not_function t || not_function u then raise Unification;
       let x = V.var k in
       let y = V.var (k+1) in
@@ -843,6 +847,25 @@ let fresh_meta ~ctx ?pos ?(ty=V.Type Level.unknown) env =
   metas := (m, check_level) :: !metas;
   T.apps (T.Meta (`Generated m.id)) vars
 
+(** Reify a value of level [k] as a term in the environment [env], which should contain its variables. *)
+let reify k env v =
+  if k = 0 then V.readback 0 v else
+    (* Indices of the variables in [env]. The same variable can occur multiple times because of definitions such as let y = x: we take the oldest one, which is the variable itself, since the other ones are not always bound in the same way (e.g. y might not be crisp although x is). *)
+    let index = Array.make k (-1) in
+    List.iteri (fun i (_, v) -> match v with V.Var (x, []) when x < k -> index.(x) <- i | _ -> ()) env;
+    let index k' x =
+      if x >= k then k' - x - 1
+      else if index.(x) < 0 then failwith "variable not available in this environment"
+      else index.(x) + k' - k
+    in
+    V.reify index k v
+
+(** Annotate an elaborated eliminator with its type. *)
+let annotate k env (t:term) a : term =
+  match t with
+  | IndType_ind _ | Pair_ind _ | Tens_ind _ | Flat_ind _ | J _ -> Cast (t, reify k env a)
+  | t -> t
+
 (** Toplevel environment and context, which contain the builtins. *)
 let toplevel =
   let toplevel = lazy (
@@ -921,7 +944,7 @@ let rec check k env ctx (t:term) (a:value) : term =
   let pos = T.Position.find_opt t in
   (* The elaborated term inherits the position of the original one. *)
   T.Position.transfer t0 @@
-  match t, V.force a with
+  annotate k env (match t, V.force a with
   | Abs (i, x, t), Pi (i', c, a, b) when i = i' ->
     let xv = V.var k in
     let k = k+1 in
@@ -1189,7 +1212,7 @@ let rec check k env ctx (t:term) (a:value) : term =
       | _ ->
         try unify k env t0 a' a; t
         with Unification -> error ~t:t0 "%s has type %s but %s expected" (string_of_term env t) (string_of_value k env a') (string_of_value k env a)
-    )
+    )) a
 
 (** Check that a term is a type; returns the elaborated term and its universe level. *)
 and check_type k env ctx a : term * Level.t =
