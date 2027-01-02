@@ -121,7 +121,11 @@ module Position = struct
   module E = Ephemeron.K1.Make(struct type nonrec t = t let equal = (==) let hash = Hashtbl.hash end)
   let (cache : Pos.t E.t) = E.create 100
   let register t pos = E.add cache t pos
-  let find_opt t = E.find_opt cache t
+
+  (** Whether positions are looked up: this is slow, and useless for terms which do not come from the source. *)
+  let enabled = ref true
+
+  let find_opt t = if !enabled then E.find_opt cache t else None
 
   (** Give [u] the position of [t], unless it already has one, and return [u]. *)
   let transfer t u =
@@ -182,6 +186,11 @@ let rec map f t =
 let iter f t =
   (* The function is not defined on [t] itself, so that we go exactly one level down. *)
   ignore @@ map (fun u -> if u == t then None else (f u; Some u)) t
+
+(** Whether a term contains a hole. *)
+let rec has_hole = function
+  | Hole _ -> true
+  | t -> let b = ref false in iter (fun u -> b := !b || has_hole u) t; !b
 
 module FV = struct
   include Set.Make(String)
@@ -246,6 +255,26 @@ let rec fresh_name used x =
 (** Make the names of a list of variables (most recent first) distinct, by adding primes to the ones shadowing older ones. *)
 let fresh_names vars =
   snd @@ List.fold_left (fun (used, vars) x -> let x = fresh_name (fun x -> StringSet.mem x used) x in StringSet.add x used, x::vars) (StringSet.empty, []) (List.rev vars)
+
+(** Convert an elaborated term, obtained by reading back a value, to a preterm: variables are given by their name instead of their index. Here, [vars] are the (distinct) names of the free variables, and the bound ones are renamed in order to be distinct from those. *)
+let rec to_preterm vars t =
+  let bind vars x = fresh_name (fun y -> List.mem y vars) (if x = "_" then "x" else x) in
+  let under x t = let x = bind vars x in x, to_preterm (x::vars) t in
+  let under2 x y t = let x = bind vars x in let y = bind (x::vars) y in x, y, to_preterm (y::x::vars) t in
+  let rec aux t =
+    match t with
+    | Var' n -> Var (List.nth vars n)
+    | Pi (i, c, x, a, b) -> let x, b = under x b in Pi (i, c, x, aux a, b)
+    | Sigma (x, a, b) -> let x, b = under x b in Sigma (x, aux a, b)
+    | Arr (s, x, a, b) -> let x, b = under x b in Arr (s, x, aux a, b)
+    | Abs (i, x, t) -> let x, t = under x t in Abs (i, x, t)
+    | Flat_ind (x, t) -> let x, t = under x t in Flat_ind (x, t)
+    | Pair_ind (x, y, t) -> let x, y, t = under2 x y t in Pair_ind (x, y, t)
+    | Tens_ind (x, y, t) -> let x, y, t = under2 x y t in Tens_ind (x, y, t)
+    | Let _ | Record (`Recursive, _) -> assert false (* not produced by readback *)
+    | t -> map (fun u -> if u == t then None else Some (aux u)) t
+  in
+  aux t
 
 (** String representation of a term. The list [vars] gives the (distinct) names of the variables, indexed by de Bruijn indices. A bound variable whose name is already in [vars] is renamed by adding primes: [ren] records those renamings, which are used for named variables [Var x]. *)
 let rec to_string ?(vars=[]) ?(ren=[]) t =

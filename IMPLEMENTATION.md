@@ -225,8 +225,39 @@ thus cannot deduce that `?0` is `z`, because their types might differ: the
 arguments of stuck eliminators are only compared, without solving metavariables
 (`~solve:false`), and the problem is deferred if it is blocked by a metavariable.
 The arguments of definitions being unified before unfolding, this does not apply if
-`fst` is a definition whose implicit arguments can be unified. The universe of
-solutions is checked separately, see [below](#universes).
+`fst` is a definition whose implicit arguments can be unified.
+
+**Checking solutions.** The solutions found by `unify` are only candidates, which
+might be ill-typed. In particular, in order to solve `?F x = t`, we take `λ x . t`
+for `?F` without comparing the way `x` is bound in the equation and in the type of
+`?F`: `x` might be crisp in the former and not in the latter (which would give a
+function `A → ♭A`), be on another side of a tensor, or have a type in a smaller
+universe. At the end of each declaration, once all the metavariables are solved,
+each solution is thus checked against the type of its metavariable, in the
+environment and the context where it was created, as if it had been written by the
+user (`check_solution`). An incorrect solution is an error: we do not look for
+another one.
+
+- The solution is a value, which is read back and converted to a preterm
+  (`T.to_preterm`), in an environment which only contains the variables
+  (`Context.variables`): names bound by a `let` are not needed, since values do not refer
+  to them. It is then given to `check`.
+- Values do not record whether abstractions and applications are implicit. The flag
+  `rechecking` indicates that there is no implicit argument or abstraction to insert.
+  This is the only difference with terms given by the user, along with references to
+  constants (`T.Global` and `T.Opaque`) and annotations.
+- Solutions are in normal form, so that it is enough to infer the type of stuck
+  terms. For eliminators, we need to know the motive: when elaborating an eliminator,
+  `check` annotates it with its type (`T.Cast`, see `annotate`), which is kept in
+  values (the argument of type `t option`) and in cached modules. Conversion ignores
+  those annotations.
+- Annotations are part of the solutions, and are thus checked too. When solving a
+  metavariable, the annotation is dropped if it uses variables which are not
+  available (`elim` in `solve_meta`): if the type of the eliminator is needed
+  afterward, the solution is rejected.
+- Solutions containing a hole are not checked.
+
+This takes roughly 10% of the time needed to check `graytt`.
 
 **Conversion.** `unify` is also what decides whether two types are equal, there is
 no separate function for this. In addition to computation, it handles the η-rules
@@ -275,18 +306,12 @@ whose level is computed by `level`:
 
 - for variables, definitions, opaque constants and stuck eliminators, it is read off
   their type, which is why those are recorded (`Type_env`, `global.ty`, `Opaque.ty`
-  and the annotations of eliminators, see below);
+  and the [annotations of eliminators](#metavariables-and-unification));
 - for type formers, it is computed as above.
 
 If the level cannot be determined, `level` fails and the solution is rejected.
-
-**Annotations of eliminators.** The type of a stuck eliminator, such as
-`(λ (X , x) . X) z`, cannot be deduced from the eliminator itself: we need to know its
-motive. When elaborating an eliminator, `check` thus annotates it with its type
-(`T.Cast`, see `annotate`), which is kept in values (the argument of type `t option`) and in
-cached modules. Conversion ignores those annotations. When solving a metavariable, the
-annotation is dropped if it uses variables which are not available (`elim` in
-`solve_meta`), in which case the level cannot be determined.
+This is redundant with the check of solutions described
+[above](#metavariables-and-unification), which also takes universes into account.
 
 **Unknown levels.** A metavariable records the type against which it is checked.
 When there is none (`_` is inferred), this type is itself a metavariable, whose
@@ -413,36 +438,25 @@ not to be fully satisfied are marked with ⚠.
 
 ## Metavariables and unification
 
-- **`unify` is only called on values of the same type**. In particular, the
-  arguments of stuck eliminators, whose motives might differ, are compared
-  without solving metavariables (`~solve:false`).
-  - _Where:_ `unify`; any new rule has to preserve this.
-  - _Why:_ unification does not take types into account, so that metavariables
-    could otherwise be given ill-typed solutions, from which we could prove `⊥`.
-  - _Tests:_ [fail/meta-ill-typed](test/fail/meta-ill-typed.batt),
-    [fail/meta-ill-typed-list](test/fail/meta-ill-typed-list.batt),
-    [fail/meta-ill-typed-path](test/fail/meta-ill-typed-path.batt),
-    [fail/meta-blocked](test/fail/meta-blocked.batt),
-    [fail/meta-import](test/fail/meta-import.batt).
-
-- **Solutions of metavariables are in the expected universe**. Because of
-  cumulativity, `unify` is only called on values of the same type up to universe
-  levels, so that the levels of solutions are checked at the end of each
-  declaration, before creating the corresponding constant. For this,
-  metavariables, global definitions and opaque constants record their type. A
-  metavariable standing for a type in a universe which is not known yet has type
-  `Type Level.unknown`. The context of a metavariable is not recorded in it, but
-  in the function checking its solution, which is registered in `metas`. All the
-  metavariables occurring in elaborated terms thus have to be registered, i.e.
-  created with `fresh_meta`. Other ones (created by pruning, or for path
-  induction) only occur in values, and are checked as part of the solutions
-  containing them.
-  - _Where:_ `fresh_meta` registers the check, which is performed by
-    `check_metas` (called by `finalize`). It uses `check_level` and `level` (the
-    latter fails when the level cannot be determined).
-  - _Why:_ with `id ∷ {A : U} → A → A`, the term `id U` would otherwise be
-    accepted although its implicit argument is not in `U`.
+- **Solutions of metavariables have the expected type**, when bound variables are
+  used as specified by this type. All the metavariables occurring in elaborated
+  terms have to be registered, i.e. created with `fresh_meta`. Other ones (created by
+  pruning, or for path induction) only occur in values, and are checked as part of
+  the solutions containing them.
+  - _Where:_ `fresh_meta` registers the metavariables in `metas`, and their solutions
+    are checked by `check_solution`, called by `finalize` before creating the
+    constant corresponding to the declaration.
+  - _Why:_ unification takes neither types nor the way variables are bound into
+    account, so that it can find ill-typed solutions, from which we could prove `⊥`.
   - _Tests:_ [meta-solutions](test/meta-solutions.batt),
+    [fail/meta-binder-universe](test/fail/meta-binder-universe.batt),
+    [fail/meta-binder-hurkens](test/fail/meta-binder-hurkens.batt),
+    [fail/meta-binder-crisp](test/fail/meta-binder-crisp.batt),
+    [fail/meta-binder-tensor](test/fail/meta-binder-tensor.batt),
+    [fail/meta-binder-lax](test/fail/meta-binder-lax.batt),
+    [fail/meta-binder-side](test/fail/meta-binder-side.batt),
+    [fail/meta-context-crisp](test/fail/meta-context-crisp.batt),
+    [fail/meta-context-universe](test/fail/meta-context-universe.batt),
     [fail/eq-universe](test/fail/eq-universe.batt),
     [fail/eq-universe-later](test/fail/eq-universe-later.batt),
     [fail/meta-universe](test/fail/meta-universe.batt),
@@ -452,11 +466,25 @@ not to be fully satisfied are marked with ⚠.
     [fail/meta-universe-rec](test/fail/meta-universe-rec.batt),
     [fail/meta-universe-rec-app](test/fail/meta-universe-rec-app.batt).
 
+- **`unify` is only called on values of the same type**, up to universe levels. In
+  particular, the arguments of stuck eliminators, whose motives might differ, are
+  compared without solving metavariables (`~solve:false`).
+  - _Where:_ `unify`; any new rule has to preserve this.
+  - _Why:_ solutions would otherwise often be ill-typed. By the previous invariant,
+    this would not be unsound, but those are errors, whereas the right solution might
+    be found by considering other problems first.
+  - _Tests:_ [fail/meta-ill-typed](test/fail/meta-ill-typed.batt),
+    [fail/meta-ill-typed-list](test/fail/meta-ill-typed-list.batt),
+    [fail/meta-ill-typed-path](test/fail/meta-ill-typed-path.batt),
+    [fail/meta-blocked](test/fail/meta-blocked.batt),
+    [fail/meta-import](test/fail/meta-import.batt) (those are also rejected when
+    checking solutions).
+
 - **Elaborated eliminators are annotated with their type**.
   - _Where:_ `annotate`, called by `check`; `V.eval`, `V.readback` and `solve_meta`
     preserve annotations.
-  - _Why:_ the level of types defined by stuck eliminators could otherwise not be
-    determined, and the solutions containing those would be rejected.
+  - _Why:_ solutions containing stuck eliminators could otherwise not be checked, and
+    would be rejected.
   - _Tests:_ [meta-solutions](test/meta-solutions.batt).
 
 - **Evaluating a value read back in an environment gives the same value**. The

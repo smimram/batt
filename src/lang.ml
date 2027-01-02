@@ -199,6 +199,23 @@ module Context = struct
     | Crisp -> crisp ctx
     | Normal -> ctx
 
+  (** Only keep the variables in an environment and a context: we remove the other names, such as those of definitions, as well as the aliases of variables. The result is such that the entry of a variable is its level. *)
+  let variables (env : Env.t) ((cenv,benv):t) : Env.t * t =
+    let add (x, v) env' =
+      match v with
+      | V.Var (y, []) when y = List.length env' -> (T.fresh_name (fun x -> List.mem_assoc x env') x, v)::env'
+      | _ -> env'
+    in
+    let values = Array.of_list (List.rev_map snd env) in
+    let level e = match values.(e) with V.Var (x, []) -> Some x | _ -> None in
+    let rec bunch : Bunch.t -> Bunch.t = function
+      | Empty -> Empty
+      | Decl (x, e, a) -> (match level e with Some e -> Decl (x, e, a) | None -> Empty)
+      | Prod (b1, b2) -> (match bunch b1, bunch b2 with Empty, b | b, Empty -> b | b1, b2 -> Prod (b1, b2))
+      | Tens (b1, b2) -> (match bunch b1, bunch b2 with Empty, b | b, Empty -> b | b1, b2 -> Tens (b1, b2))
+    in
+    List.fold_right add env [], (List.filter_map (fun (x, e, a) -> Option.map (fun e -> x, e, a) (level e)) cenv, bunch benv)
+
   (** Type of a variable, given by its entry. *)
   let assoc_opt e ((cenv,benv):t) =
     match Bunch.assoc_opt e benv with
@@ -587,7 +604,7 @@ let unify ~pos k (t:value) (u:value) =
     in
     Unification.set m t
   in
-  (* We only unify values which have the same type, up to the level of universes, so that the solutions of metavariables are well-typed, excepting that their universe might be too large: this is checked afterward by [check_metas]. This is not the case for the arguments of stuck eliminators, whose motives might differ: those are compared without solving metavariables ([solve] is false).
+  (* We only unify values which have the same type, up to the level of universes, so that the solutions of metavariables have the expected type, up to levels and to the way variables are bound: in order to be safe, they are checked again afterward by [check_solution]. This is not the case for the arguments of stuck eliminators, whose motives might differ: those are compared without solving metavariables ([solve] is false).
 
      Definitions are unfolded lazily. When the same definition occurs on both sides, we try to unify the arguments before unfolding it: this avoids costly unfoldings, and metavariables could often not be solved anymore if the definition unfolds to a stuck eliminator. NOTE: the definition might not be injective, in which case the solution might not be the most general one. *)
   let rec unify ?(solve=true) k t u =
@@ -781,8 +798,21 @@ let unify k env t a b =
   try unify ~pos:(T.Position.find_opt t) k a b
   with Unification -> error ~t "term has type %s but %s expected" (string_of_value k env a) (string_of_value k env b)
 
-(** Metavariables created during elaboration, most recent first, along with a function checking the universe levels of their solution (which raises [Unification] when those are too large): those should all be solved in the end. When an elaboration is discarded (some terms are elaborated twice), this should be set back to its previous value, because the metavariables of the discarded elaboration might never be solved. *)
-let metas = ref ([] : (V.meta * (value -> unit)) list)
+(** The solution of a metavariable, which has to be checked. *)
+type solution =
+  {
+    meta : V.meta; (** the metavariable *)
+    term : term; (** the metavariable applied to the variables it can depend on *)
+    env : V.environment; (** environment where it was created *)
+    ctx : context; (** context where it was created *)
+    check_level : value -> unit; (** check the universe levels of the solution (this raises [Unification] when those are too large) *)
+  }
+
+(** Metavariables created during elaboration, most recent first: those should all be solved in the end, by a term which has the expected type (see [check_solution]). When an elaboration is discarded (some terms are elaborated twice), this should be set back to its previous value, because the metavariables of the discarded elaboration might never be solved. *)
+let metas = ref ([] : solution list)
+
+(** Whether we are checking the solution of a metavariable, as opposed to a term given by the user. Solutions are read back from values, which do not record whether abstractions and applications are implicit: all of those are explicitly given, as if they were explicit. *)
+let rechecking = ref false
 
 (** Make sure that all the registered metavariables are solved, as well as those occurring in the given terms, and that the universes of their solutions are not too large (see test/fail/meta-universe*.batt). *)
 let check_metas terms =
@@ -803,21 +833,23 @@ let check_metas terms =
     | t -> T.iter (check_term pos) t
   in
   let metas = List.rev !metas in
-  List.iter (fun (m, _) -> check None m) metas;
+  List.iter (fun s -> check None s.meta) metas;
   List.iter (check_term None) terms;
   if !unsolved <> [] then failwith @@ "unsolved metavariables:\n" ^ String.concat "\n" (List.rev !unsolved);
   (* The levels can only be computed when everything is solved. We do not have to consider the metavariables which are not registered: those created by pruning are part of the solutions of other ones, and those of discarded elaborations do not occur in terms. *)
   List.iter
-    (fun ((m:V.meta), check_level) ->
+    (fun { meta = m; check_level; _ } ->
        let v = Option.get m.value in
        try check_level v
        with Unification -> failwith @@ Printf.sprintf "%s: the universe of %s is too large or cannot be determined" (Pos.opt_to_string m.pos) (V.to_string 0 v)
     ) metas
 
-(** Make sure that there are no unification problems or unsolved metavariables left, neither registered nor in the given terms. This is called for each declaration before creating the corresponding constant, so that constants never contain unsolved metavariables: otherwise, those could be solved with the constant itself, from which we could prove ⊥ (see test/fail/meta-scope*.batt). *)
-let finalize terms =
+(** Make sure that there are no unification problems or unsolved metavariables left, neither registered nor in the given terms, and [check] the solutions of metavariables. This is called for each declaration before creating the corresponding constant, so that constants never contain unsolved metavariables: otherwise, those could be solved with the constant itself, from which we could prove ⊥ (see test/fail/meta-scope*.batt). *)
+let finalize ~check terms =
   finalize_unify ();
   check_metas terms;
+  List.iter check (List.rev !metas);
+  finalize_unify ();
   metas := []
 
 (** Generate a fresh metavariable in the context [ctx]: it may only depend on the variables available
@@ -844,8 +876,9 @@ let fresh_meta ~ctx ?pos ?(ty=V.Type Level.unknown) env =
   let m = V.Meta.fresh ?pos ty in
   (* The level only has to be larger than the one of all the variables in env, which are at most as many as its entries. *)
   let check_level v = check_level (List.length env) (Type_env.of_context env ctx) ty (V.apps v (List.map (V.eval env) vars)) in
-  metas := (m, check_level) :: !metas;
-  T.apps (T.Meta (`Generated m.id)) vars
+  let term = T.apps (T.Meta (`Generated m.id)) vars in
+  metas := { meta = m; term; env; ctx; check_level } :: !metas;
+  term
 
 (** Read back a value of level [k] as a term in the environment [env], which should contain its variables. We cannot use [V.readback] when [env] also contains names which are not new variables, such as those bound by a [let]. *)
 let readback_in k env v =
@@ -935,6 +968,11 @@ let let_crispness ~t q =
 let ih_crispness (c:V.crispness) ((_,b):context) : V.crispness =
   if c = Crisp && b = Bunch.Empty then Crisp else Normal
 
+(** Remove the non-crisp variables from a context when a term does not use them (for an eliminator, this includes its type). An eliminator occurring in a solution might have been elaborated in such a context, which matters for the crispness of its induction hypothesis (see [ih_crispness] and test/meta-solutions.batt). *)
+let strengthen env ctx t =
+  let crisp x = Context.assoc_opt (Option.get (Env.find_opt env x)) (Context.crisp ctx) <> None in
+  if T.FV.for_all crisp (T.FV.term t) then Context.crisp ctx else ctx
+
 (** Check that term has given type and elaborate it. Here, [k] is the current level (the number of bound variables, which is the length of [env] minus the number of definitions), values use de Bruijn levels and the elaborated terms use de Bruijn indices in [env]. *)
 let rec check k env ctx (t:term) (a:value) : term =
   if !Common.show_debug then debug "CHECK %s : %s\n%!" (string_of_term env t) (string_of_value k env a);
@@ -945,7 +983,8 @@ let rec check k env ctx (t:term) (a:value) : term =
   (* The elaborated term inherits the position of the original one. *)
   T.Position.transfer t0 @@
   annotate k env (match t, V.force a with
-  | Abs (i, x, t), Pi (i', c, a, b) when i = i' ->
+  | Cast (t, _), _ -> check k env (strengthen env ctx t0) t a
+  | Abs (i, x, t), Pi (i', c, a, b) when i = i' || !rechecking ->
     let xv = V.var k in
     let k = k+1 in
     let env = (x,xv)::env in
@@ -1111,6 +1150,11 @@ let rec check k env ctx (t:term) (a:value) : term =
     let tc = check k env ctx tc s in
     IndType_ind (`List, [tn;tc])
   | IndType_ind (`List, _), Arr _ -> error ~t "induction on lists is not supported for lax arrows"
+  | IndTerm (`Nil, []), IndType (`List, [_]) -> IndTerm (`Nil, [])
+  | IndTerm (`Cons, [x; l]), (IndType (`List, [b]) as a) ->
+    let x = check k env ctx x b in
+    let l = check k env ctx l a in
+    IndTerm (`Cons, [x; l])
   | Flatten t, Flat a ->
     let t = check k env (Context.crisp ctx) t a in
     Flatten t
@@ -1173,11 +1217,11 @@ let rec check k env ctx (t:term) (a:value) : term =
     let c = V.capp (let _, _, p = unpi ~icit:Explicit k @@ V.capp b x in p) (Refl x) in
     let r = check k env ctx r c in
     J r
-  | Opaque (Some o), a ->
+  | Opaque (Some o), a when not !rechecking ->
     (* This is before implicit abstraction insertion so that the postulate gets its full type. *)
     important "\nPOSTULATE %s %s\n%!" (T.string_of_opaque o) (string_of_value k env a);
     Opaque (Some o)
-  | _, Pi (Implicit, _, _, (x, _, _)) ->
+  | _, Pi (Implicit, _, _, (x, _, _)) when not !rechecking ->
     (* Insert implicit abstraction. Its variable is in scope in t (so that implicit binders of the
        signature can be used in the definition), unless it would shadow a variable used in t. *)
     let fv = try T.FV.term t with _ -> T.FV.of_list (List.map fst env) in
@@ -1204,7 +1248,7 @@ let rec check k env ctx (t:term) (a:value) : term =
     (
       match V.force a', V.force a with
       | Type n, Type m when Level.leq n m -> t  (* cumulativity *)
-      | Pi (Implicit, _, _, _), (Pi (Explicit, _, _, _) | Arr _) ->
+      | Pi (Implicit, _, _, _), (Pi (Explicit, _, _, _) | Arr _) when not !rechecking ->
         let pos = T.Position.find_opt t in
         (* The elaboration of t is discarded. *)
         metas := previous_metas;
@@ -1334,11 +1378,11 @@ and infer k env ctx (t:term) : term * value =
       let t1 = t in
       let previous_metas = !metas in
       let t, a = infer k env ctx t in
-      let t, a = if icit = Explicit then insert_implicits t a else t, a in
+      let t, a = if icit = Explicit && not !rechecking then insert_implicits t a else t, a in
       (
         match V.force a with
         | Pi (icit', c, a, b) ->
-          if icit <> icit' then error ~t:t0 "got an implicit argument where an explicit one was expected";
+          if icit <> icit' && not !rechecking then error ~t:t0 "got an implicit argument where an explicit one was expected";
           let u = check k env (Context.crisp ~crispness:c ctx) u a in
           App (t, icit, u), V.capp b (V.eval env u)
         | Arr (s, a, b) ->
@@ -1365,6 +1409,14 @@ and infer k env ctx (t:term) : term * value =
       | Opaque (o, []) -> Opaque (Some o)
       | _ -> Var' (Env.index_of_entry env e)
     ), a
+  | Global (_, id) -> t, Lazy.force (V.Global.get id).ty
+  | Opaque (Some (`Postulate (_, n) | `Abstract (_, n))) -> t, V.Opaque.ty n
+  | Cast (e, a) ->
+    let ctx = strengthen env ctx t in
+    (* The annotation is part of the solution, and thus has to be checked too. *)
+    let a, _ = check_type k env ctx a in
+    let a = V.eval env a in
+    check k env ctx e a, a
   | Meta (`Fresh pos) ->
     let a = V.eval env @@ fresh_meta ~ctx ?pos env in
     let t = fresh_meta ~ctx ?pos ~ty:a env in
@@ -1415,6 +1467,20 @@ and infer k env ctx (t:term) : term * value =
   in
   (* The elaborated term inherits the position of the original one. *)
   T.Position.transfer t0 t, a
+
+(** Check that the solution of a metavariable has the expected type. Unification does not take types into account, nor the way variables are bound, and could thus give ill-typed solutions, from which we could prove ⊥ (see test/fail/meta-*.batt). *)
+and check_solution { meta; term; env; ctx; _ } =
+  let v = V.eval env term in
+  let env, ctx = Context.variables env ctx in
+  let k = List.length env in
+  let t = V.readback k v in
+  (* Solutions containing holes cannot be checked. *)
+  if not (T.has_hole t) then
+    let set b = rechecking := b; T.Position.enabled := not b in
+    set true;
+    Fun.protect ~finally:(fun () -> set false) @@ fun () ->
+    try ignore @@ check k env ctx (T.to_preterm (List.map fst env) t) meta.ty
+    with Failure e -> failwith @@ Printf.sprintf "%s: incorrect value %s for an argument of type %s: %s" (Pos.opt_to_string meta.pos) (string_of_value k env v) (string_of_value k env meta.ty) e
 
 and check_decls k env ctx (decls:T.decls) =
   let tm = ref [] in
@@ -1471,7 +1537,7 @@ and check_decls k env ctx (decls:T.decls) =
           )
       in
       (* In a record nested in a term, this includes the metavariables of the surrounding term, since the declarations can refer to them through the variables bound by a let (see test/fail/meta-scope-record*.batt). When k <> 0, no constant is created. *)
-      if k = 0 then finalize terms;
+      if k = 0 then finalize ~check:check_solution terms;
       let t =
         if List.mem T.Abstract q then
           (
@@ -1499,7 +1565,7 @@ and check_decls k env ctx (decls:T.decls) =
     | Open t ->
       let t0 = t in
       let t, a = infer k !env !ctx t in
-      if k = 0 then finalize [t];
+      if k = 0 then finalize ~check:check_solution [t];
       let l =
         match V.force a with
         | RecordType l -> l

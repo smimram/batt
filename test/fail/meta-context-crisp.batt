@@ -1,0 +1,3 @@
+-- As meta-binder-crisp, when the variable is in the context of the metavariable: x is not crisp in it, contrarily to the variable y it is replaced with.
+ex ∷ {A ∷ U} → Σ (F : A → ♭A) . ((y ∷ A) → F y ≡ 𝄫y)
+ex {A} = (λ x . _ , λ y . refl)
