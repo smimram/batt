@@ -16,7 +16,7 @@ type level = int
 
 (** A value. *)
 type t =
-  (* The optional value in eliminators ([IndType_ind], [Pair_ind], [Tens_ind], [Flat_ind] and [J]) is their type, before being applied to the spine. It is only used to check the solutions of metavariables and their universe levels, and is in particular ignored by conversion. It is not known when it uses variables which are not available, see [rename] in lang.ml. *)
+  (* The optional value in eliminators ([IndType_ind], [Pair_ind], [Tens_ind], [Flat_ind] and [J]) is their type, before being applied to the spine. It is only used to check the solutions of metavariables, and is in particular ignored by conversion. It is not known when it uses variables which are not available, see [rename] in lang.ml. *)
   | Type of Level.t
   | IndType of inductive_type * t list
   | IndTerm of inductive_term * t list
@@ -76,7 +76,7 @@ and meta =
     id : int;
     pos : Pos.t option [@opaque];
     mutable value : t option;
-    ty : t; (** type, in the context where the metavariable was created *)
+    mutable ty : t; (** type, in the context where the metavariable was created (it is only modified when its universe becomes known) *)
   }
 
 (** A list of arguments: first in the list, last to be applied. *)
